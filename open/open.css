@@ -1,0 +1,11 @@
+.openApp .top .brand{width:auto;padding-right:24px;display:flex}
+.openApp .brand small{letter-spacing:.3px;color:#9eacbc;font-weight:500}
+.openApp .top nav{padding-left:0;flex:0 1 auto;gap:24px}
+.openApp .top nav button{font-size:14px;padding:0 6px}
+.openApp .topRight{font-size:13px}
+@media(max-width:600px){
+  .openApp .top .brand{padding:0 12px}
+  .openApp .top .brand>span,.openApp .topRight svg{display:none}
+  .openApp .top nav{gap:8px}
+  .openApp .top nav button{font-size:13px}
+}

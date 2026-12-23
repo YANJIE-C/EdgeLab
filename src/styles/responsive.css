@@ -1,0 +1,100 @@
+/* The four global widths follow the design system.
+ * Desktop-wide ≥ 1400, desktop ≥ 1120, tablet ≥ 820, mobile below 820.
+ * The 1640px rule is specific to opening a third workbench pane. */
+.studio>.top{container:topBar / inline-size}
+@media(min-width:1120px){
+  .studio>.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding-inline:10px}
+  .studio .top .quickFind{justify-self:center}
+  .studio .contextPath{min-width:0}
+}
+@media(min-width:820px){
+  .studio .activity nav button:is(:hover,:focus-visible):before{content:attr(aria-label) "     " attr(data-key);font:12px var(--font);white-space:pre;line-height:1.5;position:absolute;left:calc(100% + 11px);top:50%;transform:translateY(-50%);background:var(--surface-hover);color:var(--text);border:1px solid var(--border-default);border-radius:6px;box-shadow:var(--shadow-md);padding:6px 10px;pointer-events:none;z-index:25}
+}
+@media(max-width:1399px){
+  .studio .contextPath .pathUnit{display:none}
+  .studio .topRight .save span{display:none}
+  .studio .top .quickFind{width:clamp(180px,22vw,290px)}
+  .studio .topRight button{padding-inline:7px}
+}
+@media(max-width:1119px){
+  .studio .top .quickFind{width:29px;padding:0;justify-content:center}
+  .studio .quickFind span,.studio .quickFind kbd,.studio .topRight .addLesson span{display:none}
+  .studio>.top{gap:6px;padding:0 7px}
+}
+@media(max-width:1119px){
+  .studio .topRight .todayBtn span,.studio .topRight .toggleAssist span{display:none}
+}
+@media(max-height:490px) and (min-width:820px){
+  .studio .activity{overflow:auto;scrollbar-width:none}
+  .studio .activity nav,.activityTools{gap:1px}
+  .studio .activity nav button,.activityTools button{height:30px}
+  .homeMark{height:34px;margin:0}
+}
+@media(max-width:819px){
+  .studio{grid-template-columns:minmax(0,1fr);grid-template-rows:42px minmax(0,1fr) 48px;--top:42px}
+  .studio>.top,.studio>main{grid-column:1}
+  .studio .activity{inset:auto 0 0 0;height:48px;width:100%;display:block;border-top:1px solid var(--border);border-right:0;background:var(--rail)}
+  .activityTools,.homeMark,.studio .learnPath .railToggle,.studio .learnPath .stepper,.studio .pathLesson{display:none}
+  .studio .activity nav{flex-direction:row;align-items:stretch;gap:0;height:100%;padding:0 1px}
+  .studio .activity nav button{flex:1;width:auto;height:100%;border-radius:0;gap:2px;place-items:center;font-size:11px}
+  .studio .activity nav button svg{height:17px;width:17px}
+  .studio .activity nav span{position:static;clip-path:none;display:block;height:auto;width:auto}
+  .studio .activity nav button.active:after{inset:-1px 20% auto 20%;height:2px;width:auto}
+  .studio .topRight .mobileSettings{display:flex}
+  .studio .topRight button,.studio .topRight .btn.square{padding:0;width:30px;justify-content:center;gap:0}
+  .studio .topRight .save:not(.error,.conflict,.editing,.saving){display:none}
+  .studio .topRight .save:is(.error,.conflict,.editing,.saving)~.mobileSettings{display:flex}
+  .studio .topRight:has(.save:is(.error,.conflict,.editing,.saving)) .addLesson{display:none}
+  .studio .contextPath .routeSelect{min-width:0;max-width:165px;width:100%}
+  .studio .contextPath .routeSelect button{padding:4px 2px}
+  .studio .toast{bottom:60px}
+  .studio .contextPath strong,.studio .contextPath>svg{display:none}
+  .studio .contextPath b{padding-left:7px}
+}
+@container topBar (max-width:385px){
+  .studio .topRight{gap:2px}
+  .studio .topRight button,.studio .topRight .btn.square,.studio .top .quickFind{width:27px;height:30px}
+  .studio .activity nav button{font-size:10.5px}
+  .studio .contextPath .routeSelect{max-width:142px}
+  .studio .contextPath .routeSelect button{font-size:11.5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .app *,.app *:before,.app *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media(max-width:1639px){.workbench.hasAssist>.courseRail{display:none}}
+@media(max-width:1399px){.workbench>.courseRail{display:none}}
+@media(min-width:820px) and (max-width:1119px){.workbench .assistDock:not(.wide){width:clamp(335px,31vw,360px)}}
+@media(max-width:819px){
+  .workbench:not(.focus) .mobileHead,.compactSteps{display:flex;align-items:center}
+  .compactSteps{float:right;margin:0 -3px 4px 9px}
+  .compactSteps .stepper span{display:none}
+  .workbench:not(.focus) .benchMain{display:flex;flex-direction:column}
+  .workbench .benchMain>.drag,.workbench.small-theory:not(.focus) .codePane,.workbench.small-code .theory{display:none}
+  .workbench .codePane{flex:1}
+  .workbench .assistDock{position:absolute;inset:0 0 0 auto;z-index:40;width:100%;box-shadow:var(--shadow-lg)}
+  .workbench .assistDock.wide{width:100%}
+  .shade:has(.courseRail){padding:0}
+  .theory .lessonTitle h1{font-size:19px}
+  .theory .lessonTitle{gap:6px}
+}
+@media(min-width:820px) and (max-width:1119px){
+  .workbench.hasAssist:not(.focus) .mobileHead{display:flex}
+  .workbench.hasAssist .benchMain{display:flex;flex-direction:column}
+  .workbench.hasAssist .benchMain>.drag,.workbench.hasAssist.small-theory:not(.focus) .codePane,.workbench.hasAssist.small-code .theory{display:none}
+  .workbench.hasAssist .codePane{flex:1}
+}
+@media(max-height:570px){
+  .workbench .codePane{grid-template-rows:34px minmax(0,1fr) 35px 1px minmax(0,var(--bottom))}
+  .codePane .editorHead,.codePane .fileTab{height:34px}
+}
+@media(max-height:410px){
+  .codePane{overflow:auto}
+  .workbench .codePane{grid-template-rows:34px minmax(72px,1fr) 35px 1px minmax(108px,var(--bottom))}
+}
+.studio .contextPath{container:contextPath / inline-size}
+@container contextPath (max-width:560px){
+  .studio .contextPath .pathUnit{display:none}
+}
+@container contextPath (max-width:370px){
+  .studio .contextPath .stepper span{display:none}
+}

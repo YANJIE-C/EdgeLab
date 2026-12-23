@@ -1,0 +1,66 @@
+/* Plans, evidence and competency map share the existing journal surfaces. */
+.hub>.hubModes{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px}
+.hub>.hubModes button{white-space:normal;min-width:0}
+.sessionModes,.skillOverview,.skillList,.skillList button{display:grid}
+.sessionModes{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:15px 0 0}
+.sessionModes button,.skillList button,.skillPills button{color:var(--text-body);border:1px solid var(--border-default);background:var(--surface-rail);border-radius:7px;min-width:0}
+.sessionModes button{display:flex;align-items:center;gap:4px 10px;justify-content:center;padding:9px 6px;flex-wrap:wrap;font-size:13px}
+.sessionModes button span{font:12px var(--mono);color:var(--text-secondary)}
+.sessionModes button:hover,.skillList button:hover,.skillPills button:hover{border-color:var(--accent-line)}
+.sessionModes button[aria-pressed="true"],.skillList button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+.sessionModes button[aria-pressed="true"] span{color:inherit}
+.sessionModes+header{margin-top:10px}
+.skillMap{padding-top:6px}
+.skillMap header,.skillList button div,.skillFocus,.skillPills,.skillPills button,.reviewActions,.interviewTools>div{display:flex;align-items:center;gap:9px}
+.skillMap header{color:var(--accent);flex-wrap:wrap}
+.skillMap h3{font-size:15px;color:var(--text-primary);margin:0}
+.skillMap header span,.skillMap>p,.skillFocus small,.interviewTools small{font-size:12px;color:var(--text-secondary);line-height:1.6}
+.skillMap header span{margin-left:auto}
+.skillOverview{grid-template-columns:.96fr 1fr;gap:16px;margin:15px 0;align-items:center}
+.growthRadar{width:100%;max-height:310px;overflow:visible}
+.growthRadar [role="button"]{cursor:pointer}
+.growthRadar [role="button"]:hover rect{fill:var(--surface-hover)}
+.skillList{gap:6px}
+.skillList button{gap:8px;text-align:left;padding:9px 10px;font-size:13px}
+.skillList button div{flex-wrap:wrap;gap:5px}
+.skillList button :is(span,b){font:12px var(--mono);color:var(--text-secondary)}
+.skillList button b{margin-left:auto}
+.skillList i,.skillList em{display:block;height:4px;border-radius:5px;background:var(--surface-active)}
+.skillList em{background:var(--accent);transition:width .2s}
+.skillFocus{border:1px solid var(--accent-line);border-radius:9px;background:linear-gradient(110deg,var(--accent-soft),var(--surface-canvas));padding:14px;justify-content:space-between;flex-wrap:wrap}
+.skillFocus p{margin:4px 0 6px;font-size:13.5px;color:var(--text-body)}
+.skillPills,.reviewActions,.interviewTools>div{flex-wrap:wrap}
+.skillPills{margin:12px 0 6px;gap:6px}
+.skillPills button{padding:6px 8px;gap:4px;font-size:12px}
+.skillMap>p{margin:7px 0}
+.reviewActions{margin-top:13px}
+.interviewTools{display:grid;gap:9px;margin-bottom:11px;min-width:0}
+.interviewTools>div{gap:6px;min-width:0}
+.interviewTools select{flex:1 1 175px;min-width:0;max-width:100%;font-size:12px;text-overflow:ellipsis}
+.interviewTools .btn{font-size:12px;min-height:30px}
+.interviewTools small[role=alert]{color:var(--warning)}
+@media(max-width:700px){
+  .hub>.hubModes{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .hub>.hubModes button{font-size:12px;padding:7px 2px}
+  .skillOverview{grid-template-columns:minmax(0,1fr);gap:10px}
+  .growthRadar{max-height:235px}
+  .skillList{gap:4px}
+  .skillList button{padding:8px;font-size:12px}
+  .skillList button div{gap:3px}
+  .skillMap header span{margin:0}
+  .sessionModes{gap:4px}
+  .sessionModes button{padding:6px 2px;font-size:12px;flex-direction:column}
+  .sessionModes button span{font-size:11px}
+  .skillFocus{padding:10px}
+}
+.placementBand{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;border:1px solid var(--border-default);border-radius:8px;background:var(--surface-rail);padding:10px 13px}
+.placementBand>div{display:flex;flex-wrap:wrap;gap:3px 12px;flex:1 1 285px;font-size:13px;align-items:baseline}
+.placementBand span{color:var(--info);font-size:12px}
+.placementBand small{width:100%;font-size:12px;color:var(--text-secondary);line-height:1.6}
+.diagnosisList{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:7px}
+.diagnosisList button{display:grid;gap:2px;text-align:left;font-size:12px;color:var(--text-secondary);padding:6px 8px;border-radius:6px;border:1px solid var(--border-default)}
+.diagnosisList button:hover,.diagnosisList button[aria-pressed=true]{color:var(--info);border-color:var(--info);background:var(--info-soft)}
+.diagnosisList b{color:var(--text-body);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.skillFocus .gapFeedback{color:var(--warning);font-size:13px}
+.startCpp .notice{margin-block:7px;overflow-wrap:anywhere}
+@media(max-width:740px){.diagnosisList{grid-template-columns:repeat(3,minmax(0,1fr))}.diagnosisList button{padding:5px;font-size:11px}}

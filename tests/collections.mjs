@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import {serve} from './serve.mjs'
+import {writeFileSync,existsSync,readFileSync,mkdirSync,symlinkSync} from 'node:fs'
+import {join} from 'node:path'
+
+const local=await serve(17479)
+try {
+  const {api,key}=await local.session()
+  const initial=await api('papers')
+  assert.equal(initial.rev,0)
+  if(!process.env.EDGELAB_ZOTERO_PORT)assert.equal(initial.plugins.connected,false)
+  let rev=0
+  const command=async (op,param={},fail=false)=>{
+    const body=await api('organize',{scope:'local',rev,op,...param},!fail)
+    if(fail){assert(body.error);return body}
+    rev=body.rev
+    return body.key
+  }
+  const f=await command('collectionAdd',{title:'端侧'})
+  const sub=await command('collectionAdd',{title:'编译',parent:f})
+  const other=await command('collectionAdd',{title:'推理'})
+  await command('collectionAdd',{title:'端侧'},true)
+  await command('collectionEdit',{key:f,parent:sub,title:'循环'},true)
+  await command('collectionTrash',{key:f,confirmed:true},true)
+  await command('collectionEdit',{key:sub,parent:other,title:'编译器'})
+  await command('collectionAdd',{rev:0,title:'旧页面'},true)
+  const x=await command('itemAdd',{parent:f,data:{title:'Kernel notes',authors:'Ada',tags:['本地','C++']}})
+  await command('itemEdit',{key:x,data:{title:'Kernel notes 2',tags:['融合']}})
+  const y=await command('itemAdd',{parent:f,data:{title:'GPU'}})
+  await command('assign',{from:f,to:sub,keys:[x,y]})
+  await command('assign',{to:f,keys:[x]})
+  await command('assign',{from:f,keys:[x,y]},true)
+  assert.deepEqual((await api('papers')).items.find(i=>i.key===x).localFolders,[sub,f])
+  await command('assign',{from:f,keys:[x]})
+  await command('collectionTrash',{key:sub,confirmed:true})
+  let db=await api('papers')
+  assert.deepEqual(db.items.find(i=>i.key===y).localFolders,[])
+  assert.equal(db.trash.length,1)
+  await command('collectionRestore',{key:sub})
+  await command('itemTrash',{key:y,confirmed:true})
+  assert(!(await api('papers')).items.some(i=>i.key===y))
+  await command('itemRestore',{key:y,confirmed:true})
+  assert.deepEqual((await api('papers')).items.find(i=>i.key===y).localFolders,[sub])
+  await command('itemTrash',{key:'DEMOBOOK',confirmed:true},true)
+  const upload=async (body,owner=x)=>fetch(local.url+'/api/import-pdf',{method:'POST',headers:{'x-edgelab':key,'Content-Type':'application/pdf','x-document-name':encodeURIComponent('样本.pdf'),'x-shelf-item':owner,'x-shelf-folder':sub,'x-shelf-rev':String(rev)},body})
+  assert.equal((await upload('NOT A PDF FILE')).status,400)
+  const bytes='%PDF-1.7\n% Synthetic attachment\n%%EOF'
+  const created=await (await upload(bytes)).json()
+  assert(created.pdf)
+  rev=created.rev
+  assert.equal((await upload(bytes)).status,400)
+  const read=()=>fetch(local.url+'/documents/'+created.pdf+'.pdf',{headers:{'x-edgelab':key}})
+  assert.equal(await (await read()).text(),bytes)
+  await command('attachmentTrash',{key:created.pdf,owner:x,confirmed:true})
+  assert.equal((await read()).status,400)
+  await command('attachmentRestore',{key:created.pdf,owner:x,confirmed:true})
+  assert.equal((await read()).status,200)
+  const imported=await (await upload(bytes,'')).json()
+  assert(imported.key&&imported.key!==x)
+  db=await api('papers')
+  assert.equal(db.items.find(i=>i.key===imported.key).title,'样本')
+  assert.equal(db.items.find(i=>i.key===x).pdfs.length,1)
+  assert(existsSync(join(local.home,'library.json.bak')))
+  console.log('Local paper library | hierarchy, optimistic updates, CRUD, batch, upload, restore verified')
+
+  const fs=async (op,p={},fail=false)=>{
+    const body=await api('files',{op,...p},!fail)
+    if(fail)assert(body.error)
+    return body
+  }
+  const create=(name,parent='',code)=>fs('create',{name,parent,folder:code===undefined,code})
+  const getEntry=async path=>(await fs('list')).rows.find(r=>r.path===path)
+  const a=await create('CUDA')
+  const b=await create('kernel',a.path)
+  const code='#include <iostream>\nint main(){int x; std::cin >> x; std::cout<<x+1;}'
+  let doc=await create('测试.cpp',b.path,code)
+  assert((await fs('list',{query:'x+1'})).rows[0].line===2)
+  const stale=await fs('read',doc)
+  const dst=join(local.home,'practice','我的代码',doc.path)
+  writeFileSync(dst,'\ufeff// edit from VS Code\r\n'+code)
+  assert((await fs('save',{...stale,code:'changed'})).conflict)
+  assert(readFileSync(dst,'utf8').includes('VS Code'))
+  doc=await fs('save',{...await fs('read',doc),code})
+  assert.equal(doc.eol,'CRLF')
+  assert.equal(readFileSync(dst,'utf8').charCodeAt(0),0xfeff)
+  const history=(await fs('versions',{path:doc.path})).versions
+  assert.equal(history.length,1)
+  assert((await fs('version',{path:doc.path,id:history[0].id})).code.includes('VS Code'))
+  const result=(await fs('run',{path:doc.path,rev:doc.rev,stdin:'41'})).result
+  assert.equal(result.status,'ok')
+  assert.equal(result.output,'42')
+  const changed=await fs('move',{path:doc.path,rev:doc.rev,parent:'',name:'演示.cpp'})
+  assert.equal(changed.path,'演示.cpp')
+  assert.equal((await fs('read',changed)).code,code)
+  await fs('move',{...await getEntry(a.path),parent:b.path,name:'bad'},true)
+  const bin=await fs('trash',{...await getEntry(changed.path),confirmed:true})
+  assert.equal((await fs('list')).trash[0].id,bin.id)
+  await create('演示.cpp','','// conflict')
+  await fs('restore',bin,true)
+  const restored=await fs('restore',{...bin,parent:b.path,name:'other.cpp'})
+  assert.equal((await fs('read',restored)).code,code)
+  const folder=await fs('trash',{...await getEntry(a.path),confirmed:true})
+  await fs('restore',folder)
+  assert.equal((await fs('read',restored)).code,code)
+  for(const name of ['../unsafe.cpp','con.h','AUX.txt','hidden.exe','a.cpp.','X:\\test.txt','x/file.cpp','a..cpp:notes','hello\u0000.cpp','.git'])
+    await fs('create',{name,parent:''},true)
+  await fs('read',{path:'../progress.json'},true)
+  const out=join(local.home,'outside')
+  mkdirSync(out)
+  writeFileSync(join(out,'private.txt'),'private')
+  const link=join(local.home,'practice','我的代码','link')
+  symlinkSync(out,link,'junction')
+  await fs('read',{path:'link/private.txt'},true)
+  await fs('create',{name:'new.txt',parent:'link'},true)
+  assert(!(await fs('list')).rows.some(e=>e.path.includes('private.txt')))
+  assert(!existsSync(join(out,'new.txt')))
+  console.log('Code library | UTF-8, external edit conflict, versions, nested move and trash, restore collision, WASI and link boundaries verified')
+} finally {local.stop()}

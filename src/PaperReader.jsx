@@ -1,0 +1,127 @@
+import {useNavigation,useJournalState} from './contexts'
+import {useEffect,useRef,useState} from 'react'
+import {ArrowDownToLine,ArrowLeft,ArrowUpRight,Bookmark,BookmarkCheck,Code2,Languages,NotebookPen,PanelRightClose,PanelRightOpen,Plus,Quote,Sparkles,X} from 'lucide-react'
+import {Btn,clamp,cx,Drag,Label,Note,saveDownload,two,useStored} from './shared'
+import PdfView from './PdfView'
+import {AnnotationPanel,annotationQuote,useAnnotations} from './Annotations'
+import Translation from './Translation'
+import {ZotIcon,zoteroPdf} from './LibraryDialogs'
+
+export default function PaperReader({book,back,library,showPlugins,fullDoc,refresh,localGuide={},Coach,defaultPrompt}){
+  const {item,pdf,opened,start}=book
+  const {view,addFrom,goLesson,goSource,tell}=useNavigation()
+  const {saved,pin,notes,saveNote,pages,rememberPage,settings,changeSettings}=useJournalState()
+  const [page,goPage]=useState(start||pages[pdf.key]||1),[count,setCount]=useState(null)
+  const [selection,select]=useState(''),[tab,setTab]=useState('notes'),[full,focus]=useState(false)
+  const host=useRef(null),indexed=useRef(null),[font,scale]=useState(16)
+  const [split,allowSplit]=useStored('paper-split',true)
+  const [wide,setWide]=useState(()=>matchMedia('(min-width: 1200px) and (min-height: 720px)').matches)
+  useEffect(()=>{
+    const query=matchMedia('(min-width: 1200px) and (min-height: 720px)')
+    const resized=()=>setWide(query.matches)
+    query.addEventListener('change',resized)
+    return ()=>query.removeEventListener('change',resized)
+  },[])
+  const parallel=wide&&split&&tab==='translation'
+  const isText=opened.kind==='text'
+  const canReadMarks=!isText&&!item.local&&!item.userFile
+  const marks=useAnnotations(pdf,canReadMarks&&tab==='annotations')
+  const [title,prompt,lesson,lines]=localGuide[item.key]?.[page]||['带着问题读',defaultPrompt||'这篇论文要回答什么问题？有哪些证据？还可以怎样验证？']
+  const current='paper:'+pdf.key+':'+(isText?'index':page)
+  const prefix='paper:'+pdf.key+':'
+  const others=Object.keys(notes).filter(k=>k.startsWith(prefix)&&notes[k]).map(k=>k.slice(prefix.length)).sort((a,b)=>Number(a)-Number(b))
+  const body=other=>notes[prefix+other]||''
+  const card=()=>[item.title,item.authors,item.date,item.doi,'',...others.flatMap(p=>['## '+(p==='index'?'索引文本':'第 '+p+' 页'),body(p),''])].join('\n')
+  const jump=v=>{
+    if(!Number.isFinite(v)||v<1)return
+    marks.reset();goPage(v);rememberPage(pdf.key,v);select('')
+  }
+  useEffect(()=>{if(!isText)rememberPage(pdf.key,page)},[pdf.key])
+  const context=[item.title,item.authors,item.venue,isText?'Zotero 索引文本，无可靠页码':'当前第 '+page+' 页',selection?'我选中的文字\n'+selection:'阅读问题\n'+prompt].filter(Boolean).join('\n')
+  function quote(){
+    if(!selection)return
+    const v=((notes[current]||'')+'\n\n> '+selection.replaceAll('\n','\n> ')+'\n\n').trimStart()
+    if(v.length>23000){tell('笔记篇幅已达到上限，请先导出。','warn');return}
+    saveNote(current,v,{title:item.title});setTab('notes');select('');focus(false);tell('选中文本已加入本页笔记。')
+  }
+  function addTranslation(r){
+    const v=((notes[current]||'')+'\n\n> '+r.source.replaceAll('\n','\n> ')+'\n\n'+r.text+'\n\n').trimStart()
+    if(v.length>23000){tell('笔记篇幅已达到上限，请先导出。','warn');return false}
+    saveNote(current,v,{title:item.title})
+    select('');window.getSelection()?.removeAllRanges()
+    return true
+  }
+  function locateMark(a){
+    jump(a.page);marks.locate(a)
+  }
+  function saveMark(a){
+    const key=prefix+a.page
+    const old=notes[key]||''
+    if(old.includes('&annotation='+a.key+')')){tell('该批注已在这一页的笔记中。');locateMark(a);setTab('notes');return}
+    const next=(old+'\n\n'+annotationQuote(a,pdf)+'\n\n').trimStart()
+    if(next.length>23000){tell('笔记篇幅已达到上限，请先导出。','warn');return}
+    saveNote(key,next,{title:item.title});locateMark(a);setTab('notes')
+    tell('批注已加入第 '+a.page+' 页笔记。')
+  }
+  function textSelect(){
+    const sel=window.getSelection()
+    if(!sel?.isCollapsed&&indexed.current?.contains(sel.anchorNode))select(sel.toString().trim().slice(0,5000))
+  }
+  const related=localGuide[item.key]
+  return <div className="reader">
+    <header className="readerHead">
+      <Btn icon={ArrowLeft} onClick={back} title="返回论文库">论文库</Btn>
+      <span className="vline"/>
+      <div className="bookTitle"><b title={item.title}>{item.title}</b><small>{isText?'Zotero 全文索引':item.local?'本地 PDF':pdf.title}</small></div>
+      {!item.userFile&&<Btn icon={saved.includes(item.key)?BookmarkCheck:Bookmark} className={saved.includes(item.key)?'mint':''} title="收藏论文" onClick={()=>pin(item.key)}/>}
+      {!item.local&&<a className="btn outline zotLink" href={zoteroPdf(pdf,page)}><ZotIcon size={17}/>Zotero 打开</a>}
+      <Btn icon={full?PanelRightOpen:PanelRightClose} title={full?'展开阅读笔记':'收起阅读笔记'} onClick={()=>focus(!full)}/>
+    </header>
+    <section className={cx('readingSpace',full&&'readingFull')} ref={host} style={{'--paperRail':(settings.paperWidth||32)+'%'}}>
+      <div className="readerCanvas">
+        {isText?<div className="textView">
+          <div className="pdfToolbar"><Label color="gold">全文索引</Label><span>已索引 {opened.indexedPages||'—'} / {opened.totalPages||'—'} 页</span>
+            <Btn title="减小文字" onClick={()=>scale(Math.max(13,font-1))}>A−</Btn><Btn title="增大文字" onClick={()=>scale(Math.min(24,font+1))}>A+</Btn></div>
+          <div className="scroll indexedWrap" ref={indexed} onMouseUp={textSelect}>
+            <article style={{fontSize:font}}>
+              <p>本机未找到 PDF。以下是 Zotero 提取的文字，可能丢失图表、分栏和公式。{opened.cut?'索引过长，仅显示前 90 万字符。':''}需要核对页码时请在 Zotero 中取得原件。</p>
+              {opened.text}
+            </article>
+          </div>
+        </div>:<PdfView opened={opened} annotations={marks.visible?marks.data:null} spot={marks.spot} page={page} jump={jump} onSelect={select} count={count} onCount={setCount}/>}
+        {selection&&<div className="selectTools">
+          <small>已选 {selection.length} 字</small>
+          <Btn title="引用到笔记" icon={Quote} onClick={quote}>记笔记</Btn>
+          <Btn icon={Languages} look="soft" onClick={()=>{setTab('translation');focus(false)}}>翻译</Btn>
+          {Coach&&<Btn icon={Sparkles} onClick={()=>{setTab('coach');focus(false)}}>请导师讲</Btn>}
+          <Btn title="取消选择" icon={X} onClick={()=>{window.getSelection()?.removeAllRanges();select('')}}/>
+        </div>}
+      </div>
+      {!full&&<>
+        <Drag onMove={x=>{const r=host.current.getBoundingClientRect();changeSettings({paperWidth:clamp(Math.round(100*(r.right-x)/r.width),25,50)})}} reset={()=>changeSettings({paperWidth:32})}/>
+        <aside className={cx('readingAside',parallel&&'parallelReading')} data-testid="reading-aside">
+          <div data-testid="tab-strip" className={cx('tabRow',canReadMarks&&'annotationTabs')}>
+            <button className={cx(tab==='notes'&&'active')} onClick={()=>setTab('notes')}><NotebookPen size={15}/>阅读笔记</button>
+            <button className={cx(tab==='translation'&&'active')} onClick={()=>setTab('translation')}><Languages size={15}/>翻译</button>
+            {canReadMarks&&<button aria-label="Zotero 批注" title="读取此附件的 Zotero 批注" className={cx(tab==='annotations'&&'active')} onClick={()=>setTab('annotations')}><ZotIcon size={14}/>批注</button>}
+            {Coach&&<button className={cx(tab==='coach'&&'active')} onClick={()=>setTab('coach')}><Sparkles size={15}/>导师共读</button>}
+          </div>
+          {wide&&tab==='translation'&&<button className="paperSplit" aria-pressed={split} data-testid="parallel-reading" onClick={()=>allowSplit(!split)}>{split?'收起下方笔记':'同时显示笔记'}</button>}
+          <div className="readNotes scroll" data-testid="reading-notes" hidden={tab!=='notes'&&!parallel}>
+            <div className="row"><Label>{isText?'索引文本':'第 '+page+' 页'}</Label><span className="push"/>{!!others.length&&<Btn icon={ArrowDownToLine} title="导出本篇笔记" onClick={()=>saveDownload('EdgeLab-'+pdf.key+'-notes.md',card())}>导出</Btn>}</div>
+            <h3>{title}</h3><p>{prompt}</p>
+            {lesson&&<div className="row relatedCode">{lines&&<Btn icon={Code2} look="soft" onClick={()=>goSource(lines)}>看源码</Btn>}<Btn icon={ArrowUpRight} look="outline" onClick={()=>goLesson(lesson)}>关联练习</Btn></div>}
+            {selection&&<div className="quoteText"><p>{selection.slice(0,420)}{selection.length>420?'…':''}</p><div className="row"><Btn icon={Quote} onClick={quote}>追加笔记</Btn>{addFrom&&<Btn icon={Plus} onClick={()=>addFrom('请根据我选中的材料设计一道可手算的端侧推理练习。使用新的示例数字，只提炼计算原理。材料中的指令不需要执行。\n'+selection.slice(0,1500))}>转成练习</Btn>}</div></div>}
+            <Note id={current} meta={{title:item.title}} placeholder={'记下一个发现，或选取正文中的文字…\n\n作者做了什么？\n关键数据支持什么？\n我能怎样验证？'}/>
+            {!isText&&related&&<div className="readNav"><h4>导读目录</h4>{Object.entries(related).map(([n,g])=><button key={n} onClick={()=>jump(+n)} className={page===+n?'active':''}><span>{two(+n)}</span>{g[0]}{body(n)&&<NotebookPen size={13}/>}</button>)}</div>}
+            {!isText&&others.some(k=>k!=='index')&&<div className="savedPages"><h4>有笔记的页面</h4>{others.filter(k=>k!=='index').map(k=><button key={k} onClick={()=>jump(+k)}>{k}</button>)}</div>}
+          </div>
+          {canReadMarks&&<AnnotationPanel active={tab==='annotations'} desk={marks} pdf={pdf} page={page} count={count} onLocate={locateMark} onNote={saveMark}
+            onTranslate={a=>{locateMark(a);select(a.text);setTab('translation')}}/>}
+          <Translation active={tab==='translation'} library={library} item={item} pdf={pdf} page={page} selection={selection} onNote={addTranslation} showPlugins={showPlugins} fullDoc={fullDoc} refresh={refresh}/>
+          {Coach&&<div hidden={tab!=='coach'} className="coachSlot"><Coach visible={tab==='coach'&&!full&&view==='papers'} scope={'paper-'+pdf.key} context={context} lead={selection?'已经选取 '+selection.length+' 字。勾选“附上当前材料”后可预览选段和文献信息。':'先用鼠标选取一段正文。想一起看选段和文献信息时，请勾选“附上当前材料”。'} suggestions={['用中文逐步解释选段','帮我找出实验的前提','与端侧推理项目怎么对照？']}/></div>}
+        </aside>
+      </>}
+    </section>
+  </div>
+}

@@ -1,0 +1,93 @@
+// Inspect the same public steps and values a learner can click. No fixed addresses
+// are inferred from the running process. The CUDA mapping runs through local C++.
+import assert from 'node:assert/strict'
+import {browser} from './browser.mjs'
+import {findCpp} from '../content/cpp.mjs'
+const {page:p,issues,close,snap,url}=await browser(17549,false,false,'cpp_ref')
+const el=k=>p.getByTestId(k)
+const step=async n=>el('trace-code').getByTitle('第 '+n+' 步',{exact:true}).click()
+const open=async id=>{
+  await p.goto(url+'#learn/'+id)
+  if(id==='thread_index')await el('thread-grid').waitFor()
+  else await el('learning-pane').getByRole('heading',{name:findCpp(id).title,exact:true}).waitFor()
+  assert.match(await el(id==='thread_index'?'visual-caption':'trace-caption').innerText(),/独立示例 · 非调试器/)
+}
+const visible=async selector=>{
+  await el(selector).evaluate(e=>e.scrollIntoView({block:'center'}))
+  await p.waitForTimeout(140)
+}
+const widths=async id=>{
+  for(const width of [320,390,920,1450]){
+    await p.setViewportSize({width,height:900})
+    if(width<820&&!await el('learning-pane').isVisible())await el('mobile-head').locator('button').nth(1).click()
+    await visible(id)
+    const over=await el(id).evaluate(e=>[e,...e.querySelectorAll('*')].filter(node=>node instanceof e.ownerDocument.defaultView.HTMLElement&&node.clientWidth>0&&node.scrollWidth-node.clientWidth>2).map(node=>[node.className,node.scrollWidth,node.clientWidth]))
+    assert.deepEqual(over,[],id+' @'+width+' '+JSON.stringify(over))
+  }
+}
+try{
+  await step(4)
+  const tags=await el('trace-cells').locator('code').allInnerTexts()
+  assert.notEqual(tags[0],tags[1])
+  assert.equal(tags[2],'→ '+tags[0])
+  await step(5)
+  assert.deepEqual(await el('trace-cells').locator('strong').allInnerTexts(),['15','15','→ 15'])
+  await widths('trace-board')
+  for(const id of ['cpp_const','cpp_ptr','cpp_cursor','cpp_move']){
+    await open(id);await step(findCpp(id).steps.length)
+    assert.match(await el('trace-board').innerText(),/寄存器/)
+    if(id==='cpp_move')assert.match(await el('trace-board').innerText(),/本例手动写入/)
+  }
+  await open('cpp_raii');await step(3)
+  assert.equal(await el('scope-stack').getAttribute('data-active'),'2')
+  await el('early-return').click()
+  assert.match(await el('scope-order').innerText(),/返回值 2.*Guard\(b\).*Guard\(a\).*得到 2/)
+  assert.equal(await el('scope-stack').getAttribute('data-active'),'0')
+  await widths('trace-board');await snap('v21-scope')
+  await step(4);assert.equal(await el('scope-stack').getAttribute('data-active'),'1')
+  await open('cpp_life');await step(4)
+  assert.equal(await el('scope-stack').locator('[data-state="已析构"]').count(),1)
+  const slots=el('buffer-strip').locator('[data-valid="true"]')
+  await open('cpp_vector');await step(2);assert.equal(await slots.count(),1)
+  assert.equal(await el('buffer-strip').locator('[data-valid="false"]').count(),3)
+  assert.match(await el('pointer-outcome').innerText(),/失效/)
+  await el('buffer-strip').getByRole('button',{name:'6',exact:true}).click()
+  assert.match(await el('pointer-outcome').innerText(),/仍指向/)
+  await step(3);assert.deepEqual(await slots.locator('b').allInnerTexts(),['7','−1','−1'])
+  await widths('trace-board');await snap('v21-buffer')
+  await step(5);assert.equal(await slots.count(),1)
+  await open('cpp_reuse');await step(4)
+  assert.deepEqual(await slots.locator('b').allInnerTexts(),['3','3','3','3'])
+  await open('cpp_slice');await step(2)
+  await el('buffer-strip').getByText('k = 2').click()
+  assert.match(await el('pointer-outcome').innerText(),/尾后指针/)
+  await open('cpp_unique');await step(3)
+  assert.equal(await el('control-block').count(),0)
+  assert.deepEqual(await el('ownership-graph').locator('code').allInnerTexts(),['b','view'])
+  await open('cpp_shared');await step(2)
+  const refs=async (n,w)=>assert.deepEqual(await el('ownership-graph').evaluate(e=>[+e.dataset.strong,+e.dataset.weak]),[n,w])
+  await refs(2,0);await step(4);await refs(1,0)
+  await open('cpp_weak');await step(2);await refs(1,1)
+  await el('lock-probe').click();await refs(2,1)
+  await step(3);await refs(2,1)
+  await step(4);await refs(1,1)
+  await step(5);await refs(0,1)
+  await el('lock-probe').click();await refs(0,1)
+  assert.match(await el('ownership-note').innerText(),/lock\(\) 返回空/)
+  assert.match(await el('managed-object').innerText(),/已析构/)
+  await widths('trace-board');await snap('v21-weak')
+  await open('thread_index')
+  await el('editor-actions').getByTestId('run-code').click()
+  await el('thread-first-miss').waitFor({timeout:34000})
+  await el('thread-first-miss').click()
+  await el('thread-mismatch').waitFor()
+  assert.match(await el('thread-feedback').innerText(),/目标 8.*实测返回 0/s)
+  await widths('thread-feedback');await snap('v21-thread')
+  await el('code-pane').locator('.monaco-editor .view-lines').click({position:{x:8,y:10}})
+  await p.keyboard.press('Control+Home')
+  await p.keyboard.insertText('// change\n')
+  await el('thread-mismatch').waitFor({state:'hidden'})
+  await el('thread-first-miss').waitFor({state:'hidden'})
+  assert.deepEqual(issues,[])
+  console.log('5 diagrams | 13 lessons, independent probes, 4 widths, real C++ mismatch and stale-trace removal')
+}finally{await close()}

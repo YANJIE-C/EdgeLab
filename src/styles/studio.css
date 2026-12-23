@@ -1,0 +1,318 @@
+/* Workbench arrangement. In split mode neither the editor nor its test table
+   sits under the assistant. Narrow viewports switch content deliberately. */
+.benchStack{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.benchMain{grid-template-columns:clamp(349px,var(--split),calc(100% - 390px)) 1px minmax(0,1fr);min-height:0}
+.workbench.focus .benchMain>.drag,.workbench.focus .benchMain>.theory{display:none}
+.workbench>.courseRail{width:var(--rail-w)}
+.workbench>.courseRail .railSwitcher,.compactSteps{display:none}
+.courseRail .courseTop{padding:14px 13px 12px}
+.courseRail .progressCard{margin:0;background:var(--panel);border-radius:8px;padding:10px}
+.courseRail .progressDesc{font-size:12px;color:var(--bodytext)}
+.courseRail .progress{margin:7px 0 0;height:3px;background:var(--surface-active)}
+.courseRail .startCourse{margin-top:10px;border:1px solid var(--info-line);padding-inline:10px;background:var(--info-soft);border-radius:7px;color:var(--info)}
+.courseRail .courseList{padding:9px 8px}
+.courseRail .unitName{height:37px;gap:6px;font-size:13px}
+.courseRail .children{margin:1px 0 5px;padding-left:8px;gap:1px}
+.courseRail .courseItem{height:33px;gap:8px;padding:0 7px 0 11px;font-size:13px}
+.courseItem.selected{color:var(--accent);background:var(--accent-soft)}
+.courseItem.selected svg{color:inherit}
+.courseItem.selected:before{top:6px;bottom:6px;width:2px}
+.courseRail .courseItem .mint,.courseRail .unitName .mint,.label.mint,.caseTable .mint{color:var(--success)!important}
+.courseRail .railFoot{padding:7px 9px}
+.railFoot button{height:34px}
+.modalBody .railSwitcher{margin:0 auto 10px}
+.studio .modal:has(.courseRail){border-radius:9px}
+.shade:has(.courseRail){justify-content:flex-start;padding:0 0 0 var(--activity-w);background:var(--shadow-scrim);backdrop-filter:none}
+.shade .modal:has(.courseRail){width:305px!important;max-width:95vw;height:100dvh;max-height:100dvh;border-radius:0}
+.shade .modal:has(.courseRail) .modalBody{padding:0;flex:1}
+.shade .modal:has(.courseRail) .courseRail{height:100%;max-height:none;min-height:0}
+.shade .modal:has(.courseRail) .courseTop{padding:12px}
+.studio .theory{padding:13px var(--g) 32px;background:var(--surface-canvas)}
+.theory .lessonTitle{margin:0 0 6px;gap:10px}
+.theory .lessonTitle h1{font:650 clamp(19px,4.25cqw,23px)/1.45 var(--font-display);letter-spacing:-.015em;overflow-wrap:anywhere}
+.theory .lessonTitle .label:not(:has(svg)){color:var(--dim)!important;background:var(--panel);border:1px solid var(--border);font-size:11px}
+.theory .cppTabs{gap:clamp(12px,4.2cqw,23px);margin:0 0 13px;border-color:var(--border);position:sticky;top:-13px;z-index:4;background:var(--body);align-items:stretch;height:36px}
+.theory .cppTabs button{gap:5px;font-size:13px;font-weight:450;height:100%;padding:0;color:var(--dim)}
+.theory .cppTabs button:is([aria-pressed=true],:hover){color:var(--text)}
+.theory .cppTabs button[aria-pressed=true]{font-weight:600}
+.theory .cppTabs button[aria-pressed=true]:after{background:var(--accent)}
+.cppTabs button em{display:none;font-style:normal}
+.theory .task{margin:0 0 13px;background:var(--panel);border:1px solid var(--border-default);border-left:3px solid var(--accent);border-radius:9px;padding:11px 14px;overflow-wrap:anywhere}
+.task .briefHead{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.task .briefHead h3{font-size:14px;margin:0;gap:7px}
+.task .briefHead .editCTA{font-size:12px;display:flex;gap:4px;margin:0;border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:3px 7px;min-height:26px}
+.task .briefHead .editCTA:hover{color:var(--text)!important;border-color:var(--accent)}
+.theory .task p,.theory .guideIntro p,.engineering p,.transferPage p,.rationale p{font-size:14px;line-height:1.76;color:var(--bodytext);letter-spacing:.01em}
+.theory .task .concept{margin:0 0 6px;color:var(--text)}
+.theory .task .request{border-top:1px solid var(--hair);padding-top:6px}
+.task .request b{color:var(--text);margin-right:8px}
+.theory .observeBlock{padding:0;background:none;border:0;margin:6px 0 0}
+.theory .observeBlock details{padding-top:6px;border-top:1px solid var(--hair);margin:0}
+.theory .observeBlock summary{color:var(--info);font-size:12px}
+.theory .observeBlock details[open] p{margin-top:9px}
+.theory .observeActions{flex-wrap:wrap}
+.theory p code,.rich code,.theory dl dd code,.commonTrap code,.tableNote code{font: .94em/1.3 var(--mono);color:var(--code-inline-fg);background:var(--code-inline-bg);border:1px solid var(--code-inline-border);border-radius:4px;padding:0 3px;overflow-wrap:anywhere}
+.theory .cppTrace{border:1px solid var(--border-default);background:var(--surface-elevated);border-radius:10px}
+.theory .traceTools{height:38px;padding:0 9px 0 13px;border-color:var(--border);background:var(--panel)}
+.theory .traceTools>span{gap:6px;color:var(--bodytext)}
+.theory .traceTools .btn{height:26px}
+.theory .traceCode{background:var(--editor);padding:7px 0}
+.theory .traceCode button{min-height:26px;padding-block:2px}
+.theory .traceCode button[aria-pressed=true]{background:var(--accent-soft)}
+.theory .traceCode code,.theory .syntaxList code{color:var(--syn-plain)}
+.theory .cppWord{color:var(--syn-keyword)}
+.theory .cppNum{color:var(--syn-num)}
+.theory .cppFunc{color:var(--syn-func)}
+.traceRange{appearance:none;display:block;cursor:pointer;accent-color:var(--accent);width:100%;margin:0;height:7px;background:var(--surface-active);outline-offset:2px}
+.traceRange::-webkit-slider-thumb{appearance:none;background:var(--accent);width:18px;height:7px;border-radius:3px}
+.traceBoard{background-color:var(--rail);padding:10px 13px 11px;background-image:radial-gradient(var(--viz-grid-dot) .8px,transparent 1px);background-size:13px 13px}
+.memoryLegend,.traceCells.withMemory>div{display:flex;justify-content:space-between}
+.memoryLegend{align-items:center;margin:0 0 8px;color:var(--dim);font-size:12px;gap:4px}
+.memoryLegend small{font-size:11.5px}
+.traceCells.withMemory{gap:7px}
+.traceCells.withMemory>div{align-items:flex-start;position:relative;min-width:0;min-height:80px;text-align:left;padding:8px 9px;gap:3px;box-shadow:none;overflow-wrap:anywhere}
+.traceCells.withMemory .alias{border-style:dashed;border-color:var(--info);background:var(--info-soft)}
+.traceCells.withMemory .alias :is(small,strong){color:var(--info)}
+.traceCells.withMemory span{font-size:11.5px;color:var(--dim);max-width:100%}
+.traceCells.withMemory code{font:11px/1.4 var(--mono);padding:0 4px;color:var(--info);border-radius:4px;background:var(--info-soft);overflow-wrap:anywhere}
+.traceCells.withMemory .vacant strong{color:var(--quiet)}
+.traceBoard>p{margin-top:9px;line-height:1.65;overflow-wrap:anywhere}
+.theory .traceFoot{min-height:34px;padding-inline:9px;background:var(--panel);gap:4px}
+.theory .traceRaw{margin:0;padding:1px 14px 9px}
+.traceLearn{padding:4px 0;margin-top:8px}
+.lessonLinks,.reviewActions,.ownActions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.lessonLinks{margin-top:6px;justify-content:space-between}
+.lessonLinks .btn{font-size:12px;color:var(--info);padding-inline:0}
+.theory .edgePrinciple{display:block;margin:0;border:0;padding:0;background:transparent}
+.theory .edgePrinciple .rationale{padding:0;margin:12px 0}
+.theory .edgePrinciple>p{margin:14px 0 4px;padding:0}
+.guideIntro,.engineering,.transferPage,.edgeQuestion{overflow-wrap:anywhere}
+.guideIntro h3,.engineering h3,.transferPage h3{margin:0 0 9px;line-height:1.65}
+.guideIntro{margin:0 0 12px}
+.guideIntro h3{font-size:16px}
+.engineering h3{margin-top:18px}
+.engineering .tableNote{font-size:12.5px;color:var(--dim);margin-top:8px}
+.choiceTable{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;text-align:left;font-size:13px;line-height:1.65}
+.choiceTable th,.choiceTable td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top;color:var(--bodytext)}
+.choiceTable th{background:var(--panel);color:var(--text);font-weight:550}
+.choiceTable td:first-child,.choiceTable th:first-child{width:30%}
+.choiceTable td:first-child code{font-size:13px;color:var(--info);white-space:pre-wrap}
+.commonTrap,.guideCheck{margin:12px 0;border-radius:8px;background:var(--warning-soft);padding:11px 14px}
+.commonTrap b,.guideCheck b{display:flex;align-items:flex-start;color:var(--warning);gap:6px;font-size:13px;line-height:1.6}
+.commonTrap b svg{margin-top:3px}
+.commonTrap p,.guideCheck p{margin-top:5px}
+.guideCheck{background:var(--info-soft)}
+.guideCheck b{color:var(--info)}
+.transferPage ol{margin:12px 0 18px;padding:12px 16px 12px 34px;background:var(--panel);border-radius:8px;font-size:13.5px;line-height:1.95;color:var(--bodytext)}
+.transferPage .further{margin-top:15px}
+.reviewCenter{margin-top:14px}
+.reviewActions{margin-top:12px;border-top:1px solid var(--border);padding-top:10px}
+.reviewCenter .switcher{flex-wrap:wrap}
+.hub:has(.hubInput):not(:has(.switcher)) .hubInput{margin-top:0}
+.shade:has(.hubInput):not(:has(.switcher)){align-items:flex-start;padding-top:clamp(12px,10vh,110px)}
+.shade .modal:has(.hubInput):not(:has(.switcher)){max-height:83vh}
+@container theory (min-width:500px){
+  .traceCells.withMemory>div{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;align-items:center}
+  .traceCells.withMemory>div>code{grid-row:1;grid-column:2;font-size:10.5px;justify-self:end}
+  .traceCells.withMemory>div>:is(strong,span){grid-column:1/-1}
+}
+@container theory (max-width:385px){
+  .theory .cppTabs button svg{display:none}
+  .theory .cppTabs{justify-content:space-between;gap:4px}
+  .theory .cppTabs button{font-size:12px}
+  .theory .lessonTitle>span:last-child{display:none}
+  .traceCells.withMemory>div{padding:7px 5px}
+  .traceCells.withMemory code,.traceCells.withMemory span{font-size:11px}
+  .choiceTable td,.choiceTable th{font-size:12px;padding:7px 4px}
+  .choiceTable td:first-child code{font-size:12px}
+  .task .briefHead .editCTA{font-size:11.5px;padding:3px 5px}
+}
+@container theory (max-width:305px){
+  .theory .cppTabs button span{display:none}
+  .theory .cppTabs button em,.theory .cppTabs button svg{display:inline}
+  .theory .task{padding:10px}
+  .traceCells.withMemory{gap:4px}
+  .theory .traceBoard{padding-inline:8px}
+  .traceCells.withMemory code{padding:0}
+}
+/* Editor and feedback */
+.workbench .codePane{grid-template-rows:38px minmax(0,1fr) 40px 1px minmax(0,var(--bottom))}
+.codePane .editorHead,.codePane .fileTab{height:38px}
+.codePane .fileTab{padding:0 13px;gap:8px;font-size:13px}
+.codePane .headActions{padding-right:6px;gap:2px}
+.codePane .headActions .btn{height:27px}
+.cursorInfo{font:12px var(--mono);color:var(--dim);padding:0 10px;white-space:nowrap}
+.codePane .actionBar{background:var(--rail);padding:0 11px;gap:6px}
+.codePane .actionBar .btn{height:28px;font-size:12px;padding:0 9px}
+.codePane .actionBar .btn.run{padding:0 11px;gap:6px;font-size:13px}
+.actionBar .run kbd{margin-left:2px;font-size:11px;line-height:1.2;background:rgb(0 0 0/.11)}
+.codePane .actionBar .askNow{color:var(--info);background:var(--info-soft);border:1px solid var(--info-line)}
+.codePane .actionBar .syntaxOpen{color:var(--bodytext);border:1px solid var(--border-default);background:var(--panel)}
+.codePane .output{grid-template-rows:36px minmax(0,1fr);background:var(--rail)}
+.output .tabRow,.assistDock .tabRow{gap:clamp(9px,3.6cqw,23px);padding-inline:14px}
+.output .tabRow button,.assistDock .tabRow button{font-size:12.5px;gap:5px}
+.output .tabRow .active,.assistDock .tabRow .active{font-weight:600;color:var(--text)}
+.output .tabRow button i{color:var(--dim)}
+.output .results{padding:12px 15px 16px}
+.caseTable th:first-child{width:38%}
+.caseTable th:last-child{width:19%}
+.caseTable th,.caseTable td{padding-inline:9px}
+.caseTable th{height:31px}
+.caseTable td{height:38px;padding-block:8px}
+.caseTable td:nth-child(2) code{color:var(--accent)}
+.caseTable td:nth-child(3):not(.dangerText) code{color:var(--bodytext)}
+.caseTable .caseNo{color:var(--quiet);font-size:12px}
+.observationLabel{display:block;font:12px/1.4 var(--font);color:var(--danger);overflow-wrap:anywhere;margin-top:4px}
+.detailCase .codeMeaning{color:var(--danger);font-size:13px;margin:8px 0}
+.output .verdict,.terminal .diagnosticList,.output .caseReplay{overflow-wrap:anywhere}
+.output .verdict{border-left:3px solid currentColor;padding:9px 12px}
+.output .verdict.survived{background:var(--success-soft);color:var(--success)}
+.output .verdict.tryAgain{background:var(--danger-soft);color:var(--danger)}
+.output .tryAgain p,.terminal .errTip{color:var(--bodytext)}
+.output .verdictTitle{flex-wrap:wrap}
+.output .testInfo{line-height:1.6;font-size:12px}
+.terminal .consoleDetails{margin-block:10px}
+.terminal .errorHead{flex-wrap:wrap}
+.diagnosticList{margin:9px 0}
+.diagnosticList button{display:flex;align-items:flex-start;flex-wrap:wrap;gap:7px;width:100%;text-align:left;border-top:1px solid var(--border);padding:8px 0}
+.diagnosticList button b{color:var(--danger);font-size:12px;font-weight:500;line-height:1.65}
+.diagnosticList button.warning b{color:var(--warning)}
+.diagnosticList button span{font:13px/1.65 var(--mono);color:var(--bodytext);flex:1 1 170px;min-width:0}
+.diagnosticList button:hover span{color:var(--info)}
+.inlineSandbox{padding:0 15px 14px}
+.inlineSandbox .ownActions{position:sticky;top:0;background:var(--rail);padding:8px 0;border-bottom:1px solid var(--border);z-index:1}
+.inlineSandbox .ownActions button{height:27px;font-size:12px;padding-inline:8px}
+.inlineSandbox .ownFields{margin-top:9px;gap:9px}
+.inlineSandbox .ownFields label{min-width:0;overflow-wrap:anywhere}
+.inlineSandbox .ownFields input,.inlineSandbox .guessLine input{font-size:14px;padding:6px 8px}
+.inlineSandbox .guessLine{margin:12px 0 6px;flex-wrap:wrap}
+.inlineSandbox .sandboxScope{font-size:12px;color:var(--dim);margin:4px 0 9px}
+.inlineSandbox .ownReport,.inlineSandbox .ownList{overflow-wrap:anywhere}
+.inlineSandbox .ownList{margin-top:12px;padding-top:9px}
+.inlineSandbox .ownList .row{flex-wrap:wrap}
+.inlineSandbox .ownList .row>button:first-child{flex:1;min-width:0}
+.assistDock{width:var(--drawer-w);flex:none;display:grid;grid-template-rows:38px minmax(0,1fr);background:var(--rail);border-left:1px solid var(--border);container:assistant/inline-size}
+.assistDock.wide{position:absolute;inset:0 0 0 auto;width:clamp(615px,55%,940px);max-width:100%;box-shadow:var(--shadow-lg);z-index:50}
+.assistDock .tabRow{gap:10px;padding-right:8px}
+.assistDock .tabRow .btn.square{width:24px;padding:0;height:26px}
+.assistDock .tabRow .active svg{color:var(--info)}
+.assistDock .syntaxSlot{min-height:0;overflow:auto}
+.assistDock .syntaxHelp{display:flex;flex-direction:column;height:100%;min-height:330px;padding:12px;gap:7px}
+.assistDock .syntaxHelp>label{flex:none;min-width:0;background:var(--editor)}
+.assistDock .syntaxHelp label input{border:0;box-shadow:none;padding:4px 2px;font-size:13px}
+.assistDock .syntaxHelp .labChoices{margin:0;gap:5px}
+.assistDock .syntaxHelp small{font-size:12px}
+.assistDock .syntaxResults{flex:1;height:auto;margin:0}
+.assistDock .syntaxResults section{padding:11px 8px;overflow-wrap:anywhere}
+.assistDock .syntaxResults section>code{font-size:14px}
+.assistDock .coach{height:100%}
+.assistDock .suggestions{display:flex;flex-direction:column;align-items:stretch}
+.assistDock .suggestions button{white-space:normal;text-align:left}
+@container code (max-width:535px){
+  .cursorInfo{display:none}
+  .output .tabRow{gap:12px;padding-inline:11px}
+  .output .tabRow button{font-size:12px}
+  .codePane .actionBar .btn{font-size:12px;padding-inline:7px;gap:4px}
+  .codePane .actionBar .run kbd{display:none}
+  .caseTable th,.caseTable td{padding-inline:5px}
+  .caseTable th:first-child{width:34%}
+  .caseTable th:last-child{width:20%}
+}
+@container code (max-width:390px){
+  .codePane .headActions .btn{font-size:11.5px;padding-inline:4px}
+  .codePane .fileTab{padding:0 7px;gap:5px}
+  .codePane .actionBar{gap:4px;padding-inline:8px}
+  .codePane .actionBar .btn.run{font-size:12px;padding:0 8px}
+  .codePane .actionBar .askNow span,.output .tabRow button svg,.output .tabRow i{display:none}
+  .output .tabRow{gap:8px;padding-inline:10px;justify-content:space-between}
+  .output .results{padding:10px 8px}
+  .caseTable th,.caseTable td{font-size:11.5px;line-height:1.45;padding-inline:3px;overflow-wrap:anywhere}
+  .caseTable th:first-child{width:32%}
+  .inlineSandbox{padding:0 10px 10px}
+  .inlineSandbox .ownActions button{font-size:11.5px;padding-inline:6px}
+}
+/* The navigation rail yields first, then the book/editor share a switcher. */
+
+.mobileHead{flex:none;align-items:center;gap:9px;padding:4px 10px;background:var(--rail);border-bottom:1px solid var(--border)}
+.mobileHead .btn{height:28px}
+.mobileHead .switcher{margin-left:auto;padding:2px}
+.mobileHead .switcher button{padding:4px 11px}
+
+/* A stable lesson brief and tools above one scrollable reading pane. */
+.studio .theory.lessonPanel{padding:12px var(--g) 0;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.lessonPanel>.lessonTitle,.lessonPanel>.reviewMini,.lessonPanel>.cppTabs,.lessonPanel>.compactSteps{flex:none;min-width:0}
+.lessonPanel>.lessonTitle{flex-wrap:wrap}
+.theory.lessonPanel>.task{flex:none;max-height:min(28vh,230px);overflow:auto;margin:2px 0 6px;padding:9px 12px;scrollbar-width:thin}
+.theory.lessonPanel>.task .briefHead{gap:4px}
+.task .briefToggle{display:flex;align-items:center;gap:5px;font-weight:600;font-size:13px;color:var(--text)}
+.task .briefToggle svg{color:var(--accent)}
+.task .briefToggle small{font-size:11px;color:var(--dim);font-weight:400}
+.task .briefToggle:hover small{color:var(--accent)}
+.theory.lessonPanel>.task.briefCollapsed{padding-block:5px}
+.briefCollapsed .briefHead{margin-bottom:0}
+.theory.lessonPanel>.cppTabs{position:relative;top:auto;margin-bottom:0}
+.theory.lessonPanel>.lessonContent{flex:1;min-height:0;min-width:0;margin-inline:calc(-1 * var(--g));padding:12px var(--g) 35px;scrollbar-width:thin}
+.lessonContent .observeBlock{margin:0 0 12px}
+.lessonContent .observeBlock details{border:0;padding-top:0}
+.theory .task p{font-size:13.5px;line-height:1.65}
+.lessonPanel .compactSteps{align-self:flex-end}
+@container theory (max-width:350px){
+  .theory.lessonPanel>.task{padding:7px 9px}
+  .task .briefToggle small{display:none}
+  .theory .task .briefHead .editCTA{font-size:11px}
+  .lessonPanel .lessonTitle{flex-wrap:wrap}
+}
+@media(max-height:600px){
+  .studio .theory.lessonPanel{display:block;overflow-y:auto}
+  .theory.lessonPanel>.lessonContent{overflow:visible;padding-top:12px}
+  .theory.lessonPanel>.task{max-height:none}
+}
+.phaseList{border-top:1px solid var(--hair);padding:12px 6px 4px;margin-top:10px}
+.phaseList h3,.phaseList button{display:flex;align-items:center;gap:7px;width:100%;min-height:30px;color:var(--bodytext);font-size:12px}
+.phaseList h3{padding:0 7px;margin-bottom:3px;font-size:12.5px}
+.phaseList h3 svg,.phaseList button:hover span{color:var(--accent)}
+.phaseList button{padding:7px;border-radius:5px;text-align:left;line-height:1.45}
+.phaseList button:hover{background:var(--surface-hover)}
+.phaseList small{flex:none;font-size:11px;color:var(--dim);margin-left:auto;font-variant-numeric:tabular-nums}
+.reinforce{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px;border-top:1px solid var(--success-line);padding-top:8px}
+.reinforce b{font-size:12px;margin-right:auto}
+.reinforce button{display:flex;align-items:center;gap:4px;font-size:12px;line-height:1.6;background:var(--surface-canvas);border:1px solid var(--border-default);padding:4px 8px;border-radius:6px;color:var(--text)}
+.reinforce button:last-child{color:var(--accent);border-color:var(--accent-line)}
+.reinforce button:hover{background:var(--surface-hover);border-color:var(--accent)}
+.assistDock>.tabRow{gap:9px;padding:0 10px;min-width:0}
+.assistDock>.tabRow button{white-space:nowrap;font-size:12px;flex:none}
+.assistDock>.tabRow .push{min-width:0}
+@container assistant (max-width:390px){
+  .assistDock>.tabRow button[aria-pressed]>svg{display:none}
+  .assistDock>.tabRow{gap:clamp(6px,2.7cqw,11px);padding-inline:10px}
+}
+@container assistant (max-width:300px){
+  .assistDock>.tabRow{gap:5px;padding-inline:6px}
+  .assistDock>.tabRow .btn.square:first-of-type{display:none}
+}
+.sourceCompare{min-width:0;min-height:0;padding:16px;overflow-wrap:anywhere}
+.sourceFile{display:flex;align-items:center;gap:7px;font:13px var(--mono);color:var(--dim)}
+.sourceFile b{color:var(--text)}
+.sourceFile .btn{margin-left:auto;font:12px var(--font)}
+.sourceCompare h3{font-size:16px;margin:15px 0 7px}
+.sourceCompare p,.relatedEntry p,.relatedNotes .linkGuide{line-height:1.8;font-size:13px;color:var(--bodytext);margin:6px 0}
+.sourceCompare .bridgeHint,.sourceExplanation{padding:8px 12px;border-radius:7px;border:1px solid var(--info-line);background:var(--info-soft)}
+.sourceLines{margin-block:14px;background:var(--editor);border:1px solid var(--border);padding-block:8px;border-radius:8px;overflow-x:auto;tab-size:2}
+.sourceLine{display:grid;grid-template-columns:38px minmax(0,1fr);line-height:1.6;align-items:start;padding:2px 8px 2px 0;min-height:24px}
+.sourceLine code{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.68 var(--mono);color:var(--syn-plain)}
+.sourceLine button{font:12px/1.8 var(--mono);color:var(--dim);user-select:none}
+.sourceLine.selected{background:var(--accent-soft);box-shadow:inset 2px 0 var(--accent)}
+.sourceLine.selected button,.sourceLine button:hover{color:var(--accent)}
+.sourceQuiz{margin:16px 0 0;border-top:1px solid var(--border);padding-block:12px;font-size:13px}
+.sourceQuiz summary{color:var(--accent)}
+.notesPane>.noteBox{height:max(150px,calc(100% - 45px))}
+.relatedNotes{margin-bottom:10px;overflow-wrap:anywhere;color:var(--bodytext)}
+.relatedNotes summary,.labNote summary{cursor:pointer;font-size:13px;color:var(--accent);padding:5px 0}
+.relatedNotes .linkGuide{font-size:12px;color:var(--dim)}
+.relatedEntry{margin-top:6px;background:var(--surface-canvas);padding:6px 10px;border-radius:6px}
+.relatedEntry .btn{display:flex;height:auto;padding:3px 1px;white-space:normal;text-align:left;line-height:1.65;justify-content:flex-start;color:var(--info);font-size:12px}
+.relatedEntry .btn svg{flex:none}
+.relatedEntry p{white-space:pre-wrap;margin:0 0 4px}
+.labNote{padding:7px 14px;border:1px solid var(--border);border-radius:8px;margin:0 0 14px;background:var(--rail)}
+.labNote>.noteBox{height:145px;margin-top:5px}
+.output .notesPane .relatedNotes[open]+.noteBox{height:160px}

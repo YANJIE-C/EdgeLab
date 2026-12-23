@@ -1,0 +1,61 @@
+/* Each diagram reads the lesson's own sample, independently of the editor. */
+.memoryLegend,.visualLegend,.traceOptions,.stripLegend,.memoryLegend>span,.traceOptions button,.handleList,.objectFlow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.memoryLegend>span{color:var(--text-body);font-weight:600}
+.memoryLegend small,.memoryCaption,.visualLegend,.stripLegend,.pathNote,.traceOptions{color:var(--text-secondary);font-size:12px;line-height:1.6}
+.memoryCaption{text-align:right;margin-top:6px}
+.memoryDiagram{margin-top:9px;padding:10px;background:var(--surface-canvas);border:1px solid var(--border-default);border-radius:9px;overflow-wrap:anywhere}
+.memoryDiagram :where(code,b){font:600 13px/1.5 var(--mono);color:var(--text-primary)}
+.pathNote{color:var(--text-body);margin-top:7px;min-height:1.6em}
+.pathNote.risk{color:var(--warning)}
+.scopeBands{display:grid;gap:4px}
+.scopeBands>div{display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:5px;border:1px dashed var(--border-strong);color:var(--text-secondary);font-size:12px}
+.scopeBands>div[data-state="存活"]{background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent)}
+.scopeBands>div[data-state="已析构"] code{color:var(--text-secondary);text-decoration:line-through}
+.scopeBands b{margin-inline-start:auto;font:600 12px var(--font-sans);color:inherit}
+.scopeBands i{font-style:normal;color:var(--text-secondary)}
+.traceOptions{margin-top:9px}
+.traceOptions>span:first-child{margin-right:auto}
+.traceOptions button{color:var(--text-body);background:var(--surface-elevated);border:1px solid var(--border-default);border-radius:5px;padding:4px 8px;font:inherit;line-height:1.4;min-height:27px}
+.traceOptions button:hover:not(:disabled){color:var(--accent);border-color:var(--accent)}
+.traceOptions button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}
+.stripLegend{justify-content:space-between}
+.stripLegend b{color:var(--accent)}
+.slotRow{display:grid;grid-template-columns:repeat(var(--slot-count),minmax(0,1fr));gap:5px;margin-top:6px}
+.slotRow>div{padding:4px 0 5px;display:grid;place-items:center;gap:2px;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:5px}
+.slotRow b{color:var(--accent);font-size:16px}
+.slotRow small{font:11px/1.3 var(--mono);color:var(--text-secondary)}
+.slotRow [data-valid="false"]{background:var(--surface-rail);border:1px dashed var(--border-strong)}
+.slotRow [data-valid="false"] b{color:var(--text-secondary)}
+.slotRow .addressed{border-color:var(--info);background:var(--info-soft)}
+.slotRow .addressed b{color:var(--info)}
+.slotRow .beforeStart{border-color:var(--border-default);background:var(--surface-elevated)}
+.objectFlow{flex-wrap:nowrap;justify-content:space-between;gap:5px;color:var(--accent)}
+.objectFlow svg{flex-shrink:0}
+.objectFlow>div{flex:1;min-width:0}
+.handleList{justify-content:center;gap:4px}
+.handleList code{border-radius:5px;text-align:center;background:var(--accent-soft);border:1px solid var(--accent-line);padding:4px 6px;color:var(--accent)}
+.handleList .borrowed{color:var(--info);background:var(--info-soft);border-color:var(--info);border-style:dashed}
+.objectFlow .controlBlock,.heapValue,.ownerRule{border:1px solid var(--border-default);text-align:center;background:var(--surface-elevated);padding:5px;border-radius:6px;line-height:1.55;color:var(--text-body);font-size:12px}
+.objectFlow .controlBlock{flex:1.3}
+.controlBlock small,.heapValue small{font-size:12px;display:block;color:var(--text-secondary)}
+.heapValue:not(.expired){border-color:var(--accent-line);background:var(--accent-soft)}
+.heapValue:not(.expired) b{font-size:16px;color:var(--accent)}
+.objectFlow .expired{color:var(--text-muted);border-style:dashed;background:transparent}
+.heapValue.expired b{font:500 12px var(--font-sans);color:var(--text-secondary)}
+.visualLegend{justify-content:space-between;margin:0 14px 2px}
+.threadExplain{padding:0 14px 9px}
+.threadExplain .traceOptions{margin-top:5px}
+.threadExplain .traceOptions>span{margin-right:5px}
+.threadExplain .traceOptions button{margin-left:auto}
+.targetKey,.mistakeKey{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.targetKey::before,.mistakeKey::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--accent)}
+.mistakeKey{color:var(--danger)}.mistakeKey::before{background:currentColor}
+@container theory (max-width:400px){
+  .scopeBands i{display:none}
+  .memoryDiagram,.traceOptions button{padding:5px}
+  .slotRow{gap:3px}
+  .slotRow small{font-size:10px}
+  .objectFlow{gap:2px}
+  .objectFlow .controlBlock{flex:1.5}
+  .memoryCaption,.memoryLegend small{font-size:11px}
+}

@@ -1,0 +1,40 @@
+import {browser} from './browser.mjs'
+import {strict as assert} from 'node:assert'
+import {library} from '../content/lessons.mjs'
+const {page:p,snap,close,issues,session}=await browser(17449,false,false,'thread_index')
+try{
+  const {api}=await session()
+  await p.locator('[data-testid=studio-header] [data-testid=add-lesson]').click()
+  await snap('extras')
+  await p.getByText('核验并预览').click()
+  await p.locator('.lessonPreview').waitFor({timeout:23000})
+  await snap('new-lesson')
+  await p.getByText('加入课程并练习').click()
+  await p.locator('[data-testid=learning-pane] h1').filter({hasText:'一个线程处理几个数'}).waitFor()
+  assert.equal((await api('init')).lessons.length,21)
+  await p.getByTestId('lesson-why').click()
+  assert.equal(await p.getByTestId('guide-question').count(),9)
+  assert.equal(await p.getByTestId('guide-trap').count(),2)
+  await p.getByTestId('lesson-trace').click()
+  await snap('added')
+  await p.reload()
+  await p.locator('[data-testid=learning-pane] h1').filter({hasText:'一个线程处理几个数'}).waitFor()
+  await p.locator('.contextPath .stepper').getByTitle('上一课').click()
+  for(let i=library.length-1;i>=0;i--){
+    await p.locator('[data-testid=learning-pane] h1').filter({hasText:library[i].title}).waitFor()
+    await p.locator('.visControls input').focus()
+    await p.keyboard.press('End')
+    await p.keyboard.press('ArrowLeft')
+    await p.locator('.visControls').getByTitle('上一步').click()
+    if([13,8,6,4,0].includes(i))await snap('step-'+i)
+    const scroll=await p.locator('[data-testid=learning-pane]').evaluate(el=>[el.clientWidth,el.scrollWidth])
+    if(scroll[1]>scroll[0]+2)console.log('overflow',i,scroll)
+    if(i>0)await p.locator('.contextPath .stepper').getByTitle('上一课').click()
+  }
+  console.log('21 lessons opened.')
+  await snap('mobile',390,844)
+  await p.locator('[data-testid=mobile-head] .switcher button').last().click()
+  await snap('mobileCode')
+  await snap('wide',1920,1080)
+  if(issues.length)throw Error('client errors: '+issues.length)
+}catch(e){await snap('extras-err');throw e}finally{await close()}

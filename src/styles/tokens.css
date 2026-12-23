@@ -1,0 +1,247 @@
+/* ==========================================================================
+   EdgeLab studio · adapted from the Gemini design preview
+   Single source of truth for colors, typography, spacing, radius, and motion.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* --- Neutral Surface Elevation Ladder (Calm Graphite) --- */
+  --surface-base: #0d0f14;
+  --surface-editor: #10131a;
+  --surface-rail: #12161f;
+  --surface-canvas: #161a24;
+  --surface-elevated: #1c212e;
+  --surface-hover: #232938;
+  --surface-active: #2a3142;
+
+  /* --- Opacity-based Hairline Borders --- */
+  --border-hair: rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-default: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-focus: rgba(45, 212, 191, 0.55);
+
+  /* --- High-Readability Neutral Text Ramp (WCAG AA+) --- */
+  --text-primary: #f1f5f9;
+  --text-body: #cbd5e1;
+  --text-secondary: #94a3b8;
+  --text-muted: #92a1b8;
+  --text-disabled: #526077;
+
+  /* --- Strict Semantic Accents --- */
+  --accent: #2dd4bf;
+  --accent-hover: #42e3ce;
+  --accent-ink: #042320;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+  --accent-line: rgba(45, 212, 191, 0.34);
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.12);
+  --success-line: rgba(52, 211, 153, 0.32);
+
+  --info: #7ab7ff;
+  --info-soft: rgba(96, 165, 250, 0.12);
+  --info-line: rgba(96, 165, 250, 0.32);
+
+  --warning: #f6bb63;
+  --warning-soft: rgba(245, 158, 11, 0.12);
+  --warning-line: rgba(245, 158, 11, 0.34);
+
+  --danger: #ff888b;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-line: rgba(248, 113, 113, 0.34);
+
+  /* --- Inline Code (Restrained, Non-noisy) --- */
+  --code-inline-fg: #93c5fd;
+  --code-inline-bg: rgba(148, 163, 184, 0.11);
+  --code-inline-border: rgba(148, 163, 184, 0.15);
+
+  /* --- Syntax Highlighting (Unified Editor + Trace) --- */
+  --syn-keyword: #ce99ff;
+  --syn-type: #38bdf8;
+  --syn-func: #fbbf24;
+  --syn-num: #fb923c;
+  --syn-str: #86efac;
+  --syn-comment: #8e9eb5;
+  --syn-plain: #e2e8f0;
+
+  /* --- Visualization Palette --- */
+  --viz-grid-dot: rgba(148, 163, 184, 0.12);
+  --viz-tile-top: #222938;
+  --viz-tile-front: #181d28;
+  --viz-tile-side: #141822;
+  --viz-tile-stroke: #333e54;
+  --viz-tile-row-top: #1d353b;
+  --viz-tile-row-front: #15282d;
+  --viz-tile-row-stroke: #2e5d61;
+  --viz-tile-neighbor-top: #26344a;
+  --viz-tile-neighbor-front: #1b2638;
+  --viz-tile-neighbor-stroke: #466085;
+  --viz-tile-active-top: #2dd4bf;
+  --viz-tile-active-front: #1c9c8e;
+  --viz-tile-active-side: #147a70;
+  --viz-tile-active-stroke: #7af0e0;
+  --viz-tile-active-ink: #042320;
+
+  /* --- Typography --- */
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-display: "Inter", "Segoe UI Variable Display", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-mono: Consolas, "Cascadia Code", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+
+  /* --- Spacing Scale (4px base) --- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* --- Radius --- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  --selection: #245361;
+  --selection-ink: #ebfafb;
+  --shadow-scrim: rgb(3 6 10 / .7);
+  --surface-tag: #20394c;
+  --signal: #f6bb63;
+  --signal-ink: #32200e;
+  --editor-selection: #284c68;
+  --editor-idle-selection: #25374b;
+  --editor-guide: #2b3344;
+  --editor-focus-guide: #52657f;
+  --editor-line: #1a222e;
+  --editor-menu: #333f51;
+  --editor-pick: #24454b;
+  --pdf-sheet: #fff;
+  --zotero-red: #c83641;
+  /* --- Shadows --- */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.24);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.56);
+
+  /* --- Shell Dimensions --- */
+  --activity-w: 48px;
+  --topbar-h: 40px;
+  --rail-w: 244px;
+  --drawer-w: 360px;
+
+  /* --- Motion --- */
+  --ease-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --ease-panel: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==========================================================================
+   Daylight Reading Theme ([data-theme="light"])
+   Clean, low-glare warm alabaster palette for long daytime paper/code study.
+   ========================================================================== */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --surface-base: #eef1f6;
+  --surface-editor: #f9fafc;
+  --surface-rail: #f5f7fb;
+  --surface-canvas: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-hover: #edf1f7;
+  --surface-active: #e2e8f0;
+
+  --border-hair: rgba(15, 23, 42, 0.06);
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border-default: rgba(15, 23, 42, 0.15);
+  --border-strong: rgba(15, 23, 42, 0.24);
+  --border-focus: rgba(13, 148, 136, 0.45);
+
+  --text-primary: #0f172a;
+  --text-body: #334155;
+  --text-secondary: #52627a;
+  --text-muted: #52627a;
+  --text-disabled: #94a3b8;
+
+  --accent: #086f69;
+  --accent-hover: #075d58;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(13, 148, 136, 0.10);
+  --accent-line: rgba(13, 148, 136, 0.32);
+
+  --success: #08754e;
+  --success-soft: rgba(5, 150, 105, 0.10);
+  --success-line: rgba(5, 150, 105, 0.28);
+
+  --info: #2563eb;
+  --info-soft: rgba(37, 99, 235, 0.09);
+  --info-line: rgba(37, 99, 235, 0.26);
+
+  --warning: #925000;
+  --warning-soft: rgba(217, 119, 6, 0.10);
+  --warning-line: rgba(217, 119, 6, 0.30);
+
+  --danger: #ba2a34;
+  --danger-soft: rgba(220, 38, 38, 0.09);
+  --danger-line: rgba(220, 38, 38, 0.28);
+
+  --code-inline-fg: #1d4ed8;
+  --code-inline-bg: rgba(37, 99, 235, 0.07);
+  --code-inline-border: rgba(37, 99, 235, 0.14);
+
+  --syn-keyword: #7c3aed;
+  --syn-type: #006ca5;
+  --syn-func: #b45309;
+  --syn-num: #c2410c;
+  --syn-str: #15803d;
+  --syn-comment: #52627a;
+  --syn-plain: #1e293b;
+
+  --viz-grid-dot: rgba(15, 23, 42, 0.08);
+  --viz-tile-top: #e8edf5;
+  --viz-tile-front: #d5deeb;
+  --viz-tile-side: #c6d1e2;
+  --viz-tile-stroke: #b0bfd4;
+  --viz-tile-row-top: #d4f1ec;
+  --viz-tile-row-front: #b5e5dd;
+  --viz-tile-row-stroke: #6bc4b7;
+  --viz-tile-neighbor-top: #dbe8fa;
+  --viz-tile-neighbor-front: #c2d7f4;
+  --viz-tile-neighbor-stroke: #8bb2e6;
+  --viz-tile-active-top: #086f69;
+  --viz-tile-active-front: #075d58;
+  --viz-tile-active-side: #115e59;
+  --viz-tile-active-stroke: #2dd4bf;
+  --viz-tile-active-ink: #ffffff;
+
+  --selection: #c7e7f3;
+  --selection-ink: #152637;
+  --shadow-scrim: rgb(15 23 42 / .32);
+  --surface-tag: #e3effd;
+  --signal: #f6c274;
+  --signal-ink: #502b09;
+  --editor-selection: #b8d9fa;
+  --editor-idle-selection: #d7e6f6;
+  --editor-guide: #dce4ef;
+  --editor-focus-guide: #8798ac;
+  --editor-line: #ebf1f7;
+  --editor-menu: #c5d1df;
+  --editor-pick: #cfeae7;
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.12);
+  --shadow-lg: 0 24px 64px rgba(15, 23, 42, 0.18);
+}
+
+/* Shared foundation for all six workspaces and the independent library app. */
+:root{
+  --bg:var(--surface-base); --nav:var(--surface-base); --rail:var(--surface-rail);
+  --body:var(--surface-canvas); --editor:var(--surface-editor); --panel:var(--surface-elevated);
+  --layer:var(--surface-hover); --border:var(--border-subtle); --hair:var(--border-hair);
+  --focus:var(--accent); --text:var(--text-primary); --bodytext:var(--text-body);
+  --dim:var(--text-secondary); --quiet:var(--text-muted); --mint:var(--accent); --teal:var(--accent);
+  --mintFade:var(--accent-soft); --blue:var(--info); --gold:var(--warning); --red:var(--danger);
+  --mono:var(--font-mono); --font:var(--font-sans);
+  --ink:var(--surface-editor); --railTint:var(--surface-rail); --pane:var(--surface-canvas);
+  --rule:var(--border-subtle); --field:var(--surface-editor); --caption:var(--text-secondary);
+  --folder:var(--warning); --pick:var(--accent-soft); --pickLine:var(--accent-line);
+}

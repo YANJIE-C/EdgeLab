@@ -1,0 +1,68 @@
+.hub>.switcher{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.hub>.switcher button{font-size:13px;padding:7px 6px}
+.daily header{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--accent-line);padding:19px 22px;border-radius:11px;margin:18px 0 14px;background:radial-gradient(ellipse at 93% 24%,var(--accent-soft),transparent 67%),linear-gradient(110deg,var(--surface-hover),var(--surface-elevated))}
+.daily header span{color:var(--accent);font-size:12px}
+.daily h2{font-size:21px;margin:5px 0}
+.dayStats{display:flex;flex-wrap:wrap;gap:3px 8px}
+.dayStats em{font-style:normal;white-space:nowrap}
+.dayStats em+em:before{content:"·";margin-right:8px}
+.daily small,.dailyPick>span,.hubNotes small,.notePreview small{color:var(--dim);font-size:12px}
+.dailyRing{width:74px;aspect-ratio:1;position:relative;flex-shrink:0;border-radius:50%;margin-left:10px;background:conic-gradient(var(--mint) var(--arc),var(--accent-soft) var(--arc));padding:6px}
+.dailyRing b{display:grid;grid-auto-flow:column;place-items:center;justify-content:center;background:var(--surface-elevated);width:100%;height:100%;border-radius:50%;font:600 24px var(--mono)}
+.daily header .dailyRing span{font:14px var(--mono);color:var(--accent);margin-top:5px}
+.dailyPick,.dailyBottom,.hubInput,.hubTags,.hubResults button{display:flex;align-items:center;gap:8px}
+.dailyPick{margin-bottom:14px;flex-wrap:wrap}
+.dailyPick select{max-width:min(280px,62%);font-size:13px;background-color:var(--surface-canvas);color:var(--bodytext)}
+.dailyPick .btn{font-size:12px}
+.dailySteps{display:grid;gap:9px}
+.dailySteps button{display:flex;align-items:center;text-align:left;gap:15px;padding:13px 15px;background:var(--surface-hover);border:1px solid var(--border-default);border-radius:9px;transition:background .12s;width:100%;min-width:0}
+.dailySteps button>span{display:flex;flex-direction:column;flex:1;gap:4px;overflow-wrap:anywhere}
+.dailySteps button>i{width:38px;aspect-ratio:1;border-radius:10px;background:var(--surface-active);display:grid;place-items:center;color:var(--info)}
+.dailySteps button.next{background:var(--accent-soft);border-color:var(--accent-line)}
+.dailySteps button.next>i,.dailySteps button.complete>i{color:var(--accent);background:var(--accent-soft)}
+.dailySteps button.complete b,.dailySteps button.next small{color:var(--mint)}
+.dailySteps button b{font-size:14.5px;color:var(--text);font-weight:600}
+.dailySteps button em{font-style:normal;font-size:13px;color:var(--bodytext);line-height:1.6}
+.dailySteps button>svg{color:var(--dim)}
+.dailySteps button:hover{border-color:var(--accent-line);background:var(--surface-hover)}
+.dailyBottom{margin-top:18px}
+.daily p,.hubFooter,.notePreview p{font-size:12px;line-height:1.75;color:var(--dim);margin-top:11px}
+.dailyTip{margin-top:14px;color:var(--gold);font-size:13px}
+.dailyTip summary{cursor:pointer}.dailyTip ol{padding:8px 18px;line-height:1.7;color:var(--bodytext)}
+.hubInput{margin-top:16px;padding:0 13px;height:44px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface-rail);color:var(--dim)}
+.hubInput:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px #53dfbb13}
+.hubInput input[type=search]{height:100%;border:none;flex:1;min-width:0;background:transparent;font:14px var(--font);margin:0;padding:0;color:var(--text);box-shadow:none;outline:none}
+.hubInput kbd{font-size:11px}
+.hubTags,.hubNotes{padding:12px 1px 11px}
+.hubTags{gap:6px;flex-wrap:wrap}
+.hubTags button{font-size:12px;padding:5px 12px;border-radius:5px;color:var(--dim)}
+.hubTags button:hover,.hubTags button.active{background:var(--surface-active);color:var(--text-body)}
+.hubTags button.active{background:var(--accent-soft);color:var(--mint)}
+.hubResults{max-height:clamp(205px,47vh,480px);min-height:180px;overflow-y:auto;border-top:1px solid var(--border);padding:6px 2px}
+.hubResults button{width:100%;border-radius:7px;gap:13px;text-align:left;padding:11px 13px;color:var(--dim)}
+.hubResults button>span{min-width:0;flex:1;display:grid;gap:4px}
+.hubResults b,.hubResults small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.hubResults b{font-size:14px;color:var(--text);font-weight:500}
+.hubResults small{font-size:12px;color:var(--dim)}
+.hubResults em{font:12px var(--font);color:var(--info)}
+.hubResults button[aria-selected=true]{background:var(--surface-hover);color:var(--mint)}
+.hubResults button:hover{background:var(--surface-active);color:var(--mint)}
+.hubFooter{border-top:1px solid var(--border);padding-top:12px}
+.notePreview{padding:14px 1px 0}
+.notePreview h3{margin:12px 0 4px;font-size:17px;line-height:1.6;overflow-wrap:anywhere}
+.notePreview .noteBox{margin:14px 0}
+@media(max-width:610px){
+  .hubInput kbd,.dailyPick>span:first-child,.dailySteps button>svg{display:none}
+  .daily h2{font-size:18px}
+  .daily header small{font-size:11.5px}
+  .toast{width:max-content;max-width:92vw;top:12px;bottom:auto;pointer-events:none}
+  .toast svg:last-child{display:none}
+  .daily header{padding:14px}.dailyRing{width:54px;padding:4px}.dailyRing b{font-size:20px}
+  .dailySteps button{padding:10px;gap:11px}.dailySteps button>i{width:30px}
+  .dailySteps button em{font-size:12px}
+  .hubTags button{padding:4px 6px}
+  .hubTags{gap:2px}
+  .hubResults button{padding:11px 6px;gap:8px}
+  .hubResults button>svg:last-child{display:none}
+  .dailyBottom .btn{font-size:12px}
+}

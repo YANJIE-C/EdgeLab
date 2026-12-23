@@ -1,0 +1,129 @@
+@container code (max-width:510px){
+  .actionBar{padding:0 11px;gap:4px}.actionBar .btn.run{font-size:13px;padding:0 11px}
+  .actionBar .run kbd{display:none}
+  .tabRow{padding:0 14px;gap:17px}
+  .tabRow button{gap:5px;font-size:12px}.tabRow button i{display:none}
+  .caseTable th:first-child{width:42%}
+  .caseTable td,.caseTable th{padding-left:6px;padding-right:5px}
+  .caseNo{margin-right:9px}.results{padding:12px 15px}
+  .fileTab{padding:0 12px;font-size:13px}.headActions{gap:0;padding-right:5px}
+}
+@container code (max-width:390px){
+  .tabRow{gap:13px}.tabRow button svg{display:none}
+  .actionBar .btn.square,.hintBtn span,.headActions>.btn:nth-child(2){display:none}
+  .actionBar .btn{padding:0 7px;font-size:12px}
+  .caseTable .caseNo,.caseTable td:last-child svg{display:none}
+  .caseTable td{font-size:12px}
+  .actionBar .btn.gpuBtn{font-size:12px}.gpuBtn svg:last-child{display:none}
+}
+@container theory (max-width:385px){
+  .lessonTitle{gap:7px}.lessonTitle h1{font-size:22px}.lessonTitle>span:last-child{font-size:11px}
+  .mathLine{gap:6px}.mathLine .mathTag{margin-right:0;font-size:11px}.mathLine b,.mathLine em{min-width:24px;font-size:13px}
+  .stepper{gap:0}.stepper span{display:none}.visControls{padding:0 9px}
+  .gridSvg{margin-top:10px}
+  .cells button{font-size:11px}.simFrame{padding:11px}
+}
+@media(max-height:790px){
+  .courseTop{padding:13px 17px 13px 20px}.progressCard{margin-top:10px}.courseList{padding-top:9px}
+  .unitName{height:39px}.courseItem{height:34px}
+  .railFoot{padding:9px 13px 10px}.railFoot button{height:36px}
+  .theory{padding-top:13px}.lessonTitle{margin:7px 0}
+  .concept{margin-bottom:14px}.concept,.task p{line-height:1.74}
+  .task{margin:16px 0}.task h3{margin-bottom:6px}
+  .visHead{padding:8px 13px 0;height:32px}.visControls{height:39px}.gridSvg{margin:8px auto 0;max-height:25.5vh}
+  .mathLine{padding:1px 9px 8px;min-height:37px}
+  .codePane{grid-template-rows:41px minmax(0,1fr) 51px 1px minmax(0,var(--bottom))}
+  .editorHead,.fileTab{height:41px}.output{grid-template-rows:40px minmax(0,1fr)}
+  .results{padding:12px 16px}.caseTable td{height:37px;padding-top:8px;padding-bottom:8px}.testInfo{margin-top:11px}
+  .compose{padding-bottom:6px}.compose small{margin-top:3px}.composerBox{padding:4px 6px}.conversation{padding:10px 14px}
+}
+@media(max-width:1180px){
+  :root{--railW:202px;--g:17px}
+  .courseList{padding-left:7px;padding-right:7px}.unitName{gap:6px;font-size:13px}
+  .courseItem{font-size:12.5px}.railFoot{padding-left:9px;padding-right:9px}
+  .theory{padding-left:18px;padding-right:18px}
+}
+@media(max-width:800px){
+  .theory{padding:15px 5vw 32px}.theory>.visual{max-width:570px;margin:auto}
+  .theory>.visual .gridSvg{max-height:260px}
+}
+@media(max-width:610px){
+  .shade{padding:8px}.modalBody{padding:15px}
+  .modal>footer{padding:12px;gap:5px}.modal>header{padding:10px 14px}
+  .statsNumbers{grid-template-columns:repeat(2,1fr)}
+  .progressRows>div:not(.empty){flex-wrap:wrap;gap:5px}
+  .progressRows>div>div{flex-basis:100%}
+  .stationPicker{grid-template-columns:1fr}
+}
+@media(max-width:1180px){
+  .sourceRail{padding-left:7px;padding-right:7px}.sourceRail button{font-size:12.5px;padding:0 7px}.sourceRail small{font-size:11px}
+  .walkTitle,.walkBody,.readNotes{padding:17px 16px}
+  .paperSide{padding:14px 9px}.paperCenter>header{padding:13px 14px}
+  .papers{grid-template-columns:var(--railW) minmax(335px,35%) minmax(0,1fr)}
+  .chartStats div{padding:0 10px}
+  .labGrid{grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr)}
+  .pageWrap{padding:23px 2.6vw 40px}
+  .pageTabs button{padding:8px 12px}
+  .intWrap{padding:22px}.interviewGrid{gap:14px}.interviewBtns{gap:4px}.interviewBtns .btn{padding:0 8px}
+}
+@media(max-width:1040px){
+  .interviewGrid{grid-template-columns:minmax(0,1fr)}
+  .questionCard .noteBox{height:240px}
+  .sourcePage{display:grid;grid-template-rows:44px minmax(0,1fr)}
+  .sourceRail{display:none}
+  .compactSrcNav{display:flex;align-items:center;padding:0 13px;background:var(--rail);justify-content:space-between;border-bottom:1px solid var(--border)}
+  .compactSrcNav select{font-size:12px}
+  .compactSrcNav .switcher{display:none}
+  .paperSide{display:none}.papers{grid-template-columns:minmax(322px,43%) minmax(0,1fr)}
+  .compactPaperFilters{display:block;width:100%;font-size:13px;margin-top:10px}
+  .pageTitle h1{font-size:23px}
+  .labGrid,.gpuList{gap:14px}
+}
+@media(max-width:850px){
+  .compactSrcNav .switcher{display:flex}
+  .sourceMain,.readingSpace{display:flex;flex-direction:column;height:100%;width:100%}
+  .sourceCode,.walkPanel{flex:1}
+  .sourceMain>.drag,.readingSpace>.drag{display:none}
+  .src-explain:not(.fullSource) .sourceCode,.src-text .walkPanel{display:none}
+  .readerHead{gap:4px;padding:0 8px}
+  .readerHead .vline{display:none}
+  .readingSpace{overflow:auto}
+  .readerCanvas{flex:none;height:67vh}.readingFull .readerCanvas{height:100%}
+  .readingAside{border-top:1px solid var(--border);min-height:520px;flex:none;height:70vh}
+  .readNotes .noteBox{height:200px}
+  .labGrid{grid-template-columns:1fr}.labPanel{padding:20px}
+  .readLab .cacheBank{max-width:445px}
+  .pageTitle{flex-direction:column;align-items:flex-start}
+  .pageTabs button{font-size:12px;padding:7px 10px}
+  .gpuList{grid-template-columns:minmax(0,1fr)}
+  .interviewRail{display:none}.compactIntSelect{display:block;margin-bottom:14px}.compactIntSelect select{width:100%}
+  .roleLine{gap:6px;margin-bottom:16px}.roleSymbol{display:none}.roleLine button h2{font-size:18px}
+}
+@media(max-width:680px){
+  .papers{grid-template-columns:1fr;grid-template-rows:minmax(210px,43%) minmax(0,1fr)}
+  .paperCenter{border-bottom:1px solid var(--border)}.paperCenter>header{padding:7px 14px}
+  .paperRows{padding:5px 9px}
+  .paperRow{padding:8px 10px}.paperRow .row{display:none}.paperRow>div>span{margin-bottom:0}
+  .paperCenter .searchBox,.compactPaperFilters{margin-top:5px}
+  .detail{padding:10px 19px 28px}.detail h2{font-size:18px}
+  .detail .coverFrame{display:none}
+  .pdfScroll,.indexedWrap{padding:10px}
+  .readerHead .zotLink,.readerHead .btn[title="收藏论文"]{display:none}
+  .pdfToolbar{gap:1px}.pdfToolbar .vline{margin:0 3px}
+  .intentDim{display:none}
+  .questionCard{padding:16px}.intWrap{padding:14px}.roleLine .btn{font-size:12px;padding:0 7px}.roleLine button h2{font-size:16px}
+  .interviewBtns{flex-wrap:wrap;gap:5px}
+  .intBottom{flex-wrap:wrap}
+}
+@media(max-width:520px){
+  .pageTabs{gap:0;width:100%;justify-content:space-between}.pageTabs svg{display:none}
+  .pageTabs button{padding:7px 5px}
+  .pageWrap{padding:13px 12px 34px}
+  .labPanel{padding:13px}.chartStats b{font-size:15px}.chartStats small{font-size:11px}.chartStats div{padding:0 6px}
+  .comparePick{flex-wrap:wrap}.comparePick .switcher button{padding:5px 7px}
+  .recordFilters{gap:5px}.recActions{gap:4px}
+  .walkTitle{padding:12px 16px}
+  .sourceCode .editorHead>.label,.sourceCode .headActions>.btn:last-child{display:none}
+  .sourceCode footer{gap:2px;padding:0 8px}
+  .sourceCode footer>span:first-child{white-space:nowrap;max-width:33%;overflow:hidden;text-overflow:ellipsis}
+}

@@ -1,0 +1,147 @@
+// Exercise the actual IDE layout and interactions. Use an isolated learning space,
+// synthetic notes, and a real, tiny C++ program. No model or translation requests.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {browser} from './browser.mjs'
+import {findCpp} from '../content/cpp.mjs'
+import {cppSolve} from './cpp-solutions.mjs'
+process.env.EDGELAB_ZOTERO_PORT='23998'
+const {page:p,issues,session,close,snap,home}=await browser(17546,false,false,'cpp_ref')
+const {api}=await session()
+const el=id=>p.getByTestId(id)
+const press=k=>p.keyboard.press(k)
+const width=async w=>{await p.setViewportSize({width:w,height:900});await p.waitForTimeout(100)}
+const active=id=>p.locator('[data-workspace="'+id+'"]:not([hidden])').waitFor()
+const block=[]
+try{
+  for(const [key,value] of Object.entries({'source:11':'L11 合成源码笔记','source:94':'无关递推笔记','paper:FAKEPDF:2':'#learn/cpp_ref 论文二','paper:FAKEPDF:3':'不相关的 L11','paper:FAKEPDF:4':'stream.cu L12–13 测试','lab:cpp_ref':'第一次测量','lab:cpp_vector':'向量实验'})){
+    await api('note',{key,value})
+  }
+  await p.route('**/api/{mentor-send,coach,translate-local,organize}',r=>{block.push(r.request().url());return r.abort()})
+  await p.reload()
+  await el('task-brief').waitFor()
+  await p.locator('.monaco-editor .view-lines').first().waitFor()
+  const initial=await api('init')
+  assert.equal(await el('workspace-nav').locator('button').count(),6)
+  assert.equal(await el('learning-tabs').locator('button').count(),4)
+  assert.equal(await el('phase-projects').locator('button').count(),3)
+  for(const row of initial.catalog.projects){
+    await el('phase-'+row.id).click()
+    await el('draft-'+row.id).waitFor()
+    assert.equal(await el('draft-'+row.id).getAttribute('aria-pressed'),'true')
+    await press('Escape')
+  }
+  assert.deepEqual((await api('init')).catalog.projects,initial.catalog.projects)
+  await press('Control+b')
+  await el('course-rail').waitFor({state:'hidden'})
+  await press('Control+b')
+  await el('course-rail').waitFor()
+  await press('Control+k')
+  await p.getByLabel('搜索学习内容').waitFor()
+  await press('Escape')
+  for(const [i,name] of ['learn','source','lab','papers','interview','files'].entries()){
+    await press('Alt+'+(i+1));await active(name)
+  }
+  await press('Alt+1');await active('learn')
+  const checks=[['activity-bar','width',48],['studio-header','height',40],['editor-header','height',38],['editor-actions','height',40]]
+  for(const [id,key,size] of checks)assert.equal((await el(id).boundingBox())[key],size,id)
+  assert.equal((await el('feedback').getByTestId('tab-strip').boundingBox()).height,36)
+  const header=await el('studio-header').boundingBox(),search=await el('search-open').boundingBox()
+  assert(Math.abs((header.x+header.width/2)-(search.x+search.width/2))<=2)
+  const card=await el('task-brief').boundingBox()
+  await el('lesson-why').click()
+  await el('lesson-content').evaluate(e=>{e.scrollTop=e.scrollHeight})
+  assert.equal((await el('task-brief').boundingBox()).y,card.y)
+  await el('lesson-trace').click()
+  await press('Control+i')
+  await el('assistant').waitFor()
+  await el('assistant-syntax').click()
+  await el('syntax-help').waitFor()
+  await el('assistant-source').click()
+  await el('source-compare').waitFor()
+  assert((await el('source-compare').textContent()).includes(initial.source.code.split('\n')[11].trim()))
+  await el('source-compare').getByRole('button',{name:'定位第 12 行',exact:true}).click()
+  await snap('studio-source',1460,900,220)
+  for(const w of [320,390,768,819,820,920,1000,1119,1120,1159,1280,1399,1400,1440,1639,1640,1920]){
+    await width(w)
+    assert.equal(await el('course-rail').isVisible(),w>=1640,'rail '+w)
+    const dock=await el('assistant').boundingBox()
+    assert(dock.x>=-1&&dock.x+dock.width<=w+1)
+    for(const control of ['assistant','source-compare','editor-header','editor-actions','learning-tabs']){
+      const delta=await el(control).evaluate(e=>e.scrollWidth-e.clientWidth)
+      assert(delta<3,control+' overflows '+delta+' at '+w)
+    }
+    if(w>=820){
+      if(!await el('code-pane').isVisible())await el('mobile-head').getByText('代码与测试').click()
+      const code=await el('code-pane').boundingBox()
+      assert(code.width>=280&&code.x+code.width<=dock.x+1,'editor covered at '+w)
+    }
+  }
+  await width(1440)
+  await el('source-full').click()
+  await active('source')
+  await press('Alt+1')
+  await press('Escape')
+  await el('assistant').waitFor({state:'hidden'})
+  await el('output-notes').click()
+  const related=el('related-notes')
+  await related.locator('summary').click()
+  assert.equal(await related.locator('.relatedEntry').count(),4)
+  const matched=await related.innerText()
+  assert.match(matched,/合成源码笔记/)
+  assert.match(matched,/论文二/)
+  assert.match(matched,/第一次测量/)
+  assert.doesNotMatch(matched,/无关递推|不相关的|向量实验/)
+  await related.getByRole('button',{name:/实验室/}).click()
+  await active('lab')
+  await p.getByLabel('实验笔记').waitFor()
+  assert.equal(await p.getByLabel('实验笔记').inputValue(),'第一次测量')
+  await press('Alt+1')
+  await el('output-examples').click()
+  await el('feedback').locator('.inlineSandbox').waitFor()
+  assert.equal(await el('dialog').count(),0)
+  await el('output-tests').click()
+  await el('output-hints').click()
+  await p.getByRole('button',{name:'查看第 1 条提示'}).click()
+  await el('hint-policy').waitFor()
+  assert.match(await el('hint-policy').innerText(),/只看 L1.*不计独立完成/)
+  await el('output-tests').click()
+  const lesson=findCpp('cpp_ref')
+  const code=cppSolve(lesson)
+  await el('code-pane').locator('.monaco-editor .view-lines').click({position:{x:25,y:10}})
+  const cursor=lesson.starter.indexOf('int total')+3
+  assert(cursor>2)
+  const beforeEdit=lesson.starter.slice(0,cursor).split('\n')
+  await press('Control+Home')
+  for(let n=1;n<beforeEdit.length;n++)await press('ArrowDown')
+  await press('Home')
+  for(let n=0;n<beforeEdit.at(-1).length;n++)await press('ArrowRight')
+  await p.keyboard.insertText('&')
+  await press('Control+Enter')
+  await el('pass-practice').waitFor({timeout:35000})
+  assert.match(await el('result-credit').innerText(),/轻引导通过/)
+  const earned=(await api('init')).progress.cpp_ref
+  assert(earned.lastSoftHint&&!earned.lastIndependent&&!earned.independent)
+  const submitted=readFileSync(join(home,'practice',lesson.file),'utf8')
+  assert.equal(submitted.replaceAll('\r\n','\n').trim(),code.trim())
+  await el('compare-minute').click()
+  await el('decision').waitFor()
+  assert.equal(await el('lesson-case').getAttribute('aria-pressed'),'true')
+  if(await el('lab-try').count())assert(await el('lab-try').evaluate(e=>e.open))
+  await snap('studio-recall',1440,900,280)
+  await el('start-recall').click()
+  await p.locator('.reviewMini').waitFor()
+  assert.equal(await el('lesson-trace').getAttribute('aria-pressed'),'true')
+  assert.equal(await el('cpp-trace').isVisible(),false)
+  const original=readFileSync(join(home,'practice',lesson.file),'utf8').replaceAll('\r\n','\n')
+  assert.equal(readFileSync(join(home,'practice',lesson.file),'utf8'),submitted)
+  assert.equal(original.trim(),code.trim())
+  const review=readFileSync(join(home,'practice','review',lesson.file),'utf8').replaceAll('\r\n','\n')
+  assert.equal(review.trim(),lesson.blank.trim())
+  await p.getByRole('button',{name:'回原题'}).click()
+  await el('pass-practice').waitFor()
+  assert.deepEqual(block,[])
+  assert.deepEqual(issues,[])
+  console.log('Studio | dimensions, fixed brief, hotkeys, 17 drawer widths, three phase entries, linked notes, inline sandbox and preserved recall OK')
+}catch(e){await snap('studio-error');throw e}finally{await close()}

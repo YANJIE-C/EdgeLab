@@ -1,0 +1,209 @@
+/* C++ lessons share the editor, notes and judge with the deployment track. */
+.routeSelect{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:3px;gap:3px;margin-top:13px;background:var(--surface-editor);border:1px solid var(--border-default);border-radius:8px}
+.routeSelect button{padding:7px 1px;font-size:12.5px;line-height:1.3;font-weight:550;color:var(--dim);border-radius:5px;white-space:nowrap}
+.routeSelect button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);box-shadow:0 2px 5px #0001}
+.routeSelect button:hover{color:var(--accent)}
+.courseTop:has(.routeSelect){padding:17px 15px}
+.routeSelect+.progressCard{margin-top:14px}
+.cppTheory .concept{margin-bottom:14px}
+.cppTheory .lessonTitle h1{overflow-wrap:anywhere;font-size:clamp(21px,5.25cqw,28px)}
+.cppLesson{scroll-margin-top:14px}
+.cppTabs{display:flex;gap:20px;margin:0 0 16px;border-bottom:1px solid var(--border-default)}
+.cppTabs button{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-body);font-weight:500;padding:8px 0 12px;position:relative;white-space:nowrap}
+.cppTabs button[aria-pressed=true],.cppTabs button:hover{color:var(--mint)}
+.cppTabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;height:2px;width:100%;border-radius:4px;background:currentColor}
+.cppTabs i{width:5px;height:5px;background:var(--gold);border-radius:100%}
+.cppTabs i.good{background:var(--mint)}
+.cppTrace{border-radius:11px;overflow:hidden;border:1px solid var(--border-strong);background:var(--surface-canvas)}
+.traceTools,.traceFoot,.traceTools>span,.traceOK,.miniCpp,.cppContinue,.traceLearn,.rationale h3,.decisionItem,.observeActions,.edgePrinciple summary,.labTry summary,.labChoices,.probeRun,.observeBlock summary{display:flex;align-items:center;gap:7px}
+.traceTools{padding:9px 12px 9px 16px;background:var(--surface-hover)}
+.traceTools>span{margin-right:auto;color:var(--text-body);font-size:12.5px}
+.traceTools>span svg,.miniCpp svg,.traceTools b,.traceOK{color:var(--mint)}
+.traceTools .btn{height:27px;font-size:12px;padding:2px 8px}
+.traceTools .btn.square{width:26px;padding:0}
+.traceCode{padding:10px 0;background:var(--surface-rail);border-block:1px solid var(--border-default)}
+.traceCode button,.probeCode>span{display:grid;grid-template-columns:25px minmax(0,1fr);width:100%;text-align:left;padding:3px 10px 3px 8px;line-height:1.55;border-left:3px solid transparent}
+.traceCode button:hover{background:var(--surface-hover)}
+.traceCode i{color:var(--info);font:12px/21px var(--mono);text-align:center;padding-right:9px}
+.traceCode code,.syntaxList code,.probeCode code{font:14px/1.55 var(--mono);color:var(--text-primary);overflow-wrap:anywhere;white-space:pre-wrap}
+.traceCode [aria-pressed=true]{background:var(--accent-soft);border-color:var(--mint)}
+.traceCode [aria-pressed=true] i{color:var(--accent)}
+.cppWord{color:var(--info)}.cppNum{color:var(--text-body)}.cppFunc{color:var(--warning)}
+.traceBoard{padding:15px 16px 12px;background:radial-gradient(ellipse at 14% 70%,var(--viz-grid-dot),transparent 70%),radial-gradient(var(--info-soft) .8px,transparent .9px) 0 0/14px 14px}
+.traceCells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.traceCells>div{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface-hover);border:1px solid var(--border-default);border-radius:7px;padding:9px 5px;min-height:66px;gap:5px;text-align:center}
+.traceCells small{color:var(--text-body);font-size:12px;overflow-wrap:anywhere}
+.traceCells strong{display:block;font:600 clamp(14px,3.5cqw,18px)/1.42 var(--mono);overflow-wrap:anywhere;max-width:100%;color:var(--text-primary)}
+.traceCells .updated{border-color:var(--accent-line);background:var(--accent-soft);box-shadow:inset 0 1px 0 #3f726866}
+.traceCells .updated small{color:var(--accent)}
+.traceCells .updated strong{color:var(--success);animation:revealVal .23s ease-out}
+.traceCells .vacant{background:var(--surface-elevated);border-style:dashed}.traceCells .vacant strong{color:var(--info)}
+@keyframes revealVal{from{opacity:.5;transform:translateY(2px)}}
+.traceBoard>p{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;color:var(--text-body);font-size:13.5px;line-height:1.68}
+.traceBoard>p svg{color:var(--mint);margin-top:4px;flex-shrink:0}
+.traceFoot{padding:6px 14px 6px 6px;border-top:1px solid var(--border-default);font-size:12px;color:var(--dim);min-height:42px}
+.traceFoot .btn{font-size:12.5px;color:var(--info);height:28px}
+.traceFoot:has(+details.traceRaw){padding-bottom:3px}
+.traceRaw{padding:0 16px 11px;font-size:12px;color:var(--dim)}
+.traceRaw summary,.observeBlock summary,.labTry summary{cursor:pointer;width:fit-content}
+.traceRaw summary:hover,.observeBlock summary:hover,.labTry summary:hover{color:var(--mint)}
+.cppTrace pre,.observeBlock pre,.probeCode{font:13px/1.66 var(--mono);background:var(--surface-editor);border-radius:5px;padding:11px;margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-primary)}
+.traceLearn{gap:10px;color:var(--text-body);line-height:1.8;font-size:13px;text-align:left;width:100%;margin-top:12px;padding:9px 0;align-items:flex-start}
+.traceLearn>span{flex:1}
+.traceLearn>span b,.observeBlock p b,.edgePrinciple>p b{color:var(--mint);font-weight:550;margin-right:9px}
+.traceLearn:hover>span{color:var(--text-primary)}
+.traceLearn svg:first-child{color:var(--mint)}
+.traceLearn svg{flex-shrink:0;margin-top:3px}
+.traceLearn svg:last-child{align-self:center}
+.traceLearn code,.decisionItem code{font-family:var(--mono);color:var(--info)}
+.rationale>div+div{border-top:1px solid var(--border-default);padding-top:15px;margin-top:16px}
+.rationale h3,.miniCpp{font-size:14.5px;color:var(--text-primary);font-weight:600}
+.rationale h3 svg{color:var(--info)}
+.rationale>div:nth-child(2) svg{color:var(--mint)}
+.rationale>div:last-child svg{color:var(--gold)}
+.rationale p,.edgePrinciple>p,.observeBlock p,.choiceNote p,.transfer p{color:var(--bodytext);line-height:1.88;letter-spacing:.1px;margin-top:6px;font-size:14px}
+.miniCpp{margin:19px 0 11px}
+.syntaxList{margin:7px 0 16px;display:grid;gap:13px;padding:15px;border:1px solid var(--border-default);border-radius:9px;background:var(--surface-canvas)}
+.theory .syntaxList dt code{font-size:14px;padding:0;background:none;color:var(--text-primary)}
+.syntaxList dd{color:var(--text-body);margin:4px 0 0;font-size:13.5px;line-height:1.75}
+.cppContinue{flex-wrap:wrap;justify-content:space-between;margin-bottom:16px}
+.cppContinue .btn{font-size:12.5px}
+.decision{padding:16px;border:1px solid var(--border-strong);background:var(--surface-canvas);border-radius:10px;margin-bottom:16px}
+.minorDecision{display:flex;color:var(--mint);justify-content:space-between;font-size:12px;gap:6px}
+.minorDecision span{color:var(--dim)}
+.decision h3{margin:10px 0 14px;font-size:15px;line-height:1.7;letter-spacing:.1px;font-weight:550}
+.decisionItem{width:100%;gap:11px;padding:10px 11px;border:1px solid var(--border-strong);background:var(--surface-hover);border-radius:7px;margin-top:8px;text-align:left;font-size:13.5px;color:var(--text-body);line-height:1.68}
+.decisionItem span{flex:1;min-width:0;overflow-wrap:anywhere}
+.decisionItem b{font:13px var(--mono);border:1px solid var(--info-line);padding:3px 6px;border-radius:4px}
+.decisionItem:hover{border-color:var(--info)}
+.decisionItem.good,.decisionItem.wrong{opacity:1}
+.decisionItem.good,.choiceNote.good b{color:var(--mint);border-color:var(--accent-line)}
+.decisionItem.wrong,.choiceNote.wrong b{color:var(--gold);border-color:var(--warning-line)}
+.choiceNote,.transfer{margin-top:15px;border-top:1px solid var(--border);padding-top:14px;font-size:13px}
+.choiceNote .btn{font-size:12.5px;margin:4px 0 -6px -8px}
+.transfer small{font-size:12.5px;color:var(--info)}
+.transfer p,.choiceNote p{margin:6px 0 0;font-size:13.5px}
+.cppTheory .task{border-top:1px solid var(--border);padding-top:18px;margin-top:16px}
+.cppTheory .task .observeBlock p{font-size:13px;color:var(--text-body);margin:10px 0}
+.observeBlock summary{display:list-item;color:var(--info);font-size:13px}
+.observeActions{justify-content:space-between;flex-wrap:wrap;font-size:13px;color:var(--text-body)}
+.observeActions code{overflow-wrap:anywhere}
+.cppTheory .further small{white-space:normal;line-height:1.6}
+.cppDomain{font-size:11.5px;color:var(--text-secondary)}
+.edgePrinciple{margin:-4px 0 17px;background:var(--surface-canvas);border:1px solid var(--border-default);border-radius:9px;padding:0 13px}
+.edgePrinciple summary,.labTry summary{cursor:pointer;list-style:none;color:var(--text-body);line-height:1.65;font-size:13px;gap:9px}
+.edgePrinciple summary{padding:11px 0;align-items:flex-start}
+.edgePrinciple summary b{color:var(--mint);margin-right:10px;font-weight:550}
+.edgePrinciple summary svg{flex-shrink:0;margin-top:3px}
+.edgePrinciple summary svg:first-child,.labTry summary svg:first-child{color:var(--mint)}
+.edgePrinciple summary svg:last-child,.labTry summary svg:last-child{margin-left:auto}
+.edgePrinciple[open] summary svg:last-child,.labTry[open] summary svg:last-child{transform:rotate(180deg)}
+.edgePrinciple[open] summary{border-bottom:1px solid var(--border);margin-bottom:14px}
+.edgePrinciple[open]{padding-bottom:10px}
+.edgePrinciple>p{margin:11px 0;color:var(--text-body)}
+.edgePrinciple .btn{font-size:13px;margin-left:-8px}
+@container theory (max-width:385px){
+ .cppTabs{gap:7px;justify-content:space-between}
+ .cppTabs button{font-size:12.5px;gap:4px}
+ .cppTabs button svg{width:14px}
+ .traceCells{gap:6px}
+ .traceBoard{padding:11px}
+ .traceCells small{font-size:11px}
+ .traceTools{gap:4px;padding:9px}
+ .traceTools>span{gap:4px}
+ .traceCode code{font-size:13px}
+ .cppTheory .lessonTitle{gap:6px}
+ .cppTheory .lessonTitle>span:last-child{display:none}
+ .traceFoot,.traceRaw{font-size:11.5px}
+}
+@container theory (max-width:300px){
+ .cppTabs button svg,.traceTools>span svg,.traceTools>.btn:last-child svg{display:none}
+ .traceTools>span{font-size:11px}
+ .traceTools>.btn{padding:0 4px}
+ .traceCode button{grid-template-columns:21px minmax(0,1fr);padding-left:4px}
+ .traceCells strong{font-size:13px}
+}
+.labTry{margin-top:9px;font-size:13px;border-radius:7px;border:1px solid var(--border-strong);background:var(--surface-elevated)}
+.labTry summary{width:100%;padding:10px 13px}
+.labTry summary svg{flex-shrink:0}
+.labTry b{color:var(--info);margin-right:8px;font-weight:550}
+.labTry summary svg:first-child{color:var(--info)}
+.labBox{padding:0 15px 14px}
+.labBox p{line-height:1.8;margin:1px 0 12px;color:var(--text-body)}
+.labChoices,.probeRun{flex-wrap:wrap;gap:6px;margin-top:10px}
+.labChoices small,.probeRun>span,.compareRuns small{color:var(--text-secondary);font-size:12px}
+.labChoices small{margin-right:3px}
+.labChoices button{color:var(--text-body);font:13px/1.5 var(--mono);padding:4px 9px;border:1px solid var(--border-strong);border-radius:5px}
+.labChoices button[aria-pressed=true]{color:var(--info);background:var(--info-soft);border-color:var(--info)}
+.labChoices button:hover{background:var(--surface-active)}
+.probeRun{justify-content:space-between}
+.probeOutcome{padding:13px 0 2px}
+.probeOutcome b{display:flex;align-items:center;gap:5px}
+.probeOutcome b.mint{color:var(--mint)}.probeOutcome b.goldText{color:var(--gold)}
+.probeOutcome p{margin:6px 0}
+.probeOutcome>code{display:block;word-break:break-word;line-height:1.6;font-size:12px;color:var(--warning)}
+.compareRuns{margin-top:14px;padding-top:11px;border-top:1px solid var(--border-strong)}
+.compareRuns small{display:block;margin-bottom:8px}
+.compareRuns button{display:flex;justify-content:space-between;align-items:center;width:100%;gap:5px;text-align:left;padding:7px;border-radius:5px;color:var(--text-body);font-size:12.5px}
+.compareRuns button:is(:hover,.chosen){background:var(--surface-active)}
+.compareRuns code{overflow-wrap:anywhere;line-height:1.5}
+.compareRuns span{white-space:nowrap}
+
+.startCourse,.startGaps button,.startMeta,.startSteps,.startPicks,.startSaved,.syntaxHelp label,.syntaxResults button,.independentGuide{display:flex;gap:8px;align-items:center}
+.startCourse{width:100%;padding:6px 1px;margin:9px 0 -7px;color:var(--text-body);font-size:12.5px}
+.startCourse svg:first-child,.startCourse:hover,.syntaxOpen:hover{color:var(--mint)}
+.startCourse span{margin-left:auto;font-size:12px;color:var(--dim)}
+.startMeta{justify-content:space-between;color:var(--text-primary)}
+.startMeta small{font:13px var(--mono);color:var(--mint)}
+.startSteps{gap:5px;margin:6px 0 14px}
+.startSteps button{flex:1;padding:9px 0;opacity:1}
+.startSteps button:before{content:"";display:block;height:4px;background:var(--surface-active);border-radius:3px}
+.startSteps button.here:before{background:var(--info)}
+.startSteps button.known:before{background:var(--mint)}
+.startSteps button.later:before{background:var(--gold)}
+.startSteps button:not(:disabled):hover:before,.startSteps button.here:not(:disabled):before{outline:1px solid var(--info);outline-offset:3px}
+.startCpp h3{font-size:16px;line-height:1.6}
+.startCpp pre{overflow-wrap:anywhere;white-space:pre-wrap;padding:15px 19px;background:var(--surface-rail);border:1px solid var(--border);font:15px/1.65 var(--mono);color:var(--text-primary);margin:13px 0;border-radius:8px}
+.startCpp pre span{color:var(--text-secondary)}
+.startPicks{display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr))}
+.startPicks button{height:43px;font:15px var(--mono);border-radius:7px;border:1px solid var(--info-line);background:var(--surface-hover);color:var(--text-body)}
+.startPicks button:last-child{font:13px var(--font)}
+.startPicks button:hover:enabled{border-color:var(--accent)}
+.startPicks .correct{opacity:1;border-color:var(--accent-line);color:var(--success);background:var(--accent-soft)}
+.startPicks .missed{opacity:1;border-color:var(--warning-line);color:var(--gold)}
+.startFeedback,.startGaps{margin-top:15px;padding-top:14px;border-top:1px solid var(--border)}
+.startCpp p,.syntaxResults p{font-size:13.5px;color:var(--bodytext);line-height:1.8;margin:6px 0}
+.startFeedback .btn{margin-left:-10px;color:var(--info)}
+.startCpp>small,.syntaxHelp>small{display:block;margin-top:15px;color:var(--info);font-size:12.5px;line-height:1.68}
+.startGaps button{color:var(--dim);font-size:13px;justify-content:space-between;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--hair)}
+.startGaps button b{margin-left:auto;color:var(--text-body);font-weight:500}
+.startGaps button:hover b,.startSaved{color:var(--mint)}
+.startSaved{font-size:12.5px;margin-top:10px}
+.syntaxHelp label{height:40px;padding:0 12px;border:1px solid var(--border-strong);background:var(--surface-rail);border-radius:7px}
+.syntaxHelp label:focus-within{border-color:var(--teal)}
+.syntaxHelp input{border:0;background:none;padding:0;outline:0;flex:1;min-width:0;font-size:14px}
+.syntaxHelp label svg,.syntaxResults button{color:var(--info)}
+.syntaxHelp .labChoices button{overflow-wrap:anywhere;max-width:100%}
+.syntaxResults{margin-top:12px;overscroll-behavior:contain;height:clamp(205px,46vh,490px);padding-right:9px}
+.syntaxResults section{padding:15px 0;border-top:1px solid var(--border)}
+.syntaxResults section>code{color:var(--info);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.syntaxResults section p code{color:var(--info)}
+.syntaxResults button{font-size:12.5px;padding:4px 0}
+.syntaxResults button:hover{color:var(--mint)}
+.independentGuide{border:1px solid var(--info-line);background:var(--surface-hover);padding:14px;border-radius:8px;line-height:1.7;color:var(--text-body);flex-wrap:wrap;font-size:13px}
+.actionBar .syntaxOpen{color:var(--info)}
+@container code (max-width:460px){.actionBar .syntaxOpen span{display:none}.actionBar .syntaxOpen{padding:0 6px;width:26px}}
+@media(max-width:560px){.startPicks{grid-template-columns:repeat(2,minmax(0,1fr))}.startCpp pre{font-size:13px;padding:12px}.startGaps button{flex-wrap:wrap}.syntaxResults{height:43vh}}
+
+.modalBody .courseRail .courseTop{display:block;padding:1px 9px 12px}
+.modalBody .courseTop .row{display:none}
+.modalBody .courseTop .routeSelect{margin-top:0}
+.modalBody .courseRail{min-height:240px;height:min(620px,70vh);border-radius:8px}
+@container theory (max-width:330px){.crumb{gap:5px}.crumb>span{overflow-wrap:anywhere}.stepper>.btn{flex-shrink:0}}
+
+.traceFoot{flex-wrap:wrap;gap:4px}
+.traceFoot .btn+.btn{padding-inline:7px}
+@container theory (max-width:330px){
+ .traceFoot>.btn{font-size:12px;padding-inline:5px;gap:4px}
+ .traceFoot>span:not(.traceOK){font-size:11px}
+}

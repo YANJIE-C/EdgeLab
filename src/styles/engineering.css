@@ -1,0 +1,68 @@
+/* A single reading column inside the resizable lesson pane. */
+.engineering{container:guide / inline-size;min-width:0;color:var(--bodytext)}
+.engineering [data-point]{scroll-margin-block-start:12px}
+.engineering .guideIntro{margin:0 0 20px}
+.engineering .guideIntro h3{font-size:16px;font-weight:600;line-height:1.55;color:var(--text);margin:0 0 10px}
+.guideIntro nav,.guideIntro nav button,.guideTopic h3,.guideTag,.guideActions,.predictOptions,.guideOutcome b,.guideBack{display:flex;align-items:center;gap:6px}
+.guideIntro nav,.guideTag,.guideActions,.predictOptions{flex-wrap:wrap}
+.guideIntro nav button,.guideBack{font-size:12px;line-height:1.45;color:var(--dim);gap:5px;padding:4px 7px;border-radius:6px}
+.guideIntro nav button{background:var(--panel);border:1px solid var(--border-default)}
+.guideIntro nav button span,.guideTopic h3 span{font:500 12px/1.25 var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
+.guideIntro nav button:has(svg),.guideIntro nav button:hover,.guideBack:hover{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
+.engineering .guideTopic{margin:0 0 18px;min-width:0}
+.engineering .guideTopic h3{font-size:14px;font-weight:600;line-height:1.6;color:var(--text);margin:0 0 6px;gap:9px}
+.guideTopic h3 span{padding:2px 5px;border-radius:5px;background:var(--accent-soft)}
+.theory .engineering .rationale{margin:0;padding:0}
+.engineering .rationale .guideTopic:first-child{padding-block-start:17px;border-block-start:1px solid var(--border)}
+.engineering .guideTopic>p,.engineering .guideOutcome p{margin:0}
+.engineering .guideTopic>.btn{margin:9px 0 0}
+.engineering .choiceTable caption{font-size:13px;color:var(--dim);text-align:left;padding:0 0 9px}
+.engineering .choiceTable tbody th{font-weight:500;color:var(--text);background:transparent}
+.engineering .choiceTable thead th:first-child{border-top-left-radius:7px}
+.engineering .choiceTable thead th:last-child{border-top-right-radius:7px}
+.engineering .guideTopic>.tableNote{margin:10px 0 0}
+.engineering .commonTrap{margin:8px 0;padding:10px 13px}
+.commonTrap b svg,.guideCheck b svg,.guideOutcome b svg{flex:none}
+.engineering .guideCheck b{align-items:center}
+.engineering .commonTrap b span .inline-code{background:none;border:0;padding:0;color:inherit}
+.guideExperiment{border:1px solid var(--border);border-radius:10px;padding:13px;background:var(--panel)}
+.guideTag{color:var(--accent);font-size:12.5px;font-weight:550}
+.guideTag span{margin-left:auto;font-weight:400;font-size:12px;color:var(--dim)}
+.guideExperiment h3{color:var(--text);font-size:15px;margin:12px 0 8px}
+.theory .guideExperiment pre{background:var(--editor);padding:10px 12px;color:var(--text);font:13px/1.65 var(--mono);border:1px solid var(--border);border-radius:7px;max-height:320px;max-height:min(320px,40vh);overflow:auto;margin:0 0 12px;white-space:pre;tab-size:4}
+.theory .guideExperiment pre code{font:inherit;color:inherit;border:0;background:none;padding:0;white-space:pre}
+.guideExperiment fieldset{margin:0;padding:0;border:none;min-inline-size:0}
+.guideExperiment legend{padding:0;font:14px/1.7 var(--font);color:var(--bodytext);margin-bottom:8px}
+.predictOptions button{flex:1 1 auto;display:flex;align-items:center;gap:6px;justify-content:center;border-radius:6px;background:var(--body);border:1px solid var(--border);padding:7px 8px;color:var(--text);min-height:34px}
+.predictOptions span{font:12px/1.5 var(--mono);color:var(--dim)}
+.predictOptions button code,.guideOutcome code{font:13px/1.4 var(--mono);white-space:pre-wrap}
+.predictOptions button[aria-pressed=true],.predictOptions button:enabled:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.predictOptions button[aria-pressed=true] span{color:inherit}
+.guideOutcome,.guideExperiment [role=alert]{border-radius:7px;margin-top:10px;font-size:13px;color:var(--warning);background:var(--warning-soft);padding:10px}
+.guideOutcome.match{color:var(--accent);background:var(--accent-soft)}
+.guideOutcome div{margin:7px 0}
+.guideOutcome code{color:var(--text);margin-left:4px}
+.guideActions{margin-top:12px}
+.theory .engineering .guideActions .btn{font-size:13px;margin:0}
+.guideBack{margin:0 auto 18px}
+@container guide (max-width:390px){
+  .engineering .choiceTable th,.engineering .choiceTable td{padding:7px 5px;font-size:12.5px}
+  .guideIntro nav{gap:5px}
+  .guideIntro nav button{padding:5px 6px}
+  .guideIntro nav button span{display:none}
+  .guideExperiment{padding:10px}
+}
+@media (max-width:760px){
+  .engineering [data-point]{scroll-margin-block-start:55px}
+  .guideIntro nav button{min-height:32px}
+}.guideOutcome{scroll-margin-block:16px 64px}
+.predictOptions button:disabled{opacity:1}
+.predictOptions button code{color:inherit}
+.predictOptions button:disabled:not([aria-pressed=true]){color:var(--dim)}
+.guideYes,.guideNo{display:inline-flex;align-items:center;gap:4px;color:var(--accent)}
+.guideNo{color:var(--warning)}
+.engineering[data-lesson^=cpp_] .choiceTable tbody th{font-family:var(--mono)}
+@container guide (max-width:390px){
+  .theory .guideExperiment pre,.theory .guideExperiment pre code{white-space:pre-wrap;overflow-wrap:anywhere}
+  .theory .guideExperiment pre{font-size:12px}
+}

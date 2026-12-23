@@ -1,0 +1,337 @@
+/* The three panes keep selection, reading, and organization in one place. */
+.libraryDesk,.fileDesk{
+  position:relative;height:100%;min-width:0;min-height:0;color:var(--text-primary);background:var(--ink);isolation:isolate
+}
+.libraryDesk{display:grid;grid-template-columns:clamp(222px,17.3vw,314px) minmax(0,1fr) clamp(330px,26.3vw,495px)}
+.libraryDesk.trashMode{grid-template-columns:clamp(222px,17.3vw,314px) minmax(0,1fr)}
+.vaultRail,.vaultMain,.paperInspector,.fileRail,.codeStudio{display:flex;flex-direction:column;min-width:0;min-height:0}
+.vaultRail,.fileRail{background:var(--railTint);border-right:1px solid var(--rule)}
+.vaultRail>header,.fileRail>header{min-height:55px;padding:10px 12px 8px 20px;gap:2px}
+.vaultRail>header h2,.fileRail>header h2{font-weight:600;font-size:15px;letter-spacing:.6px}
+.vaultTree{flex:1;padding:1px 10px 20px}
+.smartViews{padding-bottom:11px}
+.smartViews>button,.vaultTrash,.treeSection>button:first-child,.folderTarget,.noFolders{display:flex;align-items:center;gap:9px;min-width:0;flex:1;text-align:left;width:100%;padding:0 10px;height:33px;border-radius:5px;font-size:13px;color:var(--text-body)}
+.smartViews>button>svg,.vaultTrash>svg,.noFolders>svg{color:var(--info)}
+.smartViews small,.folderTarget small{font:12px var(--mono);color:var(--info);margin-left:auto}
+.treeSection,.folderLine{display:flex;align-items:center;border-radius:5px;position:relative}
+.libraryDesk .isCurrent{color:var(--accent);background:var(--surface-hover)}
+.libraryDesk .isCurrent>svg,.libraryDesk .isCurrent>small,.folderLine.isCurrent .folderTarget,.folderLine.isCurrent .folderTarget small{color:var(--accent)}
+.smartViews>button:hover,.treeSection>button:hover,.folderLine:hover,.vaultTrash:hover,.noFolders:hover,.branchActions>button:hover{background-color:var(--surface-hover)}
+.libraryDesk .isCurrent:hover{background-color:var(--surface-active)}
+.libraryTree{padding:10px 0 11px;border-top:1px solid var(--rule)}
+.treeSection{margin-bottom:5px;gap:2px}
+.treeSection>button:first-child{font-weight:600;white-space:nowrap;color:var(--text-primary)}
+.treeStatus{border-radius:50%;width:6px;height:6px;background:var(--info)}
+.treeStatus.ready{background:var(--mint);box-shadow:0 0 8px #52d8bb44}
+.folderLine{height:31px;padding-left:calc(1px + var(--indent) * 13px)}
+.folderLine .twisty,.codeNode .twisty{width:19px;height:29px;flex:none;display:grid;place-items:center;color:var(--info)}
+.twisty svg{width:13px;height:13px}
+.folderTarget{padding:0 9px 0 1px;gap:8px;height:100%}
+.folderTarget span,.membership button span,.vaultTrail h2,.vaultTrail>span:first-of-type,.binRow h4{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folderTarget svg,.fileRail svg.folderIcon{color:var(--folder);fill:var(--warning-soft)}
+.folderLine .folderMore{height:25px;width:25px;position:absolute;right:0;opacity:0;background:var(--surface-active)}
+.folderLine:hover .folderMore,.folderLine:focus-within .folderMore,.folderLine.isCurrent .folderMore{opacity:1}
+.folderLine:is(:hover,:focus-within,.isCurrent) .folderTarget{padding-right:29px}
+.folderLine:is(:hover,:focus-within,.isCurrent) .folderTarget small{display:none}
+.dropOver{background:var(--accent-soft)!important;outline:1px solid var(--mint);outline-offset:-1px}
+.branchActions{display:grid;margin:4px 3px 7px 18px;padding:4px;gap:2px;background:var(--surface-hover);border:1px solid var(--border-default);border-radius:7px;box-shadow:0 6px 20px #0002}
+.branchActions>button,.quietLink{display:flex;align-items:center;gap:8px;font-size:12.5px;text-align:left;color:var(--text-body);padding:7px 9px;border-radius:4px}
+.branchActions>button:hover{background:var(--surface-active)}
+.vaultTrash{margin:0 0 8px}
+.noFolders{color:var(--info);font-size:12.5px;padding-left:22px}
+.vaultTags{border-top:1px solid var(--rule);padding:14px 9px 0}
+.vaultTags>.row{color:var(--info);font-size:12px;padding:0 0 9px 2px}
+.tagStrip{display:flex;gap:6px;flex-wrap:wrap}
+.tagStrip button,.activeFilter button{max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;background:var(--surface-hover);border:1px solid transparent;color:var(--text-body);padding:4px 8px;line-height:1.3;border-radius:5px;font-size:12px}
+.tagStrip button:hover,.tagStrip button.on,.activeFilter button:hover{color:var(--mint);border-color:var(--accent-line);background:var(--surface-hover)}
+.tagStrip button svg,.activeFilter button svg{margin-right:5px}
+.connectionCard{margin-top:auto;border-top:1px solid var(--rule);padding:10px 14px}
+.connectionCard>button:first-child{display:flex;width:100%;align-items:center;gap:10px;text-align:left;font-size:13px;border-radius:6px;padding:6px 5px;color:var(--text-body)}
+.connectionCard>button:hover{background:var(--surface-hover)}
+.connectionCard>button svg:first-child{color:var(--mint)}
+.connectionCard>button:first-child>span{flex:1}
+.connectionCard small{display:block;margin-top:4px;font-size:11.5px}
+.connectionCard .btn{margin-top:7px;width:100%}
+.drawerOpen,.drawerClose,.mobileInspectBack,.drawerCurtain{display:none}
+.vaultMain{background:var(--surface-rail);overflow:hidden;container-type:inline-size}
+.vaultControls{display:grid;gap:10px;padding:16px 20px 15px;background:linear-gradient(108deg,var(--surface-elevated),var(--surface-canvas) 95%);border-bottom:1px solid var(--rule)}
+.vaultTrail{min-width:0;gap:8px;color:var(--text-secondary);font-size:12px}
+.vaultTrail>svg{color:var(--info)}
+.vaultTrail h2{font-size:16px;color:var(--text-primary);flex-shrink:1}
+.vaultTrail .paperCount{background:var(--surface-active);color:var(--text-body);border-radius:10px;line-height:19px;min-width:22px;text-align:center;padding:0 6px;font:12px/19px var(--mono)}
+.vaultToolbar{display:flex;align-items:center;gap:4px;margin-left:-6px;min-width:0}
+.vaultToolbar .btn,.vaultTrail .btn{height:30px;padding:0 8px;color:var(--text-body)}
+.vaultToolbar .btn:first-child svg{color:var(--accent)}
+.vaultTrail .btn.soft{color:var(--mint);padding:0 11px}
+.barSep{display:block;width:1px;height:15px;background:var(--border-strong);margin:0 5px}
+.vaultSort{display:flex;gap:6px;align-items:center;color:var(--info);position:relative}
+.vaultSort select{font-size:12px;color:var(--text-body);background:transparent;border:0;padding:0;max-width:85px}
+.vaultControls .searchBox{background:var(--surface-rail);height:35px;border-color:var(--border-default)}
+.vaultControls kbd,.fileSearch kbd{font-size:11px;background:none;border:0}
+.activeFilter{font-size:12px;color:var(--dim);flex-wrap:wrap}
+.vaultGrid,.libraryDesk .paperRow{--cols:minmax(110px,1fr) minmax(86px,19%) 54px 33px;display:grid;grid-template-columns:var(--cols);align-items:center;column-gap:13px}
+.vaultGrid{grid-template-columns:16px var(--cols);background:var(--surface-elevated);color:var(--info);font-size:12px;padding:0 15px 0 18px;height:35px;flex:none;border-bottom:1px solid var(--border-default)}
+.vaultGrid button{text-align:left;display:flex;align-items:center;gap:5px}
+.vaultGrid .sorted{color:var(--mint)}
+.vaultGrid input:not([type=range]),.vaultRecord input:not([type=range]){margin:0;width:14px;height:14px;padding:0;accent-color:var(--success);cursor:pointer;opacity:.83}
+.vaultRows{flex:1;scrollbar-gutter:stable;overflow-y:auto;overflow-x:hidden}
+.vaultRecord{padding:0 7px 0 18px;display:grid;align-items:center;grid-template-columns:16px minmax(0,1fr);gap:13px;position:relative;box-shadow:inset 0 -1px #222b37}
+.vaultRecord:nth-child(even){background:var(--surface-canvas)}
+.vaultRecord:hover{background:var(--surface-hover)}
+.vaultRecord.current,.vaultRecord.checked{background:linear-gradient(92deg,var(--surface-hover),var(--surface-hover));box-shadow:inset 3px 0 var(--accent),inset 0 -1px #2a464b}
+.vaultRecord.checked{background:var(--surface-active)}
+.libraryDesk .paperRow,.libraryDesk .paperRow:is(:hover,.active){width:100%;border:0;border-radius:0;background:transparent;min-height:53px;line-height:1.5;padding:9px 0;text-align:left}
+.libraryDesk .paperRow .titleColumn{min-width:0;display:flex;align-items:center;gap:9px}
+.libraryDesk .paperRow svg{color:var(--info)}
+.libraryDesk .paperRow .paperFile{color:var(--info)}
+.libraryDesk .paperRow.active .paperFile{color:var(--accent)}
+.libraryDesk .paperRow h4{font-size:13px;font-weight:480;line-height:1.5;color:var(--text-primary);min-width:0;overflow-wrap:anywhere}
+.libraryDesk .paperRow.active h4{color:var(--text-primary)}
+.authorColumn,.yearColumn,.attachmentColumn{font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.paperRow .yearColumn,.paperRow .attachmentColumn{font:12.5px var(--mono)}
+.attachmentColumn{text-align:center;justify-content:center}
+.attachmentColumn b{color:var(--info);border-radius:4px;padding:1px 5px;background:var(--surface-active)}
+.vaultStatus,.codeStatus{display:flex;align-items:center;gap:8px;background:var(--surface-canvas);height:32px;padding:0 16px;flex:none;color:var(--info);font-size:11.5px;border-top:1px solid var(--border-default)}
+.vaultRows .empty{margin-top:9vh}
+.trashList{padding:18px 22px}
+.trashList>p{font-size:13px;color:var(--text-secondary);margin-bottom:15px}
+.binRow{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid var(--rule)}
+.binRow>div{flex:1;min-width:0}
+.binRow h4{font-size:13px;margin-bottom:5px;font-weight:500}
+.binRow>svg{color:var(--folder)}
+.paperInspector{border-left:1px solid var(--rule);background:var(--pane)}
+.inspectHead{min-height:54px;border-bottom:1px solid var(--rule);padding:8px 14px 8px 21px;gap:3px}
+.inspectHead>svg,.inspectHead>.zLogo{margin-right:5px;color:var(--info)}
+.inspectHead>.zLogo{color:var(--pdf-sheet)}
+.inspectPage{padding:20px clamp(17px,1.5vw,29px) 32px}
+.inspectPage h2{font-size:clamp(17px,1.3vw,22px);line-height:1.45;letter-spacing:.05px;color:var(--text-primary);overflow-wrap:anywhere}
+.byline{font-size:12.5px;color:var(--text-secondary);margin:9px 0 16px;overflow-wrap:anywhere}
+.inspectActions,.fileCard>.row,.translateMore .row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.inspectActions .btn,.fileCard .btn{font-size:12.5px;height:32px;padding:0 10px}
+.inspectTabs{display:flex;gap:22px;border-bottom:1px solid var(--border-default);margin:13px 0 17px}
+.inspectTabs button{color:var(--dim);height:38px;font-size:13px;border-bottom:2px solid transparent}
+.inspectTabs .on{border-color:var(--mint);color:var(--mint)}
+.inspectPage .coverFrame{height:179px;margin:0 0 18px;background:radial-gradient(ellipse at center,var(--surface-active),var(--surface-rail) 82%);padding:14px 0 0}
+.inspectPage .cover{min-width:0;max-width:100%}
+.inspectPage .cover canvas{width:140px!important;height:auto!important}
+.infoTable{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 15px;line-height:1.55;font-size:12.5px;color:var(--caption);margin-bottom:14px}
+.infoTable>*{font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.infoTable a{color:var(--info)}.infoTable a svg{margin-left:5px}
+.inspectorBlock{padding:12px 0 15px;border-top:1px solid var(--border-default);font-size:13px;color:var(--text-primary)}
+.inspectorBlock h4,.translateMore h4{font-size:13px;font-weight:600}
+.inspectorBlock .row{gap:7px}
+.inspectorBlock .row .btn{height:25px;width:25px}
+.inspectorBlock .quietLink{font-size:12px;color:var(--info);padding:6px 0 0}
+.inspectorBlock .quietLink:hover{color:var(--accent)}
+.inspectorBlock>p,.inspectAbstract{margin-top:9px;white-space:pre-wrap;font-size:13px;line-height:1.85;color:var(--text-body);overflow-wrap:anywhere}
+.inspectPage .tagStrip{margin-bottom:15px}
+.membership{display:flex;align-items:center;gap:4px;margin-top:4px;padding-left:4px;border-radius:5px;color:var(--text-body)}
+.membership:hover{background:var(--surface-hover)}
+.membership button:first-child{display:flex;align-items:center;gap:8px;text-align:left;min-width:0;flex:1;font-size:12.5px}
+.membership .btn{height:25px;width:25px;color:var(--info)}
+.membership.on button:first-child{color:var(--accent)}
+.fileCard{background:var(--surface-canvas);border:1px solid var(--rule);border-radius:7px;padding:11px;margin:0 0 12px}
+.fileCard>button:first-child{display:flex;width:100%;align-items:center;gap:10px;text-align:left;font-size:12.5px;line-height:1.5}
+.fileCard>button:first-child svg{color:var(--info)}.fileCard>button span{flex:1;overflow-wrap:anywhere}.fileCard small{display:block;margin-top:5px;font-size:11.5px}
+.fileCard .row,.fileCard>.btn{margin-top:8px}
+.inspectNotes button{display:block;text-align:left;width:100%;padding:10px 0;border-bottom:1px solid var(--rule)}
+.inspectNotes button small{color:var(--mint)}.inspectNotes button svg{margin-right:6px}.inspectNotes p{font-size:13px;line-height:1.8;white-space:pre-wrap;margin-top:4px;overflow-wrap:anywhere}
+.dropNotice{position:absolute;inset:32px;text-align:center;color:var(--mint);display:flex;align-items:center;justify-content:center;gap:12px;pointer-events:none;background:var(--surface-hover);border:2px dashed var(--accent);border-radius:12px;font-size:17px;z-index:18}
+
+.deskForm,.deskField{display:flex;flex-direction:column;gap:15px;min-width:0}
+.deskForm{padding:2px 0;font-size:13px}
+.deskField{gap:7px;font-size:13px;color:var(--text-body)}
+.deskField>span{font-weight:550}
+.deskField input,.deskField select,.deskField textarea{width:100%;min-width:0;line-height:1.45;font-size:13.5px}
+.deskField input:disabled{color:var(--info)!important}
+.formPair{display:grid;grid-template-columns:2fr 1fr;gap:13px;min-width:0}
+.formPair.even{grid-template-columns:1fr 1fr}
+.scopeSelector{display:flex;gap:3px;align-items:stretch;background:var(--surface-rail);border:1px solid var(--border-default);border-radius:7px;padding:4px}
+.scopeSelector button{flex:1;display:flex;gap:7px;align-items:center;justify-content:center;min-height:33px;border-radius:5px;font-size:13px;color:var(--text-secondary)}
+.scopeSelector .isOn{color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px #31534f}
+.scopeNote,.nativeNotice,.deskFlash,.transPrivacy{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:var(--text-body);line-height:1.65}
+.scopeNote{align-items:center}
+.nativeNotice,.deskFlash,.formError{border-radius:7px;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);padding:10px 12px}
+.nativeNotice svg,.deskFlash svg,.transPrivacy svg{margin-top:3px;flex:none}
+.nativeNotice,.deskFlash.attention{color:var(--warning);background:var(--surface-hover);border-color:var(--danger-line)}
+.formError,.btn.dangerBtn{color:var(--danger);background:var(--surface-hover);border-color:var(--danger-line);line-height:1.6;font-size:13px;overflow-wrap:anywhere}
+.btn.dangerBtn:hover{background:var(--danger-soft)!important}
+.deskSummary{background:var(--surface-canvas);padding:13px 14px;border-radius:7px;color:var(--text-primary);font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.deskSummary p{font-size:12px;margin-top:5px;color:var(--info)}
+.pluginInfo{border-bottom:1px solid var(--border-default);padding-bottom:13px}
+.pluginInfo p{margin-top:5px;color:var(--text-body);font-size:12.5px}
+.pluginInfo .mint{font:12.5px var(--mono)}
+.readingAside>.tabRow{gap:clamp(8px,1.3vw,21px);padding:0 16px;flex-shrink:0}
+.readingAside>.tabRow button{gap:5px;white-space:nowrap;padding:0;font-size:13px}
+.translationPanel{flex:1;display:flex;flex-direction:column;gap:13px;padding:16px 20px 30px}
+.translationPanel>*{flex:none}
+.transHeading{font-size:13.5px;gap:8px}.transHeading>svg{rotate:-90deg;color:var(--info)}
+.transSource{display:grid;background:var(--surface-rail);border:1px solid var(--border-default);border-radius:7px;overflow:hidden}
+.transSource:focus-within{border-color:var(--accent)}
+.transSource textarea:not(.monaco-editor *){font:14px/1.65 var(--font);background:transparent;border:0;resize:vertical;box-shadow:none!important;min-height:90px;max-height:40vh}
+.transSource .row{padding:1px 12px 9px;color:var(--dim);font-size:12px}
+.translationResult{background:var(--surface-elevated);border:1px solid var(--accent-line);border-radius:8px;padding:9px 13px 13px}
+.translationResult p{font-size:15px;white-space:pre-wrap;margin:5px 0 13px;overflow-wrap:anywhere;line-height:1.8;color:var(--text-primary)}
+.translationResult small{color:var(--accent)}
+.translateMore{border-top:1px solid var(--border);padding-top:14px}
+.translateMore p{font-size:12.5px;color:var(--dim);margin:6px 0 9px}
+.translateMore>.btn{margin-top:7px}
+.transRecent>button{display:block;margin-top:7px;padding:9px;text-align:left;width:100%;border-radius:5px;background:var(--surface-canvas)}
+.transRecent>button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-body);font-size:13px;margin-top:5px}
+@container (max-width:610px){
+  .vaultGrid,.libraryDesk .paperRow{--cols:minmax(80px,1fr) 48px 27px;column-gap:10px}
+  .authorColumn,.temporaryPdf{display:none!important}
+  .vaultControls{padding:12px 14px;gap:7px}.vaultTrail,.vaultToolbar{gap:3px}
+  .vaultToolbar .btn,.vaultTrail .btn{padding:0 6px;font-size:12px}
+  .vaultToolbar .btn[title^="临时打开"]{width:30px;padding:0}.barSep{margin:0 3px}
+  .vaultSort select{font-size:11.5px}
+}
+@container (max-width:460px){
+  .vaultGrid,.libraryDesk .paperRow{--cols:minmax(80px,1fr) 32px;column-gap:6px}
+  .yearColumn,.vaultToolbar>button:first-child>span,.vaultToolbar .barSep,.vaultTrail>span:first-of-type:not(.paperCount),.vaultTrail>svg{display:none}
+  .vaultRecord{padding:0 7px 0 12px;gap:7px}.vaultGrid{padding-left:12px}
+  .vaultControls{padding:10px}.vaultTrail h2{font-size:14px}.vaultTrail .btn.soft{font-size:12px;padding:0 6px}
+  .vaultSort{gap:1px}.vaultSort svg{display:none}
+  .vaultToolbar .btn{gap:4px;padding:0 5px}
+  .vaultTrail .paperCount{display:none}
+  .libraryDesk .paperRow h4{font-size:12.5px}.vaultControls kbd{display:none}
+}
+@media(max-width:1110px){
+  .libraryDesk,.libraryDesk.trashMode{grid-template-columns:minmax(0,1fr) clamp(307px,34vw,360px)}
+  .libraryDesk.trashMode{grid-template-columns:1fr}
+  .vaultRail,.fileRail{display:none;position:absolute;inset:0 auto 0 0;width:min(310px,91%);box-shadow:7px 0 50px #0008;z-index:40}
+  .drawerOpen,.drawerClose{display:inline-flex}
+  .showTree .vaultRail,.showTree .fileRail{display:flex}
+  .drawerCurtain{display:block;position:absolute;inset:0;background:var(--surface-hover);z-index:38}
+  .folderLine .folderMore{opacity:.85}
+  .folderLine .folderTarget{padding-right:27px}
+  .readingAside>.tabRow button svg{display:none}
+}
+@media(max-width:740px){
+  .libraryDesk{grid-template-columns:1fr}
+  .libraryDesk .paperInspector{display:none}
+  .libraryDesk.showDetail .paperInspector{display:flex;position:absolute;inset:0;z-index:9}
+  .mobileInspectBack{display:inline-flex}
+  .selectTools{max-width:calc(100% - 15px);gap:2px;padding:5px}
+  .selectTools small{display:none}.selectTools .btn{font-size:12px;gap:4px;padding:0 7px}
+  .formPair,.formPair.even{grid-template-columns:minmax(0,1fr)}
+  .translationPanel{padding:12px 15px}
+}
+@media(max-width:390px){
+  .vaultToolbar .btn{font-size:11.5px}.vaultToolbar .btn span{display:none}
+  .vaultTrail .btn.soft svg{display:none}
+  .vaultSort select{max-width:72px}
+  .scopeSelector button{font-size:12px;gap:3px}
+}
+
+.termBox{border-top:1px solid var(--border);padding:9px 0 0;font-size:13px}
+.termBox>small{display:block;color:var(--dim);line-height:1.7}
+.termLine{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--border-default);font-size:13px;overflow-wrap:anywhere}
+.termLine code{flex:1;line-height:1.6}
+.termLine>span{color:var(--accent);max-width:46%;line-height:1.6}
+
+.nightPdf .pdfSheet canvas{filter:invert(91%) hue-rotate(180deg) contrast(.92)}
+.nightPdf .pdfScroll{background:var(--surface-editor)}
+.nightPdf .pdfSheet{background:var(--surface-elevated)}
+@media(max-width:420px){.pdfToolbar{gap:2px}.pdfToolbar .vline,.pdfToolbar [title="适应宽度"]{display:none}.pdfToolbar .btn.square{width:25px}}
+.view:has(.shade){z-index:25}
+.libraryDesk:has(.shade),.fileDesk:has(.shade){isolation:auto}
+.app:has(.view:not([hidden]) .shade) .top{z-index:0}
+.app:has(.view:not([hidden]) .shade) .toast{z-index:6000}
+
+@container (max-width:460px) {
+  .vaultGrid .yearColumn,.libraryDesk .paperRow .yearColumn{display:none}
+  .vaultGrid .attachmentColumn{align-self:center}
+}
+
+.wholeConsent{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.6;cursor:pointer}
+.wholeConsent input:not([type=range]):not(.monaco-editor *){accent-color:var(--mint);flex:none;margin:3px 0 0;width:15px;height:15px;padding:0}
+
+.readingAside{container:readingTools / inline-size}
+.readingAside .annotationTabs{gap:clamp(9px,3.4cqw,20px);overflow-x:auto;scrollbar-width:none}
+.readingAside .annotationTabs>button{flex:none}
+@container readingTools (max-width:388px){
+  .readingAside .annotationTabs{justify-content:space-around;gap:8px;padding:0 10px}
+  .readingAside .annotationTabs button svg,.readingAside .annotationTabs .zLogo{display:none}
+}
+.zAnnotations{display:flex;min-height:0;min-width:0;flex-direction:column;background:var(--surface-rail)}
+.zAnnotations>header{flex:none;padding:14px 17px 12px;border-bottom:1px solid var(--border-default);background:var(--surface-canvas)}
+.zAnnotations>header>.row{gap:8px}.zAnnotations>header b{font-weight:550;font-size:14px}
+.zAnnotations small{font:12px var(--mono);color:var(--text-secondary)}
+.markFind{display:flex;align-items:center;gap:8px;padding:0 10px;height:34px;background:var(--surface-rail);border:1px solid var(--border-default);border-radius:6px;margin:8px 0 10px;color:var(--info)}
+.markFind:focus-within{border-color:var(--mint)}
+.markFind input:not([type=range]):not(.monaco-editor *),.markFind input:not([type=range]):not(.monaco-editor *):focus{min-width:0;flex:1;border:0;background:none;outline:none;font-size:13px;padding:0;box-shadow:none}
+.markFilters{flex-wrap:wrap;font-size:12px;color:var(--text-secondary)}
+.markFilters .filterPage{border:1px solid var(--border-strong);border-radius:5px;padding:3px 9px;margin-right:4px}
+.markFilters [aria-pressed=true]{border-color:var(--accent-line);background:var(--surface-elevated)}
+.markFilters .dotFilter{height:14px;width:14px;background:var(--ink);border-radius:50%;margin:0 2px}
+.markFilters .dotFilter[aria-pressed=true]{outline:1px solid var(--ink);outline-offset:3px}
+.markCards{padding:15px 15px 28px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.markCards>*{flex:none}
+.annotationCard{background:var(--surface-elevated);border:1px solid var(--border-default);border-left:3px solid var(--ink);padding:8px 12px;border-radius:6px;min-width:0;overflow-wrap:anywhere}
+.annotationCard.selected{box-shadow:inset 0 0 0 1px var(--ink)}
+.markTitle{gap:11px;font-size:12px}.markTitle b{font-weight:550;color:var(--ink)}
+.markTitle button{color:var(--info)}.markTitle button:hover{color:var(--mint)}
+.annotationQuote,.annotationCard p{white-space:pre-wrap;font-size:13px;line-height:1.7;color:var(--text-primary);margin:6px 0 10px;overflow-wrap:anywhere}
+.annotationQuote{text-align:left;display:block;max-width:100%;cursor:pointer}
+.annotationQuote:hover{color:var(--text-primary)}
+.annotationCard p{padding:7px 11px;background:var(--surface-canvas);border-radius:5px;color:var(--text-body)}
+.annotationCard footer{gap:4px;margin-top:9px;flex-wrap:wrap}
+.annotationCard footer .btn{padding:0 6px;font-size:12px;height:28px}
+.annotationCard footer .btn:hover{color:var(--mint)}
+.annotationFoot{line-height:1.7;color:var(--info);font-size:12px}
+.zoteroOverlay{position:absolute;inset:0;overflow:clip;pointer-events:none;user-select:none}
+.zMark{position:absolute;border-radius:1px;background:color-mix(in srgb,var(--ink) 33%,transparent)}
+.zMark.mark-underline{border-bottom:2px solid var(--ink);background:none}
+.zMark:is(.mark-image,.mark-text,.mark-note,.mark-other){background:color-mix(in srgb,var(--ink) 12%,transparent);outline:1.5px solid var(--ink)}
+.zMark.mark-note{height:14px!important;width:14px!important;border-radius:2px 2px 6px 2px;background:var(--ink)}
+.zMark.active{outline:2px solid var(--ink);outline-offset:1px}
+
+.treeFind{margin:0 10px 10px;flex:none;height:33px;padding-right:3px;gap:5px}
+.treeFind input{min-width:0}
+.treeHits button{width:100%;text-align:left;display:flex;gap:9px;align-items:flex-start;color:var(--text-body);padding:10px;border-radius:6px;line-height:1.45;font-size:13px}
+.treeHits button:hover{background:var(--surface-hover);color:var(--mint)}.treeHits button>svg{color:var(--warning);flex:none;margin-top:2px}
+.treeHits span,.treeHits small{display:block;min-width:0;overflow-wrap:anywhere}
+.treeHits small,.treeHits p{font-size:12px;line-height:1.5;color:var(--info);margin-top:3px}
+.treeHits p{padding:10px}.vaultTags .allTags{font-size:12px;color:var(--info);margin-top:11px}
+.paneEdge{display:none}
+@media(min-width:1111px){
+  .libraryDesk{--tree:clamp(222px,var(--left-size,clamp(222px,17.3vw,314px)),min(29vw,445px));--inspector:clamp(311px,var(--right-size,clamp(330px,26.3vw,495px)),min(34vw,610px));grid-template-columns:var(--tree) minmax(0,1fr) var(--inspector)}
+  .libraryDesk.trashMode{grid-template-columns:var(--tree) minmax(0,1fr)}
+  .paneEdge{display:block;position:absolute;top:0;bottom:0;z-index:9}
+  .edgeLeft{left:calc(var(--tree) - 1px)}.edgeRight{right:calc(var(--inspector) - 1px)}
+  .paneEdge .drag{background:transparent}.paneEdge .drag:after{inset:0 -4px}
+  .paneEdge .drag:is(:hover,:focus-visible){background:var(--mint)}
+}
+@media(max-width:359px){.vaultRail>header{padding-inline:11px 7px}.vaultRail>header .btn.square{max-width:27px}}
+
+/* Keep the searchable text and annotation overlays independent from paper tint. */
+.warmPdf .pdfSheet canvas{filter:sepia(.24) saturate(.91) brightness(.98)}
+.warmPdf .pdfSheet,.warmPdf .paperSample{background:#f6edd7}
+.nightPdf .paperSample{background:#232c39}
+.pdfView{container:pdfTools / inline-size}
+.pdfToolbar .paperTint{position:relative;display:flex;align-items:center;flex:none}
+.pdfToolbar .paperTint select:not(.monaco-editor *){width:100px;max-width:100%;height:29px;padding:0 0 0 21px;color:var(--text-body);background:var(--surface-rail);border:1px solid var(--border-default);font-size:12px;cursor:pointer}
+.paperSample{position:absolute;z-index:1;left:7px;width:10px;height:13px;pointer-events:none;border:1px solid var(--border-strong);background:var(--pdf-sheet);border-radius:2px}
+@container pdfTools (max-width:544px){
+  .pdfToolbar{gap:2px}
+  .pdfToolbar>[title="适应宽度"],.pdfToolbar>.vline{display:none}
+  .pdfToolbar .paperTint select:not(.monaco-editor *){width:78px;padding-left:4px}
+  .paperSample{display:none}
+}
+@container pdfTools (max-width:401px){
+  .pdfToolbar .btn.square{width:23px}
+  .pdfToolbar .zoomLabel{width:43px;min-width:0;padding-inline:1px}
+  .pdfToolbar input:not([type=range]):not(.monaco-editor *){width:34px;padding-inline:1px}
+  .pdfToolbar .paperTint select:not(.monaco-editor *){width:26px;appearance:none;color:transparent;padding:0}
+  .pdfToolbar .paperTint select option{color:var(--text-primary);background:var(--surface-canvas)}
+  .paperSample{display:block;left:8px}
+}
+.readingAside:has(>.paperSplit){grid-template-rows:44px 32px minmax(0,1fr)}
+.readingAside>.paperSplit{grid-row:2;border-bottom:1px solid var(--border);text-align:right;padding:0 16px;color:var(--accent);font-size:12px;background:var(--surface-rail)}
+.readingAside>.paperSplit:hover{background:var(--surface-hover)}
+.readingAside.parallelReading:has(>.paperSplit){grid-template-rows:44px 32px minmax(0,1.25fr) minmax(0,1fr)}
+.parallelReading>.translationPanel{grid-row:3;min-height:0}
+.parallelReading>.readNotes{grid-row:4;min-height:0;border-top:2px solid var(--border-strong);padding:12px 18px}
+.parallelReading>.readNotes .noteBox{height:clamp(130px,19vh,280px);margin-top:10px}
+.parallelReading>.readNotes h3,.parallelReading>.readNotes>p,.parallelReading>.readNotes>.quoteText{display:none}

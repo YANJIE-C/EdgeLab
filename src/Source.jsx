@@ -1,0 +1,97 @@
+import {useCatalog,usePracticeState,useJournalState,useNavigation} from './contexts'
+import {useEffect,useRef,useState} from 'react'
+import {ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Layers,Lightbulb,Maximize2,Minimize2,NotebookPen,Search,Sparkles,WrapText} from 'lucide-react'
+import {Btn,clamp,CopyButton,CppIcon,cx,Drag,Inline,Label,Note,Switcher,two,useStored,Vs} from './shared'
+import Editor from './Editor'
+
+export const guide=[
+  ["入口与调度","launch",121,128,"三个核如何串起来","多路输入 → 48 个输出","先读最后八行的主机调用示意。三次发射使用同一个流，先完成分路汇总，再更新缓存，最后从缓存计算输出。这份文件单独编译只生成设备端核。","有 7 路输入时，第一步会启动多少线程？","每块 32 个线程，7 个块共 224 个。缺失的路整块提前返回。","grid_size"],
+  ["基础函数","clip",1,10,"形状与截断函数","5 帧 × 14 个通道","常量集中声明数据布局。clip 只将单个输入限制在固定范围，后面的特征和状态都复用它。","输入为 2 和 −0.5 时，返回值分别是什么？","分别是 1 和 −0.5。本例假定输入有限且量级正常。","bounds"],
+  ["传感器编码","routes",11,16,"分配传感器，判断缺失","每路 5 × 14 → 18 项","一个线程块对应一路。先写安装位与可见位。不可见时，前 16 个线程分别把一项置零，整块返回。","为什么第二块的 3 号线程没有覆盖第一块的第 3 项？","每个块按 18 项定位自己的输出段。这个跨度和块内的 32 个线程是两个概念。","thread_index"],
+  ["传感器编码","routes",17,25,"协作加载一块输入","每块 32 个线程读取 70 个数","每个线程从自己的编号开始，每次跨过整个块，填充共享数组。同步后，其他线程才能使用装入的数据。","0 号线程读哪些位置？","相对本路输入起点的 0、32、64。","layout"],
+  ["传感器编码","routes",26,35,"求出 14 个通道均值","5 帧 × 14 → 14","前 14 个线程各负责一列，所有留下来的线程都到达同一个同步点。","其余线程为何没有直接退出？","后面还会访问共享结果。让所有参与者执行相同的块内同步协议，方便检查依赖。","segments"],
+  ["传感器编码","routes",36,55,"观察波动与首尾变化","14 个均值 → 14 个特征","对每列求平均绝对离差与首尾差，再用平均绝对离差衰减波动大的均值。这里只用了显式统计公式。","所有帧都等于 0.5 会怎样？","离差与首尾差都是 0，输出保持 0.5。","fusion"],
+  ["传感器编码","routes",56,75,"补齐两个汇总特征","14 项 + 2 项 = 16 项","两个额外线程分别统计平均首尾差和最大平均绝对离差。状态位早在第 15 行就已写入。","14 到 17 这四项都表示特征吗？","14、15 是特征，16、17 是状态。索引从零开始。","sensor_mask"],
+  ["投影和缓存","project",76,88,"融合可见输入","每路 16 维 → 汇总 48 维","依次计算均值、平方均值和绝对值均值，各占 16 项。跳过无效路，计数只包含可见输入。","第 16 个零基输出在算什么？","16 对 16 取余得到 0，位于第二段，取所有可见路第 0 项的平方均值。","dot_product"],
+  ["投影和缓存","project",89,93,"缓存什么，移动什么","6 个槽 × 48 项","每次只写一个位置。槽号由调用方维护，全缺失时本窗写零。完整缓冲含 288 个 FP32，容量为 1,152 B。","和三门输入投影那道题的容量相同吗？","那道题每窗 3 × 48 项。这里每窗只有一份 48 维特征，所需空间为其三分之一。","ring"],
+  ["跨窗递推","recurrent",94,101,"从最老的有效窗开始","1 到 6 个有效位置","先算出逻辑上最老的位置，按时间顺序访问。状态在每次调用前重置为 0，旧记录要由调用方清除有效计数。","最新槽号 0、有效窗数 3 时，访问顺序是什么？","容量为 6，从 4 开始，依次读取 4、5、0。","reuse"],
+  ["跨窗递推","recurrent",102,110,"四个线程合做点积","48 维 ÷ 4 = 每线程 12 项","组内按编号跨步取元素。当前线程块为 192 个线程，每个 warp 都完整参与，用宽度 4 的两次 shuffle 归约。","哪一个线程拿到全组求和结果？","每个四线程组的 0 号线程。先跨 2 项，再跨 1 项。","reduction"],
+  ["跨窗递推","recurrent",111,120,"写回平滑状态","48 个独立输出","每组的第一个线程保存上一时刻的状态，用 0.75 和 0.25 做固定权重平滑。这里没有学习得到的门控参数。","旧值 0，当前项 0.8，更新后是多少？","得到 0.2。其他线程还要参加下一轮计算。","gru_gate"]
+].map(([group,kernel,a,b,title,shape,detail,q,answer,lesson])=>({group,kernel,a,b,title,shape,detail,q,answer,lesson}))
+const groups=[...new Set(guide.map(g=>g.group))]
+function findStep(start){return Math.max(0,guide.findIndex(s=>start>=s.a&&start<=s.b))}
+export default function Source(){
+  const {data}=useCatalog()
+  const {work}=usePracticeState()
+  const {settings}=useJournalState()
+  const {sourceRange,showRange,goLesson,ask,addFrom,view}=useNavigation()
+  const [i,select]=useState(findStep(sourceRange[0])),[visible,show]=useState(false),[selected,choose]=useState(''),[full,expand]=useState(false)
+  const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
+  const [wide,adjust]=useStored('source-split',35),editor=useRef(null),host=useRef(null),active=useRef(null)
+  const s=guide[i],lesson=data.lessons.find(v=>v.id===s.lesson)
+  const exact=data.source.code.split('\n').slice(s.a-1,s.b).join('\n')
+  const notes=data.source.guide.filter(g=>g.line>=s.a&&g.line<=s.b).flatMap(g=>g.notes)
+  const go=n=>{if(guide[n])showRange([guide[n].a,guide[n].b])}
+  useEffect(()=>{select(findStep(sourceRange[0]));show(false);change(sourceRange[2]==='notes'?'notes':'guide');choose('');side('explain');if(sourceRange[2]==='notes')expand(false)},[sourceRange])
+  useEffect(()=>{if(view==='source')requestAnimationFrame(()=>{
+    active.current?.scrollIntoView({block:'nearest'})
+    editor.current?.layout()
+    editor.current?.revealLineNearTop(sourceRange[0])
+  })},[i,view,sourceRange,full,small])
+  const question=()=>ask('读懂 '+s.kernel,['SENSORLAB · stream.cu 教学示例行 '+s.a+'–'+s.b,s.title,selected?'选中的代码\n'+selected:exact,s.detail].join('\n'),{
+    scope:'source-'+s.a,lead:selected?'勾选“附上当前材料”，我可以解释所选片段。':'当前小节的源码已经准备好。先猜猜哪些线程会写数据。',
+    suggestions:['像给初学者讲一样逐行解释','手算一个最小例子','可以试什么消融实验？']
+  })
+  return <div className={cx('sourcePage',full&&'fullSource','src-'+small)}>
+    {!full&&<aside className="sourceRail scroll">
+      <header><h2>阅读路线</h2><small>SENSORLAB · 128 行 CUDA</small></header>
+      {groups.map((name,j)=><section key={name}>
+        <h4><span>{two(j+1)}</span>{name}</h4>
+        {guide.map((g,k)=>g.group===name?<button key={k} ref={k===i?active:null} onClick={()=>go(k)} className={cx(i===k&&'active')}>
+          <span>{g.title}</span><small>{g.a}–{g.b}</small>
+        </button>:null)}
+      </section>)}
+    </aside>}
+    <div className="compactSrcNav"><select aria-label="源码小节" value={i} onChange={e=>go(+e.target.value)}>{guide.map((g,n)=><option key={n} value={n}>{two(n+1)} · {g.title}</option>)}</select><Switcher items={[[ 'explain','导读'],['text','代码']]} value={small} onChange={side}/></div>
+    <section className="sourceMain" ref={host} style={{'--guide':wide+'%'}}>
+      <div className="sourceCode">
+        <header data-testid="source-editor-header" className="editorHead">
+          <div className="fileTab"><CppIcon/><span>stream.cu</span></div>
+          <Label color="muted">只读副本</Label><span className="push"/>
+          <div className="headActions">
+            <Btn icon={Vs} busy={work.opening} title="用 VS Code 打开源码副本" onClick={()=>work.vs(true,sourceRange[0])}>VS Code</Btn>
+            <Btn icon={Search} title="查找" onClick={()=>editor.current?.getAction('actions.find')?.run()}/>
+            <Btn icon={WrapText} title="切换自动折行" onClick={()=>toggle(v=>!v)}/>
+            <Btn icon={full?Minimize2:Maximize2} title={full?'返回导读':'聚焦阅读'} onClick={()=>expand(!full)}/>
+          </div>
+        </header>
+        <div className="pathLabel"><span>SENSORLAB</span><ChevronRight size={13}/><span>edge</span><ChevronRight size={13}/><span>stream.cu</span><ChevronRight size={13}/><b>{s.kernel}</b><span className="push"/>{sourceRange[0]} – {sourceRange[1]}</div>
+        <Editor filename="stream.cu" handle={editor} readOnly value={data.source.code} wrap={wrap} font={settings.font||15} highlight={sourceRange} onSelection={choose}/>
+        <footer><span>{selected?'已选 '+selected.length+' 个字符':'可选中一段代码交给导师解释'}</span><span className="push"/>{selected&&<Btn onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转成练习</Btn>}<CopyButton label="复制" text={selected||exact}/><Btn look="soft" icon={Sparkles} onClick={question}>问导师</Btn></footer>
+      </div>
+      {!full&&<>
+        <Drag onMove={x=>{const r=host.current.getBoundingClientRect();adjust(clamp(100*(r.right-x)/r.width,26,54))}} reset={()=>adjust(35)}/>
+        <aside className="walkPanel">
+          <div className="walkTitle">
+            <div className="row"><Label>{s.kernel}</Label><small>第 {s.a}–{s.b} 行</small><span className="push"/><small>{two(i+1)} / 12</small></div>
+            <h2>{s.title}</h2>
+            <div className="walkProgress">{guide.map((v,k)=><button key={k} onClick={()=>go(k)} title={v.title} className={cx(k===i&&'active',k<i&&'before')}/>)}</div>
+          </div>
+          <div data-testid="tab-strip" className="tabRow"><button className={cx(tab==='guide'&&'active')} onClick={()=>change('guide')}><BookOpen size={15}/>分步导读</button><button className={cx(tab==='notes'&&'active')} onClick={()=>change('notes')}><NotebookPen size={15}/>源码笔记</button></div>
+          <div className="walkBody scroll" key={s.a}>
+            {tab==='guide'?<>
+              <div className="shapeBlock"><Layers size={16}/>{s.shape}</div>
+              <p><Inline>{s.detail}</Inline></p>
+              {notes.length>0&&<details className="generated"><summary>展开中文注释 · {notes.length} 条</summary>{notes.map((t,j)=><p key={j}>{t}</p>)}</details>}
+              <div className="selfTest"><h4><Lightbulb size={16}/>想一想</h4><p>{s.q}</p>
+                {visible?<p className="answer">{s.answer}</p>:<Btn onClick={()=>show(true)} look="outline">核对理解</Btn>}</div>
+              {lesson&&<button className="goLink" onClick={()=>goLesson(s.lesson)}><Code2 size={18}/><span><small>关联练习</small><b>{lesson.title}</b></span><ArrowRight size={16}/></button>}
+              <Btn className="askSrc" icon={Sparkles} onClick={question}>请导师再展开讲讲</Btn>
+            </>:<Note id={'source:'+s.a} placeholder={'用自己的话解释「'+s.title+'」…'}/>}
+          </div>
+          <footer><Btn icon={ChevronLeft} disabled={!i} onClick={()=>go(i-1)}>上一节</Btn><span className="push"/>{i===guide.length-1?<Btn look="primary" onClick={()=>goLesson('warp_lane')}>去做练习</Btn>:<Btn look="outline" onClick={()=>go(i+1)}>下一节<ChevronRight size={14}/></Btn>}</footer>
+        </aside>
+      </>}
+    </section>
+  </div>
+}

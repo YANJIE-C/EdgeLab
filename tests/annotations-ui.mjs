@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import {browser} from './browser.mjs'
+const testPort=process.env.EDGELAB_ZOTERO_PORT
+assert(/^231[89]\d$/.test(testPort||'')&&process.env.EDGELAB_ZOTERO_TEST==='isolated','Run only with a fresh test-profile.ps1 -AnnotationFixture library.')
+const {page:p,snap,close,issues,session}=await browser(17487)
+const select=(name,root=p)=>root.getByRole('button',{name,exact:true})
+const title=s=>p.getByTitle(s,{exact:true})
+const tab=s=>select(s,p.locator('.readingAside [data-testid=tab-strip]')).click()
+let calls=0
+const unexpected=[]
+try{
+  const {api}=await session()
+  const db=await api('papers')
+  const entries=db.items.filter(i=>!i.local)
+  const doc=entries.find(v=>v.title==='Synthetic highlights')
+  assert(doc?.pdfs?.length,'Missing isolated annotation fixture')
+  assert.match((await api('paper-annotations',{key:'INVALID'},false)).error,/Zotero/)
+  assert.match((await api('paper-annotations',{key:'12345678'},false)).error,/刷新/)
+  await p.route('**/api/organize',r=>{unexpected.push('organize');return r.abort()})
+  await p.route('**/api/translate-local',r=>{unexpected.push('offline');return r.abort()})
+  p.on('request',r=>{if(r.url().endsWith('/api/paper-annotations'))calls++})
+  await select('论文库',p.locator('[data-testid=workspace-nav]')).click()
+  await p.getByLabel('搜索文献').fill('Synthetic highlights')
+  await p.locator('.paperRow h4').filter({hasText:'Synthetic highlights'}).first().click()
+  await select('开始阅读').click()
+  await p.locator('.textLayer span').first().waitFor()
+  assert.equal(calls,0)
+  await tab('Zotero 批注')
+  const cards=p.locator('.annotationCard')
+  const rect=p.locator('.zMark.mark-highlight')
+  await cards.nth(2).waitFor()
+  assert.equal(calls,1)
+  assert.match(await cards.first().innerText(),/第 1 页 · i/)
+  assert.equal(await cards.count(),3)
+  await rect.waitFor()
+  await cards.first().locator('.annotationQuote').click()
+  await p.locator('.zMark.active').waitFor()
+  const align=async()=>{
+    const s=await p.locator('.pdfSheet').boundingBox(),b=await rect.boundingBox()
+    assert(Math.abs((b.x-s.x)/s.width-52/590)<0.002)
+    assert(Math.abs((b.y-s.y)/s.height-67/760)<0.002)
+    assert(Math.abs(b.width/s.width-210/590)<0.002)
+    return s.width
+  }
+  const initial=await align()
+  await title('放大').click()
+  await p.waitForFunction(w=>globalThis.document.querySelector('.pdfSheet').getBoundingClientRect().width>w+10,initial)
+  await rect.waitFor()
+  assert(await align()>initial+10)
+  await title('重置到适应宽度').click()
+  await p.waitForFunction(w=>Math.abs(globalThis.document.querySelector('.pdfSheet').getBoundingClientRect().width-w)<1,initial)
+  await title('隐藏页面标记').click()
+  assert.equal(await p.locator('.zMark').count(),0)
+  await title('显示页面标记').click()
+  await rect.waitFor()
+  if(entries.length===1)await snap('annotations-v12')
+  await p.getByLabel('搜索批注').fill('input size')
+  assert.equal(await cards.count(),1)
+  await title('清空批注搜索').click()
+  await title('筛选颜色 #ffd400').click()
+  assert.equal(await cards.count(),1)
+  await select('重置',p.locator('.markFilters')).click()
+  assert.equal(await cards.count(),3)
+  await select('送到翻译框',cards.nth(1)).click()
+  assert.equal(await p.getByLabel('待翻译文字').inputValue(),'The model runs on a small device.')
+  await tab('Zotero 批注')
+  const committed=p.waitForResponse(r=>r.url().endsWith('/api/note')&&r.ok())
+  await select('加入笔记',cards.first()).click()
+  await committed
+  const note=await p.getByLabel('我的笔记').inputValue()
+  assert(note.includes('Read this passage.')&&note.includes('A small robot')&&note.includes('zotero://open-pdf/library/items/'+doc.pdfs[0].key+'?page=1&annotation='))
+  await tab('Zotero 批注')
+  await select('加入笔记',cards.first()).click()
+  assert.equal(await p.getByLabel('我的笔记').inputValue(),note)
+  await tab('Zotero 批注')
+  for(const width of [360,760,980,1024,1280,1536]){
+    await p.setViewportSize({width,height:820})
+    await p.waitForTimeout(130)
+    for(const selector of ['.annotationTabs','.zAnnotations','.markCards','.markFilters','.annotationCard footer']){
+      const extra=await p.locator(selector).first().evaluate(el=>el.scrollWidth-el.clientWidth)
+      assert(extra<=2,selector+' overflows at '+width+' by '+extra)
+    }
+  }
+  assert.equal(calls,1)
+  assert.deepEqual(unexpected,[])
+  assert.deepEqual(issues,[])
+  console.log('Native synthetic PDF | annotations read only on request, position and zoom, printed label, filters, deep link, note deduplication, no translations, six layouts passed')
+}catch(e){
+  console.log('State:',await p.locator('.deskForm .formError,.zAnnotations .flash,.zAnnotations .empty h3').allTextContents())
+  throw e
+}finally{await close()}

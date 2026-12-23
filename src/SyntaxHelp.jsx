@@ -1,0 +1,71 @@
+import {useCatalog,useNavigation} from './contexts'
+import {useState,useEffect,useRef} from 'react'
+import {ArrowRight,Search} from 'lucide-react'
+import {Btn,Inline} from './shared'
+
+export const special=[
+ ['&','int& r = n;','声明中的 & 让 r 成为 n 的别名。写 r 就会写到 n。','cpp_ref'],
+ ['&','int* p = &n;','表达式里的 & 取出 n 的地址，让指针 p 记录它。','cpp_ptr'],
+ ['&','[&n]{ return n; }','捕获列表里按引用使用外部 n。调用发生时 n 必须还活着。','cpp_lambda'],
+ ['&','mask & flag','两个整数之间的 & 做按位与，两个数的同一位都为 1 时才保留 1。','sensor_mask'],
+ ['&&','ready && valid','两边是条件时表示逻辑与。左侧为假，右侧就不会求值。','cpp_project'],
+ ['&&','Frame&& f','具体类型后的 && 表示右值引用。即便如此，单独用有名字的 f 时表达式还是左值。','cpp_move'],
+ ['&&','template<class T> void take(T&& x)','T 在此次调用中推导时，T&& 是转发引用。结合 std::forward<T>(x) 保留传入时的值类别。','cpp_forward'],
+ ['*','int* p = &x;','声明中的星号表示 p 是指针，能保存整数对象的地址。','cpp_ptr'],
+ ['*','*p = 8;','这里解引用 p 并写入 8。先确认 p 指向仍存活且可写的对象。两个数之间的星号才表示乘法。','cpp_ptr'],
+ ['const int*','const int* p = &n;','p 可以改指向，但不能通过 p 修改整数。int const* 与这里含义相同。','cpp_ptr'],
+ ['int* const','int* const p = &n;','p 自己的地址值固定。它指向的对象是可写 int，可用 *p 改值。','cpp_ptr'],
+ ['const int*&','const int*& cursor','从 cursor 往外读，它引用的是一个指针，这个指针指向只读整数。函数能推进调用者的 cursor。','cpp_cursor'],
+ ['const','int read() const;','成员函数参数列表后面的 const 表示通过 this 使用对象时，普通非 mutable 数据成员为只读。','cpp_class'],
+ [':: std','std::vector<int> data;','双冒号限定名字的作用域。这里在标准库的 std 命名空间下寻找 vector。','cpp_vector'],
+ ['<> 模板','std::vector<float>','尖括号给出模板实参。这里元素类型是 float，圆括号才是函数调用或初始化时常用的符号。','cpp_template'],
+ ['[] 下标','samples[i]','用下标取元素。对于 n 个普通元素，合法下标从 0 到 n−1。','cpp_loop'],
+ ['[] 捕获','[limit](int x){ return x > limit; }','Lambda 的方括号说明从外部保存什么。圆括号是每次传入的形参，花括号内是真正执行的语句。','cpp_lambda'],
+ ['->','ptr->value','对普通指针等同于 (*ptr).value。先通过有效指针找到对象，再读其成员。','cpp_project'],
+ ['->','[](int x) -> bool { return x > 0; }','参数列表后的箭头用来写返回类型。这里回调返回布尔值。','cpp_lambda'],
+ ['. 成员','record.ms','对象用点读取成员。指针访问它所指对象的成员通常用箭头。','cpp_class'],
+ ['{} 初始化','std::vector<int> v{3,5};','列表初始化。这里放入两个整数 3 和 5。v(3,5) 则会放入三份 5。','cpp_vector'],
+ ['?: 三元','ok ? value : backup','先计算条件，再只对被选中的一个表达式求值。用于二选一的简单表达式。','cpp_optional'],
+ [':','Offset(int b) : bias(b) {}','构造函数的初始化列表。bias 在进入函数体前就用 b 初始化。','cpp_class'],
+ [':','for (auto& x : frames)','范围 for 中，冒号右侧是遍历范围，左侧声明本轮看到的元素名称。','cpp_range'],
+ ['~ 析构','~Lease()','类名前的波浪号引出析构函数。局部对象离开作用域时自动执行清理。','cpp_raii'],
+ ['= delete','Lease(const Lease&) = delete;','显式禁用这个复制构造函数。尝试复制会报错，防止两份对象都去归还同一资源。','cpp_raii'],
+ ['explicit','explicit Offset(int b)','允许显式地写 Offset{3}，拒绝用 3 悄悄转换成 Offset。','cpp_class'],
+ ['decltype','decltype(x)','查询表达式的类型。直接写变量名时保留声明类型。多一层括号时，值类别也会影响结果。','cpp_forward'],
+ ['static_cast','static_cast<double>(ms)','显式把表达式转换为 double，放在除法前才能保留小数。','cpp_values'],
+ ['||','!best || x < *best','逻辑或左侧为真就跳过右侧。先判断空，避免直接取空对象里的值。','cpp_project'],
+ ['= default','Frame(const Frame&) = default;','请求编译器按默认规则生成这个特殊成员函数。若成员无法复制，生成的函数也可能被删除。','cpp_move']
+]
+const norm=s=>s.toLowerCase().replace(/\s/g,'')
+export default function SyntaxHelp({request}){
+  const {lesson:l,data}=useCatalog()
+  const {goLesson,setAssist}=useNavigation()
+  const [query,edit]=useState(''),field=useRef()
+  useEffect(()=>{
+    if(request?.tab!=='syntax')return
+    if(typeof request.query==='string')edit(request.query.trim().slice(0,120))
+    field.current?.focus()
+  },[request])
+  const basic=special.map(([tag,code,why,id])=>({tag,code,why,id}))
+  const all=[...basic,...data.cpp.flatMap(c=>c.terms.map(([code,why])=>({id:c.id,code,why,tag:c.title})))]
+  const key=norm(query)
+  const scored=all.map((v,index)=>{
+    const tag=norm(v.tag),code=norm(v.code),terms=norm(v.why)
+    const score=!key?(v.id===l.id?20:1):key===tag||key===code?40:code.startsWith(key)?32:code.includes(key)?24:tag.includes(key)?20:terms.includes(key)?15:0
+    return {...v,index,score}
+  }).filter(e=>e.score).sort((a,b)=>b.score-a.score)
+  const tokens=Array.from(new Set(query.match(/std::\w+|const\s+int\s*\*\s*&?|int\s*\*\s*const|[a-zA-Z_]\w{2,}|&&|\|\||::|->|[&*~]/g)||[]))
+  const chips=[...new Set([...tokens.filter(t=>norm(t)!==key),...['&','*','const int*','int* const','&&','auto','::','->','std::move']])].slice(0,10)
+  return (
+    <div data-testid="syntax-help" className="syntaxHelp">
+      <label><Search size={16}/><input ref={field} value={query} maxLength={120} onChange={e=>edit(e.target.value)} placeholder="输入符号、代码或中文关键词" aria-label="查找 C++ 语法"/>{query&&<Btn onClick={()=>edit('')}>清空</Btn>}</label>
+      <div className="labChoices">{chips.map(x=><button key={x} aria-pressed={norm(x)===key} onClick={()=>edit(x)}>{x}</button>)}</div>
+      <small>{key?(scored.length?'找到 '+scored.length+' 条匹配。先看符号在声明里，还是在表达式里。':'整句没有匹配。点上面的单个符号或类型名试试。'):'本课优先 · 在编辑器选中一段代码再打开这里，也可以直接查词。'}</small>
+      <div className="syntaxResults scroll" key={key}>{scored.map(({id,code,why,index})=><section key={index}>
+        <code>{code}</code>
+        <p><Inline>{why}</Inline></p>
+        {l.id!==id&&<button onClick={async()=>{if(await goLesson(id,false,'why'))setAssist(null)}}>{data.lessons.find(v=>v.id===id)?.title}<ArrowRight size={13}/></button>}
+      </section>)}</div>
+    </div>
+  )
+}

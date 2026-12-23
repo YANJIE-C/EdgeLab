@@ -1,0 +1,43 @@
+{
+  "name": "edgelab-studio",
+  "version": "1.4.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "node server.mjs",
+    "lint": "eslint src core tools content tests server.mjs offline/worker.mjs --max-warnings 0",
+    "test": "node tests/check.mjs && node tests/adapt.mjs && node tests/server.mjs && node tests/study-policy.mjs && node tests/engineering.mjs && node tests/extensions.mjs && node tests/coach.mjs && node tests/vscode.mjs && node tests/backup.mjs && node tests/bridge.mjs && node tests/collections.mjs && node tests/teaching-data.mjs && node tests/preview-guard.mjs",
+    "test:cpp": "node tests/cpp.mjs && node tests/cpp-start.mjs && node tests/cpp-labs.mjs && node tests/cpp-diagnostics.mjs && node tests/cpp-copies.mjs",
+    "test:cpp-ui": "node tools/build.mjs && node tests/cpp-ui.mjs && node tests/cpp-reading.mjs && node tests/cpp-copy-ui.mjs && node tests/cpp-layout.mjs && node tests/visual-studio.mjs && node tests/placement-ui.mjs && node tests/engineering-ui.mjs",
+    "test:ui": "node tools/build.mjs && node tests/e2e.mjs && node tests/panels.mjs && node tests/extras-ui.mjs && node tests/projects.mjs && node tests/drafts.mjs && node tests/resilience.mjs && node tests/examples.mjs && node tests/measure.mjs && node tests/layout.mjs && node tests/migration.mjs && node tests/studio-ui.mjs && node tests/workspace-profile.mjs && node tests/growth-ui.mjs && node tests/hub.mjs && node tests/read.mjs",
+    "test:desk": "node tools/build.mjs && node tests/library-ui.mjs && node tests/translation-ui.mjs && node tests/pane-tools.mjs && node tests/files-ui.mjs && node tests/desk-layout.mjs",
+    "test:editor": "node tests/vscode-host.mjs --restricted && node tests/vscode-host.mjs",
+    "test:zotero": "node tests/server.mjs --zotero && node tests/read.mjs && node tests/hub.mjs && node tests/read.mjs",
+    "test:mentors": "node tests/mentors.mjs && node tools/build.mjs && node tests/mentors-ui.mjs",
+    "test:ptx": "node tests/gpu.mjs",
+    "preview:gemini": "node tools/preview-team.mjs",
+    "review:frontend": "node tools/review-frontend.mjs",
+    "test:demo": "node tests/teaching-data.mjs && node tests/preview-guard.mjs"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@yowasp/clang": "22.0.0-git20695-13",
+    "lucide-react": "0.513.0",
+    "monaco-editor": "0.52.2",
+    "pdfjs-dist": "5.6.205",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "eslint": "9.39.2",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-unused-imports": "4.2.0",
+    "globals": "16.5.0",
+    "playwright-core": "1.62.1"
+  }
+}

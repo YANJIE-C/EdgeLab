@@ -1,0 +1,116 @@
+import * as m from 'monaco-editor/esm/vs/editor/edcore.main.js'
+import 'monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/python/python.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/typescript/typescript.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/go/go.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/rust/rust.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/java/java.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution.js'
+import {useEffect,useLayoutEffect,useRef} from 'react'
+import {useLatest} from './shared'
+
+self.MonacoEnvironment={getWorker:()=>new Worker('/editor.worker.js')}
+// Monaco themes are global. Read the same palette as the trace and switch it
+// once per theme, without replacing models or clearing edits and undo history.
+const installed=new Set()
+function applyPalette(){
+  const light=document.documentElement.dataset.theme==='light'
+  const id=light?'edge-lab-v2-light':'edge-lab-v2'
+  if(!installed.has(id)){
+    const palette=getComputedStyle(document.documentElement)
+    const color=k=>palette.getPropertyValue('--'+k).trim()
+    const tokens={keyword:'keyword','keyword.type':'type',type:'type',identifier:'plain',number:'num',function:'func',
+      string:'str',comment:'comment',operator:'plain',delimiter:'plain','keyword.directive':'keyword'}
+    m.editor.defineTheme(id,{
+      base:light?'vs':'vs-dark',inherit:true,
+      rules:Object.entries(tokens).map(([token,key])=>({token,foreground:color('syn-'+key).slice(1)})),
+      colors:{
+        'editor.background':color('surface-editor'),'editor.foreground':color('syn-plain'),
+        'editorLineNumber.foreground':color('text-muted'),'editorLineNumber.activeForeground':color('accent'),
+        'editor.lineHighlightBackground':color('editor-line'),'editor.lineHighlightBorder':'#00000000',
+        'editor.selectionBackground':color('editor-selection'),'editor.inactiveSelectionBackground':color('editor-idle-selection'),
+        'editorCursor.foreground':color('accent'),'editorIndentGuide.background1':color('editor-guide'),
+        'editorIndentGuide.activeBackground1':color('editor-focus-guide'),'editorWidget.background':color('surface-elevated'),
+        'editorWidget.border':color('editor-menu'),'editorSuggestWidget.selectedBackground':color('editor-pick'),
+        'focusBorder':color('accent'),'editorError.foreground':color('danger'),
+        'editorBracketHighlight.foreground1':color('syn-func'),'editorBracketHighlight.foreground2':color('syn-keyword'),
+        'editorBracketHighlight.foreground3':color('syn-type')
+      }
+    })
+    installed.add(id)
+  }
+  m.editor.setTheme(id)
+  return id
+}
+new MutationObserver(applyPalette).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
+let index=0
+export default function Editor(props){
+  const container=useRef(),editor=useRef(),silent=useRef(false),latest=useLatest(props)
+  const {value,filename,font=15,wrap=true,readOnly=false,markers=[],highlight,handle,language='cpp',ariaLabel}=props
+  useLayoutEffect(()=>{
+    const model=m.editor.createModel(value,language,m.Uri.file('/edgelab/'+(++index)+'/'+filename))
+    const e=m.editor.create(container.current,{
+      model,theme:applyPalette(),fontFamily:getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim(),
+      fontSize:font,lineHeight:Math.round(font*1.74),fontLigatures:false,tabSize:4,insertSpaces:true,
+      // Disposing Monaco 0.52 while its 50 ms word scan is pending can reject an orphaned promise.
+      // Keep selected-text highlighting and skip this background scan for fast-changing files.
+      occurrencesHighlight:filename.startsWith('library/')?'off':'singleFile',selectionHighlight:true,
+      automaticLayout:true,readOnly,domReadOnly:readOnly,scrollBeyondLastLine:false,scrollBeyondLastColumn:4,
+      minimap:{enabled:false},lineNumbersMinChars:readOnly?4:3,glyphMargin:false,lineDecorationsWidth:14,
+      padding:{top:17,bottom:18},smoothScrolling:true,roundedSelection:true,
+      wordWrap:wrap?'on':'off',wrappingIndent:'indent',wrappingStrategy:'advanced',mouseWheelZoom:false,
+      stickyScroll:{enabled:false},links:false,contextmenu:true,codeLens:false,showFoldingControls:'mouseover',
+      cursorBlinking:'smooth',cursorSmoothCaretAnimation:'on',cursorSurroundingLines:2,renderLineHighlight:readOnly?'none':'line',
+      scrollbar:{verticalScrollbarSize:9,horizontalScrollbarSize:9,useShadows:false,alwaysConsumeMouseWheel:false},
+      overviewRulerBorder:false,overviewRulerLanes:0,hideCursorInOverviewRuler:true,renderValidationDecorations:'on',
+      unicodeHighlight:{ambiguousCharacters:false,nonBasicASCII:false,invisibleCharacters:true},
+      quickSuggestions:{other:'on',comments:'off',strings:'off'},suggest:{showWords:true},wordBasedSuggestions:'currentDocument',
+      fixedOverflowWidgets:true,ariaLabel:ariaLabel||(readOnly?'SENSORLAB 代码阅读器':'C++ 代码编辑器')
+    })
+    editor.current=e
+    if(handle)handle.current=e
+    const line=readOnly?1:Math.max(1,value.split('\n').findIndex(s=>s.includes('return '))+1)
+    e.setPosition({lineNumber:line,column:Math.min(model.getLineMaxColumn(line),12)})
+    latest.current.onCursor?.(e.getPosition())
+    const changes=e.onDidChangeModelContent(()=>{if(!silent.current)latest.current.onChange?.(e.getValue())})
+    e.onDidChangeCursorPosition(({position})=>latest.current.onCursor?.(position))
+    e.onDidChangeCursorSelection(({selection})=>latest.current.onSelection?.(model.getValueInRange(selection)))
+    if(!readOnly){
+      e.addCommand(m.KeyMod.CtrlCmd|m.KeyCode.Enter,()=>latest.current.run?.())
+      e.addCommand(m.KeyMod.CtrlCmd|m.KeyCode.KeyS,()=>latest.current.save?.())
+    }
+    return ()=>{changes.dispose();if(handle)handle.current=null;editor.current=null;e.dispose();model.dispose()}
+  },[filename,language])
+  useLayoutEffect(()=>{
+    const e=editor.current
+    if(e&&e.getValue()!==value){
+      silent.current=true
+      e.pushUndoStop()
+      e.executeEdits('external',[{range:e.getModel().getFullModelRange(),text:value,forceMoveMarkers:true}])
+      e.pushUndoStop()
+      silent.current=false
+    }
+  },[value])
+  useEffect(()=>editor.current?.updateOptions({fontSize:font,lineHeight:Math.round(font*1.74),wordWrap:wrap?'on':'off'}),[font,wrap])
+  useEffect(()=>{
+    const model=editor.current?.getModel()
+    if(!model)return
+    m.editor.setModelMarkers(model,'edgelab',markers.map(t=>({
+      startLineNumber:t.line,startColumn:t.column,endLineNumber:t.line,endColumn:t.column+Math.max(1,(t.message.match(/'([^']+)'/)?.[1]||'').length),
+      message:t.message,severity:t.severity==='error'?m.MarkerSeverity.Error:m.MarkerSeverity.Warning
+    })))
+  },[markers,value])
+  useEffect(()=>{
+    const e=editor.current
+    if(!highlight||!e)return
+    const [start,end]=highlight
+    const dec=e.createDecorationsCollection([{range:new m.Range(start,1,end,1),options:{isWholeLine:true,className:'codeHighlight',linesDecorationsClassName:'codeRibbon'}}])
+    const go=()=>{e.layout();e.revealLineNearTop(start,0)}
+    go()
+    const timer=setTimeout(go,125)
+    return()=>{clearTimeout(timer);if(editor.current)dec.clear()}
+  },[highlight?.[0],highlight?.[1]])
+  return <div ref={container} className="monacoHost"/>
+}
