@@ -34,6 +34,11 @@ export const briefs={
   }
 }
 
+export const recallBriefs={
+  cpp_ref:'补全 total 的形参声明和函数体内的累加语句，让调用者读到 15。保留 void 和 delta。',
+  cpp_const:'补全 readLimit 的形参声明并返回 threshold，让它能接收只读的 Config 且不触发复制。保留结构体和计数器。'
+}
+
 const featured={
   cpp_ref:{
     question:'函数里加了 3，谁的整数变了？',

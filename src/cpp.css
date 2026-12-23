@@ -190,7 +190,10 @@
 .syntaxResults section p code{color:var(--info)}
 .syntaxResults button{font-size:12.5px;padding:4px 0}
 .syntaxResults button:hover{color:var(--mint)}
-.independentGuide{border:1px solid var(--info-line);background:var(--surface-hover);padding:14px;border-radius:8px;line-height:1.7;color:var(--text-body);flex-wrap:wrap;font-size:13px}
+.independentGuide{flex-direction:column;align-items:stretch;gap:10px;border:1px solid var(--info-line);background:var(--surface-hover);padding:14px;border-radius:8px;line-height:1.7;color:var(--text-body);font-size:13px}
+.independentRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.recallCheck{margin:0;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:12.5px;line-height:1.68;color:var(--text-body)}
+.recallCheck b{display:block;font-size:12px;color:var(--text-primary);margin-bottom:2px}
 .actionBar .syntaxOpen{color:var(--info)}
 @container code (max-width:460px){.actionBar .syntaxOpen span{display:none}.actionBar .syntaxOpen{padding:0 6px;width:26px}}
 @media(max-width:560px){.startPicks{grid-template-columns:repeat(2,minmax(0,1fr))}.startCpp pre{font-size:13px;padding:12px}.startGaps button{flex-wrap:wrap}.syntaxResults{height:43vh}}
