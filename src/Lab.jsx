@@ -74,47 +74,53 @@ function CacheLab(){
   </div>
 }
 const compareSets=[
-  {label:'整套部署',id:'A',title:'调度与缓存一起改动',legend:['基线','融合与缓存'],values:[['GPU P50','ms',6,2],['GPU P95','ms',8,5],['进程峰值','MiB',400,320]],
-    note:'这是教学数据。三倍是整套方案的耗时比。还要逐一控制调度、缓冲区和缓存才能估算各自的贡献。'},
-  {label:'同分配器',id:'B',title:'固定分配器后比较',legend:['基础算子','专用算子'],values:[['GPU P50','ms',0.25,0.125],['GPU P95','ms',0.4,0.29],['张量峰值','MiB',12,1.5]],
-    note:'这是教学数据。张量峰值记下分配器可追踪的同时活跃内存。进程还要容纳上下文、库和其他开销。'},
-  {label:'GRU 诊断',id:'C',title:'工作区小了，速度会更快吗？',legend:['路径一','路径二'],values:[['GPU P50','ms',4,5],['张量峰值','MiB',24,9]],
-    note:'这是教学数据。路径一调用前后各 8 MiB，期间一度达到 24 MiB。换路径后张量峰值下降，P50 增大。'}
+  {label:'整套部署',id:'A',title:'调度与缓存一起改动',legend:['基线','融合与缓存'],values:[['GPU P50','ms',6,2,'典型延迟'],['GPU P95','ms',8,5,'尾延迟'],['进程峰值','MiB',400,320,'进程级显存']],
+    note:'这是教学示例数据。三倍是整套方案的耗时比。还要逐一控制调度、缓冲区和缓存才能估算各自的贡献。'},
+  {label:'同分配器',id:'B',title:'固定分配器后比较',legend:['基础算子','专用算子'],values:[['GPU P50','ms',0.25,0.125,'典型延迟'],['GPU P95','ms',0.4,0.29,'尾延迟'],['张量峰值','MiB',12,1.5,'活跃张量峰值']],
+    note:'这是教学示例数据。张量峰值仅统计同时存活的张量内存，不含分配器预留池与进程上下文。'},
+  {label:'GRU 诊断',id:'C',title:'工作区小了，速度会更快吗？',legend:['路径一','路径二'],values:[['GPU P50','ms',4,5,'典型延迟'],['张量峰值','MiB',24,9,'活跃张量峰值']],
+    note:'这是教学示例数据。路径一调用前后各 8 MiB，期间一度达到 24 MiB。换路径后活跃张量峰值下降，但 GPU P50 增大。'}
+]
+const memoryTiers=[
+  ['静态参数体积','约 78.13 KiB','只算导出权重字节数（FP32 按 4 B/参数估算），不含激活与运行库。'],
+  ['活跃张量峰值','样例 B / C · MiB','推理瞬间同时存活的激活与临时工作区峰值，如 GRU 中间工作区。'],
+  ['分配器保留空间','内存池预留','框架向驱动预留但暂未归还系统的缓冲块，常大于活跃张量峰值以便复用。'],
+  ['进程级显存','样例 A · MiB','驱动看到的整进程总占用，叠加了 CUDA 上下文、运行库与驱动保留。']
 ]
 function CompareLab(){
   const {data}=useCatalog()
   const {goLesson,ask}=useNavigation()
   const [cur,set]=useState(0),[sort,by]=useState('gpu50')
-  const s=compareSets[cur],items=[...data.data.model].sort((a,b)=>a[sort]-b[sort])
-  const fields=[['params','参数量'],['mflops','MFLOPs'],['cpu50','CPU P50'],['cpu95','CPU P95'],['gpu50','GPU P50'],['gpu95','GPU P95'],['tensor_mib','张量 MiB']]
+  const s=compareSets[cur]
+  const items=data.data.model.map(row=>({...row,fp32_kib:row.params*4/1024})).sort((a,b)=>a[sort]-b[sort])
+  const fields=[['params','参数量'],['fp32_kib','FP32 权重 KiB'],['mflops','MFLOPs'],['cpu50','CPU P50'],['cpu95','CPU P95'],['gpu50','GPU P50'],['gpu95','GPU P95'],['tensor_mib','活跃张量 MiB']]
   return <div className="compareLab">
     <div className="labGrid">
       <section data-testid="lab-panel" className="labPanel">
         <div className="row comparePick"><Switcher value={cur} items={compareSets.map((c,i)=>[i,c.label])} onChange={set}/><div className="push"/><Label>教学样例 {s.id}</Label></div>
         <h2>{s.title}</h2>
         <div className="legend"><span><i/>{s.legend[0]}</span><span><i/>{s.legend[1]}</span></div>
-        {s.values.map(([name,unit,a,b])=><div key={name} className="compareBars">
-          <div className="row"><b>{name} · {unit}</b><span className="push"/><code>{fixed(a/b)}×</code><span className={a>=b?'mint':'goldText'}>{a>=b?'↓':'↑'} {fixed(Math.abs(100*(a-b)/a))}%</span></div>
+        {s.values.map(([name,unit,a,b,scope])=><div key={name} className="compareBars">
+          <div className="row"><b>{name} · {unit}</b><small className="scopeTag">{scope}</small><span className="push"/><code>{fixed(a/b)}×</code><span className={a>=b?'mint':'goldText'}>{a>=b?'↓':'↑'} {fixed(Math.abs(100*(a-b)/a))}%</span></div>
           {[a,b].map((v,i)=><div className="barTrack" key={i}><div><i style={{width:v/Math.max(a,b)*100+'%'}}/></div><code>{v}</code></div>)}
         </div>)}
         <p>{s.note}</p>
       </section>
       <aside data-testid="lab-panel" className="labPanel readLab">
-        <h3><MemoryStick size={18}/>小模型为什么仍然慢？</h3>
-        <p>20,000 个 FP32 权重共 80,000 字节，约 78.13 KiB。这只计算静态权重。试着把下面三种开销分开解释。</p>
-        {[
-          ['启动和同步','批量为 1 时，每次算的东西很少，重复启动和等待可能占主要时间。'],
-          ['中间张量','通用 GRU 会为某些实现路径申请临时工作区。峰值取决于同时存活的内存。'],
-          ['进程总占用','除了张量，还有 CUDA 上下文、库与内存池等。不同工具统计的范围不同。']
-        ].map(([t,v],i)=><div className="whyLine" key={i}><b>{two(i+1)}</b><div><h4>{t}</h4><p>{v}</p></div></div>)}
+        <h3><MemoryStick size={18}/>四层显存口径与延迟边界</h3>
+        <p>20,000 个 FP32 权重仅占 80,000 字节（约 78.13 KiB），但端侧显存读数往往高出几个量级。对照前先分清四层显存口径：</p>
+        <div data-testid="memory-tiers" className="memoryTiers">
+          {memoryTiers.map(([t,tag,v],i)=><div className="whyLine" key={t}><b>{two(i+1)}</b><div><h4>{t} <small>{tag}</small></h4><p>{v}</p></div></div>)}
+        </div>
+        <p className="scopeFootnote"><b>延迟口径：</b>Batch=1 时重复启动与同步同样可能主导耗时。比较速度前须先核实设备、窗口、权重、精度、预热、计时边界与负载，再分报 P50 与 P95。</p>
         <div className="labLinks"><Btn look="outline" icon={Binary} onClick={()=>goLesson('weights')}>计算权重</Btn><Btn icon={Sparkles} onClick={()=>ask('辨别指标口径',JSON.stringify(s),{scope:'metric'+s.id})}>请导师追问</Btn></div>
       </aside>
     </div>
     <section data-testid="lab-panel" className="labPanel benchmark">
-      <div className="row"><Label>模拟数据</Label><h3>教学对照 · 10 个虚构模型</h3></div>
-      <p>表头可排序。示例时延单位为 ms，显存单位为 MiB。数字用于练习阅读不同指标，不能作为设备或论文实测。</p>
+      <div className="row"><Label>模拟示例数据</Label><h3>教学对照 · 10 个虚构模型</h3></div>
+      <p>表头可排序。FP32 权重按每参数 4 字节换算；「活跃张量 MiB」不含分配器保留空间与进程上下文。示例时延单位为 ms（分报 P50 / P95），仅用于口径练习，不能作为真实设备或论文实测。</p>
       <div className="scroll"><table><thead><tr><th>模型</th>{fields.map(([k,t])=><th key={k}><button className={sort===k?'mint':''} onClick={()=>by(k)}>{t} {sort===k?'↓':''}</button></th>)}</tr></thead>
-      <tbody>{items.map(row=><tr key={row.method} className={row.method==='样例 A'?'mine':''}><td>{row.method}</td>{fields.map(([k])=><td key={k}>{k==='params'?row[k].toLocaleString():fixed(row[k],4)}</td>)}</tr>)}</tbody></table></div>
+      <tbody>{items.map(row=><tr key={row.method} className={row.method==='样例 A'?'mine':''}><td>{row.method}</td>{fields.map(([k])=><td key={k}>{k==='params'?row[k].toLocaleString():k==='fp32_kib'?fixed(row[k],1):fixed(row[k],4)}</td>)}</tr>)}</tbody></table></div>
     </section>
   </div>
 }

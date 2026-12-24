@@ -10,10 +10,14 @@ function Experiment({l,demo}){
   const {goFile}=useNavigation()
   const [pick,choose]=useState(null),[busy,run]=useState(false)
   const [result,show]=useState(null),[failure,warn]=useState('')
-  const response=useRef(null)
+  const response=useRef(null),firstPick=useRef(null),retryFocus=useRef(false)
   useEffect(()=>{
-    if(result&&response.current?.getClientRects().length){
-      response.current.scrollIntoView({block:'nearest',inline:'nearest'})
+    if(result&&response.current){
+      if(response.current.getClientRects().length)response.current.scrollIntoView({block:'nearest',inline:'nearest'})
+      response.current.focus({preventScroll:true})
+    }else if(!result&&retryFocus.current){
+      retryFocus.current=false
+      firstPick.current?.focus({preventScroll:true})
     }
   },[result])
   const test=async()=>{
@@ -31,17 +35,17 @@ function Experiment({l,demo}){
     <h3>{demo.title}</h3>
     <pre tabIndex={0} aria-label="独立示例源码"><Syntax text={demo.code.trimEnd()}/></pre>
     <fieldset disabled={busy||!!result}><legend>{demo.question}</legend>
-      <div className="predictOptions">{demo.options.map((s,i)=><button key={s} type="button" data-testid="guide-pick" aria-pressed={pick===s} onClick={()=>choose(s)}>
+      <div className="predictOptions">{demo.options.map((s,i)=><button key={s} ref={i===0?firstPick:null} type="button" data-testid="guide-pick" aria-pressed={pick===s} onClick={()=>choose(s)}>
         <span>{'ABC'[i]}</span><code>{s}</code></button>)}</div>
     </fieldset>
     {failure&&<p role="alert">{failure}</p>}
-    {result&&<div className={cx('guideOutcome',correct&&'match')} data-testid="guide-output" role="status" ref={response}>
+    {result&&<div className={cx('guideOutcome',correct&&'match')} data-testid="guide-output" role="status" tabIndex={-1} ref={response}>
       <b>{correct?<Check size={15}/>:<Lightbulb size={15}/>}{!result.matched?'输出与课程预期不符':correct?'预测一致':'对照一下实际输出'}</b>
       <div>本地输出 <code>{result.output}</code></div>
       {result.matched&&<p><Inline>{demo.explain}</Inline></p>}
     </div>}
     <div className="guideActions">
-      {result?<Btn icon={RotateCcw} size={14} data-testid="guide-retry" onClick={()=>{show(null);choose(null)}}>再试一次</Btn>:
+      {result?<Btn icon={RotateCcw} size={14} data-testid="guide-retry" onClick={()=>{retryFocus.current=true;show(null);choose(null)}}>再试一次</Btn>:
         <Btn icon={Play} look="soft" size={14} data-testid="guide-run" disabled={!pick} busy={busy} onClick={test}>{busy?'编译中…':'本地编译运行'}</Btn>}
       <Btn icon={FilePlus2} size={14} data-testid="guide-edit" onClick={save}>另存到代码库</Btn>
     </div>

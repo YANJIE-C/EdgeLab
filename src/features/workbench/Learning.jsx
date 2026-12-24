@@ -1,4 +1,4 @@
-import {briefs} from '../../data/engineering'
+import {briefs,recallBriefs} from '../../data/engineering'
 import {useCatalog,usePracticeState,useNavigation} from '../../contexts'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowDownToLine,BookOpen,Check,ChevronRight,Clock3,Cpu,FileCode,FlaskConical,MessageCircle,RefreshCw,Repeat2,Shuffle,SquareTerminal,Target,Terminal,TextCursorInput} from 'lucide-react'
@@ -65,6 +65,7 @@ export default function Learning({jump,editCode,active,openExamples,original,rev
   useEffect(()=>{if(jump)choose('trace')},[jump])
   if(l.id==='playground')return <FreePractice/>
   const brief=briefs[l.id]||l
+  const requestText=(review&&recallBriefs[l.id])||brief.request
   return <article className={cx('theory lessonPanel',l.cpp&&'cppTheory')} data-testid="learning-pane">
     <div className="compactSteps"><Stepper/></div>
     {review&&<div className="reviewMini"><Repeat2 size={15}/>独立默写 · 已保留原答案<Btn onClick={original}>回原题</Btn></div>}
@@ -74,7 +75,7 @@ export default function Learning({jump,editCode,active,openExamples,original,rev
           <button className="editCTA" onClick={editCode} title={l.cta}><TextCursorInput size={14}/>{todo>=0?'定位第 '+(todo+1)+' 行 TODO':'去写代码'}<ChevronRight size={13}/></button>
         </div>
         <p hidden={compact} className="concept"><Inline>{brief.concept}</Inline></p>
-        <p hidden={compact} className="request"><b>动手试试</b><Inline>{brief.request}</Inline></p>
+        <p hidden={compact} className="request"><b>{review?'独立默写':'动手试试'}</b><Inline>{requestText}</Inline></p>
       </section>
     <div className="cppTabs" role="group" aria-label="本课内容" data-testid="learning-tabs">
       {sections.map(([k,label,short,Icon])=><button key={k} data-testid={'lesson-'+k} data-section={k} data-decision={k==='case'?'':undefined}
@@ -88,7 +89,10 @@ export default function Learning({jump,editCode,active,openExamples,original,rev
         <Visuals lesson={l} jump={jump} active={active&&page==='trace'}/>}
         <div className="lessonLinks">{!l.cpp&&<Btn icon={BookOpen} onClick={()=>choose('why')}>查看原理与边界</Btn>}
           <Btn icon={FlaskConical} onClick={()=>choose('case')}>{l.cpp?'做对照与判断':'换一组输入'}</Btn></div>
-      </>:<div className="independentGuide"><span>先独立写一次。原答案保留在练习版里。</span><Btn look="outline" onClick={()=>showGuide(true)}>展开讲解</Btn></div>}
+      </>:<div className="independentGuide">
+        <div className="independentRow"><span>先不看示例独立重写。原答案保留在练习版里，随时可点「回原题」。</span><Btn look="outline" onClick={()=>showGuide(true)}>展开讲解</Btn></div>
+        {l.transfer&&<p className="recallCheck"><b>写完后自查边界</b><Inline>{l.transfer}</Inline></p>}
+      </div>}
     </div>
     {page==='why'&&(l.cpp?<CppWhy l={l} openCase={()=>choose('case')}/>:<>
       <Principle/><Primer lesson={l}/>

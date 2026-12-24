@@ -66,6 +66,7 @@ try{
       await el('guide-pick').nth(i).click()
       await el('guide-run').click()
       await el('guide-output').waitFor({timeout:60000})
+      assert.equal(await p.locator(':focus').getAttribute('data-testid'),'guide-output')
       assert.equal(await el('guide-output').locator('div code').innerText(),d.expected)
       assert.equal(await el('guide-output').locator('p').textContent(),d.explain)
       assert.equal(await el('guide-output').locator('b').innerText(),i===correctIndex?'预测一致':'对照一下实际输出')
@@ -80,6 +81,7 @@ try{
       await snap('v21-incorrect')
       await el('guide-retry').click()
       assert(await el('guide-run').isDisabled())
+      assert.equal(await p.locator(':focus').getAttribute('data-testid'),'guide-pick')
     }
     await attempt(correctIndex)
     if(id==='cpp_move'){
