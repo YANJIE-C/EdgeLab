@@ -263,7 +263,23 @@
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
   background: var(--surface-rail);
+}
+.benchTreePane .benchPaneHead {
+  gap: 2px;
+  padding: 5px 6px 5px 10px;
+}
+.benchTreePane .benchPaneHead b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.benchTreePane .benchPaneHead .btn.square.mini {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+  flex: none;
 }
 .benchPathCrumb {
   padding: 5px 10px;
@@ -318,25 +334,52 @@
   flex: 1;
   padding: 4px 4px 12px;
 }
+.benchNodeRow {
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+}
+.benchNodeRow:hover { background: var(--surface-hover); }
+.benchNodeRow.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.benchNodeRow.isHidden { opacity: 0.72; }
 .benchNode {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 28px;
-  padding-right: 8px;
-  border-radius: 5px;
+  padding-right: 6px;
   text-align: left;
   font-size: 13px;
   color: var(--text-body);
 }
-.benchNode:hover { background: var(--surface-hover); }
-.benchNode.active {
-  background: var(--accent-soft);
+.benchNodeRow.active .benchNode {
   color: var(--accent);
   font-weight: 600;
 }
-.benchNode.isHidden { opacity: 0.72; }
+.benchEnterDir {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  opacity: 0;
+}
+.benchNodeRow:hover .benchEnterDir,
+.benchEnterDir:focus-visible {
+  opacity: 1;
+}
+.benchEnterDir:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 .benchNodeName {
   flex: 1;
   min-width: 0;
@@ -469,9 +512,34 @@
 .benchEditorBtns {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding: 0 8px;
   flex: none;
+}
+.benchLayoutGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--surface-base);
+  border: 1px solid var(--border-default);
+}
+.benchLayoutGroup button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--dim);
+}
+.benchLayoutGroup button:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.benchLayoutGroup button.active {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 .benchEditorHost {
   flex: 1;
@@ -815,6 +883,145 @@
   padding: 0 !important;
   flex: none;
   accent-color: var(--accent);
+}
+
+/* Desktop Ops Workstation Integration Styles */
+.benchRemoteIn.wide {
+  width: 220px;
+}
+.benchOpsDirSwitch {
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-canvas);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.benchOpsDirSwitch:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+.benchOpsGpuPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
+  font: 500 11.5px var(--font-mono);
+  white-space: nowrap;
+}
+.benchOpsMenuWrap {
+  position: relative;
+}
+.benchOpsDropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 228px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 9px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+}
+.benchOpsDropdown button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.benchOpsDropdown button svg {
+  color: var(--accent);
+  flex: none;
+}
+.benchOpsDropdown button:hover {
+  background: var(--surface-hover);
+}
+.benchOpsDropdown hr {
+  border: 0;
+  border-top: 1px solid var(--border-hair);
+  margin: 3px 4px;
+}
+
+.benchOpsQuickGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  width: 100%;
+  margin: 4px 0 6px;
+}
+.benchOpsCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-canvas);
+  text-align: left;
+  transition: border-color var(--ease-fast), background var(--ease-fast);
+}
+.benchOpsCard:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+.benchOpsCard b {
+  font-size: 12px;
+  color: var(--text-primary);
+}
+.benchOpsCard small {
+  font: 11px var(--font-mono);
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.srvOpsBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--accent-line);
+}
+.srvOpsHead {
+  gap: 7px;
+  color: var(--accent);
+}
+.srvOpsHead b {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.srvOpsDesc {
+  font-size: 11.5px;
+  color: var(--dim);
+  line-height: 1.5;
+}
+.srvChip.ops {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+.srvChip.ops > button svg {
+  color: var(--accent);
 }
 
 /* Lab quick jump banner when on teaching tabs */

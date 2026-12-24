@@ -39,6 +39,15 @@ import './styles/typography.css'
 import {applyTypography,loadTypography} from './typography'
 
 const Top=memo(Header)
+const LAB_TABS=new Set(['bench','cache','compare','devices','record'])
+function parseHashRoute(){
+  const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''))
+  if(!raw)return {view:'learn',labTab:'cache'}
+  const [head,sub]=raw.split('/')
+  if(head==='lab')return {view:'lab',labTab:LAB_TABS.has(sub)?sub:'bench'}
+  if(views.some(v=>v[0]===head))return {view:head,labTab:'cache'}
+  return {view:'learn',labTab:'cache'}
+}
 class Boundary extends Component{
   state={err:null}
   static getDerivedStateFromError(err){return {err}}
@@ -56,13 +65,14 @@ const Workspace=memo(function Workspace({scopes,id,Page}){
   a.scopes.catalog.data===b.scopes.catalog.data&&a.scopes.journal.settings===b.scopes.journal.settings)
 
 function Application({initial}){
+  const [initRoute]=useState(parseHashRoute)
   const [data,setData]=useState(initial),[stats,onStats]=useState({progress:initial.progress,log:initial.log})
   const [saved,setSaved]=useState(initial.saved)
-  const [view,setView]=useState('learn'),[modal,openModal]=useState(null)
+  const [view,setView]=useState(initRoute.view),[modal,openModal]=useState(null)
   const [material,setMaterial]=useState('')
   const [fileRequest,setFileRequest]=useState(null),[fileState,setFileState]=useState('ready'),fileSync=useRef(null)
   const goFile=request=>{setFileRequest({...request});go('files')}
-  const [interviewRequest,startInterview]=useState(null),[paperRequest,readPaper]=useState(null),[labTab,setLabTab]=useState('cache')
+  const [interviewRequest,startInterview]=useState(null),[paperRequest,readPaper]=useState(null),[labTab,setLabTab]=useState(initRoute.labTab)
   const [sourceRange,showRange]=useState([121,128]),[target,openTarget]=useState(null)
   const [toast,notify]=useState(null),toastTime=useRef(null)
   const tell=(text,kind='ok')=>{
@@ -179,14 +189,22 @@ function Application({initial}){
     }
     const linked=()=>{
       const id=linkedId(live.current.data)
-      if(id)live.current.goLesson(id)
+      if(id){live.current.goLesson(id);return}
+      if(location.hash&&location.hash!=='#'){
+        const route=parseHashRoute()
+        if(route.view==='lab')live.current.goLab(route.labTab)
+        else live.current.go(route.view)
+      }
     }
     window.addEventListener('hashchange',linked)
     window.addEventListener('keydown',key,true)
     return()=>{window.removeEventListener('keydown',key,true);window.removeEventListener('hashchange',linked)}
   },[])
-  useEffect(()=>{document.title= (view==='learn'?lesson.title:views.find(v=>v[0]===view)[1])+' · EdgeLab'+(data.system.teamPreview?' · 协作预览':'')},[view,lesson,data.system.teamPreview])
-  const visited=useRef(new Set(['learn']))
+  useEffect(()=>{
+    const titleText=view==='learn'?lesson.title:view==='lab'&&labTab==='bench'?'多项目实验台':views.find(v=>v[0]===view)[1]
+    document.title=titleText+' · EdgeLab'+(data.system.teamPreview?' · 协作预览':'')
+  },[view,labTab,lesson,data.system.teamPreview])
+  const visited=useRef(new Set([initRoute.view]))
   visited.current.add(view)
   return <LabProviders scopes={scopes}>
     <div data-testid="studio" className={cx('app studio',settings.reduce&&'reduced')}>

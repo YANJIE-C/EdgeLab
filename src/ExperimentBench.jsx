@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {
-  ArrowUp,BarChart3,Check,ChevronDown,ChevronRight,Compass,Download,Eye,EyeOff,
-  FileCode2,FilePlus2,FileText,FlaskConical,Folder,FolderOpen,FolderPlus,HardDrive,
-  Home,KeyRound,LineChart,Link2,LoaderCircle,PanelLeft,PanelRight,Play,Plus,RefreshCw,
+  Activity,ArrowUp,ArrowUpRight,BarChart3,Check,ChevronDown,ChevronRight,Code2,Compass,Cpu,Download,ExternalLink,Eye,EyeOff,
+  FileCode2,FilePlus2,FileText,FlaskConical,Folder,FolderOpen,FolderPlus,Globe,HardDrive,
+  Home,KeyRound,LineChart,Link2,LoaderCircle,PanelBottom,PanelLeft,PanelRight,PanelTop,Play,Plus,RefreshCw,
   Save,Search,Server,ShieldAlert,Sparkles,Square,Terminal,Trash2,Unplug,X
 } from 'lucide-react'
 import {useJournalState,useNavigation} from './contexts'
@@ -183,7 +183,7 @@ async function streamExec(body,signal,onChunk){
   throw Error('终端连接已中断。')
 }
 
-function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemove,onInstallKey,onClose}){
+function ServerManagerModal({servers,sshAliases,desktopOps,onConnectOps,onOpsAction,onPickOps,initial,onConnect,onSave,onRemove,onInstallKey,onClose}){
   const [form,setForm]=useState(()=>({
     id:initial?.id||'',
     name:initial?.name||'',
@@ -271,6 +271,30 @@ function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemov
     </Btn>
   </>}>
     <div className="srvModal" data-testid="server-manager-modal">
+      <div className="srvOpsBox" data-testid="ops-integration-box">
+        <div className="row srvOpsHead">
+          <Cpu size={14}/>
+          <b>{desktopOps?.available?`桌面运维已集成 · ${desktopOps.name}`:'桌面运维工作站集成（可选）'}</b>
+          <div className="push"/>
+          {desktopOps?.available&&<Btn size={12} className="mini" look="soft" icon={ExternalLink} onClick={()=>onOpsAction('app')}>打开桌面运维</Btn>}
+          <Btn size={12} className="mini" look="outline" icon={FolderOpen} onClick={onPickOps}>
+            {desktopOps?.available?'重新绑定':'绑定桌面运维 .lnk'}
+          </Btn>
+        </div>
+        {desktopOps?.available?<>
+          <small className="srvOpsDesc">点击下方任意工作站即可一键连接：自动进入对应项目目录、使用已保存的本机加密凭据、校园网路由及指定 GPU。</small>
+          <div className="srvChipGrid">
+            {desktopOps.stations.map(st=><div key={st.id} className="srvChip ops">
+              <button type="button" onClick={()=>onConnectOps(st)}>
+                <Cpu size={12}/>
+                <span>{st.name}</span>
+                <small>{st.projectDir}{st.gpu?` · GPU ${st.gpu}`:''}</small>
+              </button>
+            </div>)}
+          </div>
+        </>:<small className="srvOpsDesc">支持绑定本机桌面运维快捷方式（.lnk）或目录，自动同步工作站列表、项目路径、资源监控与一键 VS Code / SSH。</small>}
+      </div>
+
       {(servers.length>0||sshAliases.length>0)&&<div className="srvQuickSection">
         <b>已保存服务器与 ~/.ssh/config 别名</b>
         <div className="srvChipGrid">
@@ -339,16 +363,19 @@ function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemov
   </Modal>
 }
 
-export default function ExperimentBench(){
+export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
   const {openModal,tell}=useNavigation()
   const {settings}=useJournalState()
   const {projects,active:proj,selectProject,createProject,updateActive,deleteProject,recordRun}=useProjects()
   const {servers,upsertServer,removeServer}=useServers()
 
-  // Spacious VS Code-style panel visibility & draggable proportions
+  // Spacious VS Code-style collapsible panels (Top / Left Projects / Left Explorer / Bottom Terminal / Right Analyst)
   const [showProjects,setShowProjects]=useState(()=>typeof window==='undefined'||window.innerWidth>=1360)
+  const [showExplorer,setShowExplorer]=useState(true)
+  const [showTerminal,setShowTerminal]=useState(true)
   const [showAnalyst,setShowAnalyst]=useState(false)
-  const [treeW,setTreeW]=useStored('bench-tree-w',268)
+  const [pickingDir,setPickingDir]=useState(false)
+  const [treeW,setTreeW]=useStored('bench-tree-w',280)
   const [termPct,setTermPct]=useStored('bench-term-pct',34)
   const centerRef=useRef(null)
   const workRef=useRef(null)
@@ -361,7 +388,10 @@ export default function ExperimentBench(){
   // Server manager modal & in-memory-only session password (NEVER stored on disk!)
   const [srvModal,setSrvModal]=useState(false)
   const [sessionPass,setSessionPass]=useState('')
-  const [hostInfo,setHostInfo]=useState({hosts:[],sshAvailable:false,defaultLocalRoot:''})
+  const [hostInfo,setHostInfo]=useState({hosts:[],sshAvailable:false,defaultLocalRoot:'',desktopOps:{available:false,stations:[]}})
+  const [opsStatus,setOpsStatus]=useState(null)
+  const [opsMenuOpen,setOpsMenuOpen]=useState(false)
+  const opsMenuRef=useRef(null)
 
   // Explicit connection state & VS Code lazy directory tree
   const [connState,setConnState]=useState('disconnected') // disconnected | connecting | connected | error
@@ -373,8 +403,8 @@ export default function ExperimentBench(){
   const [showHidden,setShowHidden]=useState(false)
   const [fileFilter,setFileFilter]=useState('')
   const [treeErr,setTreeErr]=useState('')
-  const [newFileOpen,setNewFileOpen]=useState(false)
-  const [newFilePath,setNewFilePath]=useState('')
+  const [createKind,setCreateKind]=useState('') // '' | 'file' | 'folder'
+  const [newEntryPath,setNewEntryPath]=useState('')
 
   // Multi-tab Monaco editor state
   const [openTabs,setOpenTabs]=useState([]) // [{ path, code, savedCode, ext }]
@@ -399,12 +429,36 @@ export default function ExperimentBench(){
   const [preset,setPreset]=useState(null)
   const [lastAiReply,setLastAiReply]=useState('')
 
-  const runner=proj.runner||{mode:'local',localRoot:'',serverId:'',sshHost:'',sshUser:'',sshPort:'',remoteRoot:'~',relaxHostKey:false,runCmd:''}
+  const runner=proj.runner||{mode:'local',localRoot:'',opsStationId:'',serverId:'',sshHost:'',sshUser:'',sshPort:'',remoteRoot:'~',relaxHostKey:false,runCmd:''}
   const setRunner=part=>updateActive({runner:{...runner,...part}})
+  const desktopOps=hostInfo.desktopOps||{available:false,stations:[]}
+  const activeOps=useMemo(()=>
+    desktopOps.available&&runner.opsStationId?desktopOps.stations.find(s=>s.id===runner.opsStationId)||null:null
+  ,[desktopOps,runner.opsStationId])
 
   useEffect(()=>{
     api('exp-hosts').then(info=>setHostInfo(info)).catch(()=>{})
   },[])
+
+  // Close Desktop Ops quick dropdown on outside click
+  useEffect(()=>{
+    if(!opsMenuOpen)return
+    const onDown=e=>{if(!opsMenuRef.current?.contains(e.target))setOpsMenuOpen(false)}
+    window.addEventListener('pointerdown',onDown,true)
+    return()=>window.removeEventListener('pointerdown',onDown,true)
+  },[opsMenuOpen])
+
+  // Poll local Desktop Ops monitor readout lightly when an integrated workstation is selected
+  useEffect(()=>{
+    if(!activeOps||runner.mode!=='ssh'){setOpsStatus(null);return}
+    let alive=true
+    const poll=()=>{
+      api('exp-ops-status',{stationId:activeOps.id}).then(r=>{if(alive)setOpsStatus(r?.ok?r:null)}).catch(()=>{if(alive)setOpsStatus(null)})
+    }
+    poll()
+    const timer=setInterval(poll,10000)
+    return()=>{alive=false;clearInterval(timer)}
+  },[activeOps,runner.mode])
 
   const clearConnectionState=useCallback(()=>{
     abortRef.current?.abort()
@@ -433,6 +487,7 @@ export default function ExperimentBench(){
   const reqParams=(cfg,passOverride)=>({
     mode:cfg.mode,
     localRoot:cfg.localRoot,
+    opsStationId:cfg.opsStationId||'',
     sshHost:cfg.sshHost,
     sshUser:cfg.sshUser||'',
     sshPort:cfg.sshPort===''||cfg.sshPort===undefined||cfg.sshPort===null?'':cfg.sshPort,
@@ -443,11 +498,12 @@ export default function ExperimentBench(){
 
   const connectAndLoad=useCallback(async(override=null,passOverride=undefined)=>{
     const cfg=override||runner
-    if(cfg.mode==='ssh'&&!cfg.sshHost?.trim()){
-      setTreeErr('请先选择服务器，或点击「+ 添加服务器」填写地址与密码/密钥。')
+    if(cfg.mode==='ssh'&&!cfg.opsStationId&&!cfg.sshHost?.trim()){
+      setTreeErr('请先选择服务器，或点击「+ 服务器」填写地址与密码/密钥。')
       setSrvModal(true)
       return
     }
+    const opsSt=cfg.opsStationId?desktopOps.stations?.find(s=>s.id===cfg.opsStationId):null
     setConnState('connecting')
     setTreeErr('')
     setDirMap({})
@@ -458,14 +514,14 @@ export default function ExperimentBench(){
       const r=await api('exp-tree',{...reqParams(cfg,passOverride),dir:''})
       setConnState('connected')
       setConnRoot(r.root)
-      setConnLabel(cfg.mode==='ssh'?(cfg.sshUser?cfg.sshUser+'@':'')+cfg.sshHost:'本机')
+      setConnLabel(cfg.mode==='ssh'?(opsSt?opsSt.name:(cfg.sshUser?cfg.sshUser+'@':'')+cfg.sshHost):'本机')
       setDirMap({'':r.entries||[]})
-      setTermOut(prev=>prev||`已连接：${cfg.mode==='ssh'?'SSH '+(cfg.sshUser?cfg.sshUser+'@':'')+cfg.sshHost:'本机'} (${r.root})\n`)
+      setTermOut(prev=>prev||`已连接：${cfg.mode==='ssh'?(opsSt?opsSt.name+' (GPU '+(opsSt.gpu||'默认')+')':'SSH '+(cfg.sshUser?cfg.sshUser+'@':'')+cfg.sshHost):'本机'} (${r.root})\n`)
     }catch(e){
       setConnState('error')
       setTreeErr(e.message)
     }
-  },[runner,sessionPass])
+  },[runner,sessionPass,desktopOps.stations])
 
   const disconnect=()=>{
     clearConnectionState()
@@ -545,20 +601,55 @@ export default function ExperimentBench(){
     }
   }
 
-  const createFile=async e=>{
+  const pickFolder=async()=>{
+    if(pickingDir)return
+    setPickingDir(true)
+    try{
+      const r=await api('exp-pick-dir',{initial:runner.localRoot||hostInfo.defaultLocalRoot||''})
+      if(!r.cancelled&&r.path){
+        const next={...runner,mode:'local',localRoot:r.path}
+        setRunner({mode:'local',localRoot:r.path})
+        await connectAndLoad(next)
+        tell('已打开本机文件夹：'+r.path)
+      }
+    }catch(e){
+      tell(e.message,'warn')
+    }finally{
+      setPickingDir(false)
+    }
+  }
+
+  const createEntry=async e=>{
     e.preventDefault()
-    const rel=newFilePath.trim().replaceAll('\\','/').replace(/^\/+/,'')
+    const rel=newEntryPath.trim().replaceAll('\\','/').replace(/^\/+|\/+$/g,'')
     if(!rel)return
     try{
-      await api('exp-write',{...reqParams(runner),path:rel,code:''})
-      setNewFilePath('')
-      setNewFileOpen(false)
-      await connectAndLoad()
-      await openFile(rel)
-      tell('已创建文件 '+rel)
+      if(createKind==='folder'){
+        await api('exp-mkdir',{...reqParams(runner),path:rel})
+        setNewEntryPath('')
+        setCreateKind('')
+        await connectAndLoad()
+        tell('已新建文件夹：'+rel)
+      }else{
+        await api('exp-write',{...reqParams(runner),path:rel,code:''})
+        setNewEntryPath('')
+        setCreateKind('')
+        await connectAndLoad()
+        await openFile(rel)
+        tell('已新建文件：'+rel)
+      }
     }catch(err){
       tell(err.message,'warn')
     }
+  }
+
+  const enterSubfolder=(item,e)=>{
+    e?.stopPropagation()
+    if(!connRoot)return
+    const sepChar=runner.mode==='ssh'?'/':(connRoot.includes('\\')?'\\':'/')
+    const base=connRoot.endsWith(sepChar)?connRoot.slice(0,-1):connRoot
+    const next=base+sepChar+item.path.replaceAll('/',sepChar)
+    navigateRoot(next)
   }
 
   const runCommand=async(overrideCmd='')=>{
@@ -679,40 +770,97 @@ export default function ExperimentBench(){
   const hostKeyErr=/指纹已变更/.test(treeErr)
   const authErr=/Permission denied|认证未通过/.test(treeErr)
 
-  // Unified server dropdown options (custom saved + ~/.ssh/config aliases)
+  // Unified server dropdown options (Desktop Ops workstations + custom saved + ~/.ssh/config aliases)
   const serverChoices=useMemo(()=>{
-    const list=servers.map(s=>({key:'srv:'+s.id,label:s.name+(s.host!==s.name?' ('+s.host+')':''),srv:s}))
+    const list=[]
+    if(desktopOps.available){
+      for(const st of desktopOps.stations){
+        list.push({key:'ops:'+st.id,group:'ops',label:`[桌面运维] ${st.name}${st.gpu?' · GPU '+st.gpu:''}`,ops:st})
+      }
+    }
+    for(const s of servers){
+      list.push({key:'srv:'+s.id,group:'srv',label:s.name+(s.host!==s.name?' ('+s.host+')':''),srv:s})
+    }
     for(const alias of hostInfo.hosts){
-      if(!servers.some(s=>s.host===alias))list.push({key:'alias:'+alias,label:alias+' (ssh config)',alias})
+      if(!servers.some(s=>s.host===alias)&&!(desktopOps.stations||[]).some(st=>st.alias===alias||st.host===alias)){
+        list.push({key:'alias:'+alias,group:'alias',label:alias+' (ssh config)',alias})
+      }
     }
     return list
-  },[servers,hostInfo.hosts])
+  },[desktopOps,servers,hostInfo.hosts])
 
   const selectedServerKey=useMemo(()=>{
+    if(runner.opsStationId&&desktopOps.stations?.some(s=>s.id===runner.opsStationId))return 'ops:'+runner.opsStationId
     if(runner.serverId&&servers.some(s=>s.id===runner.serverId))return 'srv:'+runner.serverId
     if(runner.sshHost&&hostInfo.hosts.includes(runner.sshHost))return 'alias:'+runner.sshHost
     return ''
-  },[runner.serverId,runner.sshHost,servers,hostInfo.hosts])
+  },[runner.opsStationId,runner.serverId,runner.sshHost,desktopOps.stations,servers,hostInfo.hosts])
+
+  const connectOpsStation=st=>{
+    clearConnectionState()
+    setSessionPass('')
+    const next={
+      ...runner,
+      mode:'ssh',
+      opsStationId:st.id,
+      serverId:'',
+      sshHost:st.host,
+      sshUser:st.user||'',
+      sshPort:st.port??'',
+      remoteRoot:st.projectDir||'~',
+      relaxHostKey:false
+    }
+    setRunner(next)
+    setSrvModal(false)
+    connectAndLoad(next,'')
+  }
+
+  const triggerOpsAction=async(action,extra={})=>{
+    setOpsMenuOpen(false)
+    try{
+      const r=await api('exp-ops-action',{action,stationId:activeOps?.id||desktopOps.stations?.[0]?.id||'',...extra})
+      tell(r.message||'已启动桌面运维操作。')
+      if(action==='monitor'&&r.monitorUrl){
+        window.open(r.monitorUrl,'edgelab_ops_monitor','popup=yes,width=1260,height=820,resizable=yes,scrollbars=yes')
+      }
+    }catch(e){
+      tell(e.message,'warn')
+    }
+  }
 
   const onSelectServer=val=>{
     clearConnectionState()
-    if(!val)return
+    if(!val){
+      setRunner({opsStationId:'',serverId:''})
+      return
+    }
+    if(val.startsWith('ops:')){
+      const st=desktopOps.stations?.find(x=>x.id===val.slice(4))
+      if(st)connectOpsStation(st)
+      return
+    }
     if(val.startsWith('srv:')){
       const s=servers.find(x=>x.id===val.slice(4))
       if(s){
-        setRunner({mode:'ssh',serverId:s.id,sshHost:s.host,sshUser:s.user||'',sshPort:s.port??'',remoteRoot:s.remoteRoot||'~',relaxHostKey:Boolean(s.relaxHostKey)})
+        const next={...runner,mode:'ssh',opsStationId:'',serverId:s.id,sshHost:s.host,sshUser:s.user||'',sshPort:s.port??'',remoteRoot:s.remoteRoot||'~',relaxHostKey:Boolean(s.relaxHostKey)}
+        setRunner(next)
         if(s.authType==='password')setSessionPass('')
+        else connectAndLoad(next,'')
       }
     }else if(val.startsWith('alias:')){
       const alias=val.slice(6)
-      setRunner({mode:'ssh',serverId:'',sshHost:alias,sshUser:'',sshPort:'',remoteRoot:'~'})
+      // If an ssh config alias matches a Desktop Ops station, default to its project dir if present
+      const matchedOps=desktopOps.stations?.find(st=>st.alias===alias||(/l20/i.test(alias)&&st.primary))
+      const next={...runner,mode:'ssh',opsStationId:matchedOps?.id||'',serverId:'',sshHost:matchedOps?.host||alias,sshUser:matchedOps?.user||'',sshPort:matchedOps?.port??'',remoteRoot:matchedOps?.projectDir||'~'}
+      setRunner(next)
       setSessionPass('')
+      connectAndLoad(next,'')
     }
   }
 
   return <div data-testid="experiment-bench" className={cx('benchIde',!showProjects&&'noLeft',!showAnalyst&&'noRight')}>
-    {/* Full-bleed VS Code Top Connection & Panel Bar */}
-    <div className="benchTopBar">
+    {/* Full-bleed VS Code Top Connection & Panel Bar (collapsible via Top toggle) */}
+    {!topCollapsed&&<div className="benchTopBar" data-testid="bench-top-bar">
       <Btn size={13} className={cx('mini',showProjects&&'soft')} icon={PanelLeft} title="显示/收起项目栏" onClick={()=>setShowProjects(v=>!v)}>项目</Btn>
 
       <div className="benchModeSwitch" role="group" aria-label="执行环境">
@@ -723,46 +871,76 @@ export default function ExperimentBench(){
       </div>
 
       {runner.mode==='local'?<>
+        <Btn data-testid="bench-pick-dir" size={12} className="mini" icon={FolderOpen} look="outline" busy={pickingDir} title="打开系统文件夹选择框" onClick={pickFolder}>打开文件夹</Btn>
         <input className="benchPathIn" aria-label="本机项目目录" placeholder={hostInfo.defaultLocalRoot||'留空默认使用 EdgeLab 我的代码目录'}
-          value={runner.localRoot} onChange={e=>setRunner({localRoot:e.target.value})}/>
+          value={runner.localRoot} onChange={e=>setRunner({localRoot:e.target.value})}
+          onKeyDown={e=>{if(e.key==='Enter')connectAndLoad()}}/>
       </>:<>
-        <select className="benchSrvSelect" aria-label="选择已配置服务器" value={selectedServerKey} onChange={e=>onSelectServer(e.target.value)}>
-          <option value="">选择服务器 / 自定义地址…</option>
+        <select data-testid="bench-srv-select" className="benchSrvSelect" aria-label="选择已配置服务器" value={selectedServerKey} onChange={e=>onSelectServer(e.target.value)}>
+          <option value="">选择工作站 / 服务器…</option>
           {serverChoices.map(c=><option key={c.key} value={c.key}>{c.label}</option>)}
         </select>
-        <input className="benchHostIn" aria-label="SSH 主机" placeholder="地址 / IP / 别名"
-          value={runner.sshHost} onChange={e=>setRunner({sshHost:e.target.value,serverId:''})}/>
-        <input className="benchUserIn" aria-label="SSH 用户名" placeholder="用户名(可选)"
-          value={runner.sshUser||''} onChange={e=>setRunner({sshUser:e.target.value})}/>
-        <input className="benchPortIn" type="number" min="1" max="65535" aria-label="SSH 端口" placeholder="端口" value={runner.sshPort??''}
-          onChange={e=>setRunner({sshPort:e.target.value===''?'':+e.target.value})}/>
-        <input className="benchPassIn" type="password" autoComplete="off" aria-label="SSH 密码" placeholder="密码(免密可空)"
-          value={sessionPass} onChange={e=>setSessionPass(e.target.value)}/>
-        {sessionPass&&<Btn data-testid="bench-save-key" size={12} className="mini" look="soft" icon={KeyRound} title="用当前密码将本机 SSH 公钥写入服务器，以后永久免密" onClick={async()=>{
-          try{
-            const r=await api('exp-install-key',reqParams(runner))
-            tell(r.message,r.verified?'ok':'warn')
-            if(r.verified){
-              setSessionPass('')
-              const existing=servers.find(s=>s.id===runner.serverId||s.host===runner.sshHost)
-              const saved=upsertServer({
-                id:existing?.id||'',
-                name:existing?.name||runner.sshHost,
-                host:runner.sshHost,
-                port:runner.sshPort??'',
-                user:runner.sshUser||'',
-                authType:'key',
-                remoteRoot:runner.remoteRoot||'~',
-                relaxHostKey:Boolean(runner.relaxHostKey)
-              })
-              setRunner({serverId:saved.id})
-              connectAndLoad({...runner,serverId:saved.id},'')
-            }
-          }catch(e){tell(e.message,'warn')}
-        }}>配置免密</Btn>}
-        <input className="benchRemoteIn" aria-label="远程工作目录" placeholder="~ 或 /data"
-          value={runner.remoteRoot} onChange={e=>setRunner({remoteRoot:e.target.value})}/>
-        <Btn data-testid="bench-add-server" size={12} className="mini" icon={Plus} look="outline" title="添加或管理服务器（支持地址+密码）" onClick={()=>setSrvModal(true)}>服务器</Btn>
+        {activeOps?<>
+          <input className="benchRemoteIn wide" aria-label="远程工作目录" placeholder={activeOps.projectDir||'~'}
+            value={runner.remoteRoot} onChange={e=>setRunner({remoteRoot:e.target.value})}
+            onKeyDown={e=>{if(e.key==='Enter')connectAndLoad()}}/>
+          {activeOps.workDir&&activeOps.workDir!==activeOps.projectDir&&<button type="button" className="benchOpsDirSwitch"
+            title={runner.remoteRoot===activeOps.workDir?`切回个人项目目录：${activeOps.projectDir}`:`切换到共享工作目录：${activeOps.workDir}`}
+            onClick={()=>navigateRoot(runner.remoteRoot===activeOps.workDir?activeOps.projectDir:activeOps.workDir)}>
+            {runner.remoteRoot===activeOps.workDir?'个人目录':'共享目录'}
+          </button>}
+          <span className="benchOpsGpuPill" title={activeOps.gpuDesc||`物理 GPU ${activeOps.gpu}`}>
+            <Cpu size={12}/>
+            {opsStatus?`CPU ${opsStatus.cpu.toFixed(0)}% · GPU ${opsStatus.gpu.toFixed(0)}% · 内存 ${opsStatus.memory.toFixed(0)}%`:`GPU ${activeOps.gpu||'0'}`}
+          </span>
+          <div className="benchOpsMenuWrap" ref={opsMenuRef}>
+            <Btn data-testid="bench-ops-menu" size={12} className="mini" look="soft" icon={Activity} onClick={()=>setOpsMenuOpen(v=>!v)}>桌面运维</Btn>
+            {opsMenuOpen&&<div className="benchOpsDropdown" role="menu">
+              <button type="button" onClick={()=>triggerOpsAction('monitor')}><Activity size={13}/><span>网页资源监控 (CPU / GPU)</span></button>
+              <button type="button" onClick={()=>triggerOpsAction('vscode',{remotePath:connRoot||activeOps.projectDir})}><Code2 size={13}/><span>用我的 VS Code 打开当前目录</span></button>
+              <button type="button" onClick={()=>triggerOpsAction('ssh')}><Terminal size={13}/><span>打开原生实验终端</span></button>
+              <button type="button" onClick={()=>triggerOpsAction('remote-files')}><FolderOpen size={13}/><span>远程文件 (SFTP / Z: 盘)</span></button>
+              {activeOps.hasServiceWeb&&<button type="button" onClick={()=>triggerOpsAction('service-web')}><Globe size={13}/><span>一键 SSH 网页服务</span></button>}
+              <hr/>
+              <button type="button" onClick={()=>triggerOpsAction('app')}><ExternalLink size={13}/><span>打开「{desktopOps.name}」主面板</span></button>
+            </div>}
+          </div>
+        </>:<>
+          <input className="benchHostIn" aria-label="SSH 主机" placeholder="地址 / IP / 别名"
+            value={runner.sshHost} onChange={e=>setRunner({sshHost:e.target.value,serverId:'',opsStationId:''})}/>
+          <input className="benchUserIn" aria-label="SSH 用户名" placeholder="用户名(可选)"
+            value={runner.sshUser||''} onChange={e=>setRunner({sshUser:e.target.value})}/>
+          <input className="benchPortIn" type="number" min="1" max="65535" aria-label="SSH 端口" placeholder="端口" value={runner.sshPort??''}
+            onChange={e=>setRunner({sshPort:e.target.value===''?'':+e.target.value})}/>
+          <input className="benchPassIn" type="password" autoComplete="off" aria-label="SSH 密码" placeholder="密码(免密可空)"
+            value={sessionPass} onChange={e=>setSessionPass(e.target.value)}/>
+          {sessionPass&&<Btn data-testid="bench-save-key" size={12} className="mini" look="soft" icon={KeyRound} title="用当前密码将本机 SSH 公钥写入服务器，以后永久免密" onClick={async()=>{
+            try{
+              const r=await api('exp-install-key',reqParams(runner))
+              tell(r.message,r.verified?'ok':'warn')
+              if(r.verified){
+                setSessionPass('')
+                const existing=servers.find(s=>s.id===runner.serverId||s.host===runner.sshHost)
+                const saved=upsertServer({
+                  id:existing?.id||'',
+                  name:existing?.name||runner.sshHost,
+                  host:runner.sshHost,
+                  port:runner.sshPort??'',
+                  user:runner.sshUser||'',
+                  authType:'key',
+                  remoteRoot:runner.remoteRoot||'~',
+                  relaxHostKey:Boolean(runner.relaxHostKey)
+                })
+                setRunner({serverId:saved.id})
+                connectAndLoad({...runner,serverId:saved.id},'')
+              }
+            }catch(e){tell(e.message,'warn')}
+          }}>配置免密</Btn>}
+          <input className="benchRemoteIn" aria-label="远程工作目录" placeholder="~ 或 /data"
+            value={runner.remoteRoot} onChange={e=>setRunner({remoteRoot:e.target.value})}
+            onKeyDown={e=>{if(e.key==='Enter')connectAndLoad()}}/>
+        </>}
+        <Btn data-testid="bench-add-server" size={12} className="mini" icon={Plus} look="outline" title="添加自定义服务器或管理桌面运维集成" onClick={()=>setSrvModal(true)}>服务器</Btn>
       </>}
 
       <Btn data-testid="bench-connect" icon={RefreshCw} look={connState==='connected'?'outline':'primary'} className="mini" busy={connState==='connecting'} onClick={()=>connectAndLoad()}>
@@ -778,7 +956,7 @@ export default function ExperimentBench(){
       <Btn data-testid="bench-toggle-analyst" size={13} className={cx('mini',showAnalyst&&'soft')} icon={PanelRight} onClick={()=>setShowAnalyst(v=>!v)}>
         图表 / AI 报告
       </Btn>
-    </div>
+    </div>}
 
     {treeErr&&<div className="benchBanner warn" role="alert">
       <ShieldAlert size={14}/>
@@ -853,19 +1031,23 @@ export default function ExperimentBench(){
 
       {/* Center: Resizable VS Code Explorer + Huge Editor + Resizable Terminal */}
       <section className="benchCenter" ref={centerRef}>
-        <div className="benchWorkSplit" ref={workRef} style={{gridTemplateColumns:`${Math.min(460,Math.max(190,treeW))}px 1px minmax(0,1fr)`}}>
-          {/* VS Code-Style Lazy File Explorer */}
-          <div className="benchTreePane">
+        <div className={cx('benchWorkSplit',!showExplorer&&'noExplorer')} ref={workRef}
+          style={{gridTemplateColumns:showExplorer?`${Math.min(460,Math.max(236,treeW))}px 1px minmax(0,1fr)`:'minmax(0,1fr)'}}>
+          {/* VS Code-Style Lazy File Explorer (collapsible!) */}
+          {showExplorer&&<div className="benchTreePane" data-testid="bench-explorer">
             <div className="benchPaneHead">
-              <b>{runner.mode==='ssh'?'远程资源管理器':'本机资源管理器'}</b>
+              <b>{runner.mode==='ssh'?'远程文件':'本机文件'}</b>
               <div className="push"/>
+              {runner.mode==='local'&&<Btn size={13} className="square mini" icon={FolderOpen} title="打开其他本机文件夹" busy={pickingDir} onClick={pickFolder}/>}
               {connState==='connected'&&<>
                 <Btn size={13} className="square mini" icon={ArrowUp} title="进入上级目录 (..)" onClick={()=>navigateRoot(parentPath(connRoot,runner.mode==='ssh'))}/>
                 {runner.mode==='ssh'&&<Btn size={13} className="square mini" icon={Home} title="回到用户主目录 (~)" onClick={()=>navigateRoot('~')}/>}
                 <Btn size={13} className={cx('square mini',showHidden&&'soft')} icon={showHidden?Eye:EyeOff} title={showHidden?'隐藏以 . 开头的隐藏文件':'显示隐藏文件（含 '+hiddenCount+' 项 .*）'} onClick={()=>setShowHidden(v=>!v)}/>
-                <Btn size={13} className="square mini" icon={FilePlus2} title="在当前目录新建文件" onClick={()=>setNewFileOpen(v=>!v)}/>
+                <Btn data-testid="bench-new-file" size={13} className={cx('square mini',createKind==='file'&&'soft')} icon={FilePlus2} title="新建文件" onClick={()=>{setCreateKind(k=>k==='file'?'':'file');setNewEntryPath('')}}/>
+                <Btn data-testid="bench-new-folder" size={13} className={cx('square mini',createKind==='folder'&&'soft')} icon={FolderPlus} title="新建文件夹" onClick={()=>{setCreateKind(k=>k==='folder'?'':'folder');setNewEntryPath('')}}/>
                 <Btn size={13} className="square mini" icon={RefreshCw} title="重新读取目录" busy={connState==='connecting'} onClick={()=>connectAndLoad()}/>
               </>}
+              <Btn size={13} className="square mini" icon={X} title="收起左栏资源管理器" onClick={()=>setShowExplorer(false)}/>
             </div>
 
             {connState==='connected'&&<div className="benchPathCrumb" title={connRoot}>
@@ -877,39 +1059,53 @@ export default function ExperimentBench(){
               <input type="search" aria-label="筛选文件" placeholder="筛选当前已展开文件…" value={fileFilter} onChange={e=>setFileFilter(e.target.value)}/>
             </label>}
 
-            {newFileOpen&&<form className="benchNewFile" onSubmit={createFile}>
-              <input type="text" placeholder="相对路径，如 exp/run.py" value={newFilePath} onChange={e=>setNewFilePath(e.target.value)}/>
+            {createKind&&<form className="benchNewFile" onSubmit={createEntry}>
+              <input data-testid="bench-new-entry-input" type="text"
+                placeholder={createKind==='folder'?'新建文件夹路径，如 exp/ablation':'新建文件路径，如 exp/run.py'}
+                value={newEntryPath} onChange={e=>setNewEntryPath(e.target.value)}/>
               <Btn type="submit" className="mini" look="primary">创建</Btn>
             </form>}
 
             <div className="benchTreeList scroll" data-testid="bench-file-tree">
               {connState!=='connected'?<div className="benchEmptyHint">
                 <Server size={24}/>
-                <b>{runner.mode==='ssh'?'连接你的远程服务器':'打开本机项目目录'}</b>
-                <p>{runner.mode==='ssh'?'支持 ~/.ssh/config 免密登录，也可点击上方「+ 服务器」输入任意 IP、用户名与密码直接连接。':'点击上方「连接」读取当前本机项目目录与文件。'}</p>
+                <b>{runner.mode==='ssh'?(desktopOps.available?`一键连接「${desktopOps.name}」工作站`:'连接你的远程服务器'):'打开本机项目文件夹'}</b>
+                <p>{runner.mode==='ssh'?(desktopOps.available?'已自动集成你的桌面运维配置，点击下方任意工作站即可免输密码直连对应项目目录与 GPU。':'支持 ~/.ssh/config 免密登录，也可点击上方「+ 服务器」输入任意 IP、用户名与密码并一键配置免密。'):'点击「打开文件夹」直接选择本机目录，或点「连接」读取当前路径。'}</p>
+                {runner.mode==='ssh'&&desktopOps.available&&<div className="benchOpsQuickGrid">
+                  {desktopOps.stations.map(st=><button key={st.id} type="button" className="benchOpsCard" onClick={()=>connectOpsStation(st)}>
+                    <b>{st.name}</b>
+                    <small>{st.projectDir} · GPU {st.gpu||'0'}</small>
+                  </button>)}
+                </div>}
                 <div className="row">
-                  <Btn look="primary" className="mini" icon={RefreshCw} onClick={()=>connectAndLoad()}>立即连接</Btn>
+                  {runner.mode==='local'&&<Btn look="primary" className="mini" icon={FolderOpen} busy={pickingDir} onClick={pickFolder}>打开文件夹</Btn>}
+                  <Btn look={runner.mode==='local'||(runner.mode==='ssh'&&desktopOps.available)?'outline':'primary'} className="mini" icon={RefreshCw} onClick={()=>connectAndLoad()}>立即连接</Btn>
+                  {runner.mode==='ssh'&&desktopOps.available&&<Btn look="soft" className="mini" icon={ExternalLink} onClick={()=>triggerOpsAction('app')}>打开桌面运维</Btn>}
                   {runner.mode==='ssh'&&<Btn look="outline" className="mini" icon={Plus} onClick={()=>setSrvModal(true)}>添加服务器</Btn>}
                 </div>
               </div>:!flatRows.length?<div className="benchEmptyHint">
                 <p>{fileFilter?'没有匹配的文件。':hiddenCount>0?`当前目录无可见普通文件（另有 ${hiddenCount} 个隐藏文件，可点上方眼睛图标显示）。`:'该目录为空。'}</p>
-              </div>:flatRows.map(item=><button key={item.path} type="button"
-                className={cx('benchNode',item.folder&&'isDir',item.hidden&&'isHidden',activePath===item.path&&'active')}
-                style={{paddingLeft:(8+item.depth*16)+'px'}}
-                onClick={()=>item.folder?toggleFolder(item.path):openFile(item.path)}>
-                {item.folder?(item.loading?<LoaderCircle size={12} className="spin"/>:item.isOpen?<ChevronDown size={12}/>:<ChevronRight size={12}/>):<span className="benchLeafGap"/>}
-                {item.folder?(item.isOpen?<FolderOpen size={14} className="bIcon dir"/>:<Folder size={14} className="bIcon dir"/>):<FileCode2 size={14} className={cx('bIcon',fileTone(item.name))}/>}
-                <span className="benchNodeName" title={item.path}>{item.name}</span>
-                {item.symlink&&<Link2 size={11} className="benchSym" title="符号链接"/>}
-                {!item.folder&&item.size>0&&<small className="benchNodeSize">{fmtSize(item.size)}</small>}
-              </button>)}
+              </div>:flatRows.map(item=><div key={item.path}
+                className={cx('benchNodeRow',item.folder&&'isDir',item.hidden&&'isHidden',activePath===item.path&&'active')}>
+                <button type="button" className="benchNode" style={{paddingLeft:(8+item.depth*16)+'px'}}
+                  onClick={()=>item.folder?toggleFolder(item.path):openFile(item.path)}>
+                  {item.folder?(item.loading?<LoaderCircle size={12} className="spin"/>:item.isOpen?<ChevronDown size={12}/>:<ChevronRight size={12}/>):<span className="benchLeafGap"/>}
+                  {item.folder?(item.isOpen?<FolderOpen size={14} className="bIcon dir"/>:<Folder size={14} className="bIcon dir"/>):<FileCode2 size={14} className={cx('bIcon',fileTone(item.name))}/>}
+                  <span className="benchNodeName" title={item.path}>{item.name}</span>
+                  {item.symlink&&<Link2 size={11} className="benchSym" title="符号链接"/>}
+                  {!item.folder&&item.size>0&&<small className="benchNodeSize">{fmtSize(item.size)}</small>}
+                </button>
+                {item.folder&&<button type="button" className="benchEnterDir" title={'进入此文件夹：'+item.name} aria-label={'进入文件夹 '+item.name} onClick={e=>enterSubfolder(item,e)}>
+                  <ArrowUpRight size={12}/>
+                </button>}
+              </div>)}
             </div>
-          </div>
+          </div>}
 
-          <Drag onMove={x=>{
+          {showExplorer&&<Drag onMove={x=>{
             const rect=workRef.current?.getBoundingClientRect()
-            if(rect)setTreeW(Math.round(Math.min(460,Math.max(190,x-rect.left))))
-          }} reset={()=>setTreeW(268)}/>
+            if(rect)setTreeW(Math.round(Math.min(460,Math.max(236,x-rect.left))))
+          }} reset={()=>setTreeW(280)}/>}
 
           {/* Spacious Multi-Tab Monaco Editor */}
           <div className="benchEditorPane">
@@ -935,6 +1131,16 @@ export default function ExperimentBench(){
                   else{setShowAnalyst(true);setRightTab('report');tell('未检测到标准表格列，已打开右侧 AI 面板交由模型解析。','warn')}
                 }}>可视化</Btn>}
                 <Btn size={12} className="mini" look={dirty?'primary':'outline'} icon={Save} busy={saving} disabled={!doc||!dirty} onClick={saveFile}>保存</Btn>
+                <div className="benchLayoutGroup" role="group" aria-label="面板展开与收起">
+                  {onToggleTop&&<button type="button" data-testid="bench-toggle-top" className={cx(!topCollapsed&&'active')} aria-pressed={!topCollapsed}
+                    aria-label={topCollapsed?'展开上栏':'收起上栏'} title={topCollapsed?'展开上栏（标签与连接栏）':'收起上栏以获得更大视野'} onClick={onToggleTop}><PanelTop size={14}/></button>}
+                  <button type="button" data-testid="bench-toggle-explorer" className={cx(showExplorer&&'active')} aria-pressed={showExplorer}
+                    aria-label={showExplorer?'收起左栏':'展开左栏'} title={showExplorer?'收起左栏文件树':'展开左栏文件树'} onClick={()=>setShowExplorer(v=>!v)}><PanelLeft size={14}/></button>
+                  <button type="button" data-testid="bench-toggle-terminal" className={cx(showTerminal&&'active')} aria-pressed={showTerminal}
+                    aria-label={showTerminal?'收起下栏':'展开下栏'} title={showTerminal?'收起下栏终端':'展开下栏终端'} onClick={()=>setShowTerminal(v=>!v)}><PanelBottom size={14}/></button>
+                  <button type="button" data-testid="bench-toggle-right" className={cx(showAnalyst&&'active')} aria-pressed={showAnalyst}
+                    aria-label={showAnalyst?'收起右栏':'展开右栏'} title={showAnalyst?'收起右栏图表与 AI 报告':'展开右栏图表与 AI 报告'} onClick={()=>setShowAnalyst(v=>!v)}><PanelRight size={14}/></button>
+                </div>
               </div>
             </div>
 
@@ -952,13 +1158,13 @@ export default function ExperimentBench(){
           </div>
         </div>
 
-        <Drag vert onMove={y=>{
+        {showTerminal&&<Drag vert onMove={y=>{
           const rect=centerRef.current?.getBoundingClientRect()
           if(rect)setTermPct(Math.round(Math.min(68,Math.max(18,(rect.bottom-y)*100/rect.height))))
-        }} reset={()=>setTermPct(34)}/>
+        }} reset={()=>setTermPct(34)}/>}
 
-        {/* Resizable Interactive Local / SSH Terminal */}
-        <div className="benchTerminal" data-testid="bench-terminal" style={{height:Math.min(68,Math.max(18,termPct))+'%'}}>
+        {/* Resizable & Collapsible Interactive Local / SSH Terminal */}
+        {showTerminal&&<div className="benchTerminal" data-testid="bench-terminal" style={{height:Math.min(68,Math.max(18,termPct))+'%'}}>
           <div className="benchPaneHead">
             <Terminal size={13}/>
             <b>{runner.mode==='ssh'?'SSH 远程终端':'本机终端'}</b>
@@ -971,6 +1177,7 @@ export default function ExperimentBench(){
             {lastRun&&<span className={cx('benchExitTag',lastRun.code===0?'ok':'bad')}>exit {lastRun.code} · {(lastRun.durationMs/1000).toFixed(2)}s</span>}
             <Btn size={12} className="mini" look="soft" disabled={!lastRun} onClick={snapshotCurrentRun}>记入本次实验</Btn>
             <Btn size={12} className="mini" icon={Sparkles} onClick={()=>launchAi('report')}>生成 AI 报告</Btn>
+            <Btn size={13} className="square mini" icon={X} title="收起下栏终端" onClick={()=>setShowTerminal(false)}/>
           </div>
 
           <form className="benchCmdRow" onSubmit={e=>{e.preventDefault();runCommand()}}>
@@ -1001,7 +1208,7 @@ export default function ExperimentBench(){
               <i className={r.code===0?'ok':'bad'}/>{r.cmd.slice(0,26)}
             </button>)}
           </div>}
-        </div>
+        </div>}
       </section>
 
       {/* Collapsible Right Drawer: Data Visualization & AI Experiment Report */}
@@ -1080,6 +1287,18 @@ export default function ExperimentBench(){
     {srvModal&&<ServerManagerModal
       servers={servers}
       sshAliases={hostInfo.hosts}
+      desktopOps={desktopOps}
+      onConnectOps={connectOpsStation}
+      onOpsAction={triggerOpsAction}
+      onPickOps={async()=>{
+        try{
+          const r=await api('exp-ops-pick')
+          if(!r.cancelled&&r.ops){
+            setHostInfo(h=>({...h,desktopOps:r.ops}))
+            tell(`已成功集成桌面运维「${r.ops.name}」（共 ${r.ops.stations?.length||0} 台工作站）。`)
+          }
+        }catch(e){tell(e.message,'warn')}
+      }}
       initial={{
         id:runner.serverId,
         name:servers.find(s=>s.id===runner.serverId)?.name||runner.sshHost,
@@ -1111,6 +1330,7 @@ export default function ExperimentBench(){
         const nextRunner={
           ...runner,
           mode:'ssh',
+          opsStationId:'',
           serverId:saved.id,
           sshHost:saved.host,
           sshUser:saved.user||'',

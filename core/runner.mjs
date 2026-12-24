@@ -3,6 +3,7 @@ import {existsSync,lstatSync,statSync,mkdirSync,readdirSync,readFileSync,writeFi
 import {homedir} from 'node:os'
 import {dirname,extname,basename,join,resolve,sep} from 'node:path'
 import {childEnv,practice,root as repoRoot,shell as pwsh} from './paths.mjs'
+import {getDesktopOps,resolveOpsSshProfile} from './desktopOps.mjs'
 
 const MAX_BYTES=512*1024
 const MAX_DIR_ITEMS=1500
@@ -62,12 +63,13 @@ function validatePort(port){
   return n
 }
 
-function validateRel(rel,allowEmpty=false){
+function validateRel(rel,allowEmpty=false,posix=false){
   if(rel===undefined||rel===null||rel===''){
     if(allowEmpty)return ''
     throw Error('请先选择目标文件。')
   }
-  const clean=String(rel).replaceAll('\\','/').replace(/^\/+|\/+$/g,'')
+  const raw=posix?String(rel):String(rel).replaceAll('\\','/')
+  const clean=raw.replace(/^\/+|\/+$/g,'')
   if(!clean&&allowEmpty)return ''
   if(!clean||clean.length>400||clean.includes('\0')||clean.includes('\n')||clean.includes('\r'))throw Error('文件路径无效。')
   const parts=clean.split('/')
@@ -109,7 +111,7 @@ function resolveLocalTarget(rootDir,rel,mustExist=true){
   return {full,clean}
 }
 
-export function listHosts(){
+export async function listHosts(){
   const hosts=[]
   const cfgPath=join(homedir(),'.ssh','config')
   if(process.env.EDGELAB_TEAM_PREVIEW!=='1'&&process.env.EDGELAB_NO_RUNNER!=='1'&&existsSync(cfgPath)){
@@ -126,10 +128,12 @@ export function listHosts(){
     }catch{/* ignore unreadable ssh config */}
   }
   const sshExe=findSsh()
+  const desktopOps=await getDesktopOps()
   return {
     hosts:hosts.slice(0,40),
     sshAvailable:existsSync(sshExe),
-    defaultLocalRoot:defaultLocalRoot()
+    defaultLocalRoot:defaultLocalRoot(),
+    desktopOps
   }
 }
 
@@ -140,37 +144,73 @@ function sshTargetOf(p){
   const port=validatePort(p.sshPort)
   const password=typeof p.sshPassword==='string'?p.sshPassword:''
   const relaxHostKey=Boolean(p.relaxHostKey)
-  return {host,user,target,port,password,relaxHostKey}
+  return {host,user,target,port,password,relaxHostKey,extraSshOptions:[],knownHostsFile:'',savedLogin:null,gpu:'',opsStationId:''}
+}
+
+async function resolveSshSpec(p){
+  const opsId=typeof p.opsStationId==='string'?p.opsStationId.trim():''
+  if(opsId){
+    const prof=await resolveOpsSshProfile(opsId)
+    const password=typeof p.sshPassword==='string'?p.sshPassword:''
+    return {
+      host:prof.host,
+      user:prof.user,
+      target:prof.alias,
+      port:prof.port,
+      password,
+      relaxHostKey:Boolean(p.relaxHostKey),
+      extraSshOptions:prof.sshOptions||[],
+      knownHostsFile:prof.knownHostsFile||'',
+      savedLogin:prof.savedLogin||null,
+      gpu:prof.gpu||'',
+      opsStationId:prof.id
+    }
+  }
+  return sshTargetOf(p)
 }
 
 function sshLaunchOptions(spec){
-  const args=[
+  const args=[]
+  if(spec.extraSshOptions?.length){
+    args.push(...spec.extraSshOptions)
+  }
+  args.push(
     '-o','ConnectTimeout=12',
     '-o','ServerAliveInterval=15',
     '-o','NumberOfPasswordPrompts=1'
-  ]
+  )
   if(spec.relaxHostKey){
     args.push('-o','StrictHostKeyChecking=no','-o','UserKnownHostsFile='+(process.platform==='win32'?'NUL':'/dev/null'))
+  }else if(spec.knownHostsFile){
+    args.push('-o','StrictHostKeyChecking=yes')
   }else{
     args.push('-o','StrictHostKeyChecking=accept-new')
   }
-  if(!spec.password){
-    args.push('-o','BatchMode=yes')
-  }else{
-    args.push('-o','PreferredAuthentications=password,keyboard-interactive,publickey')
-  }
-  if(spec.port!==null)args.push('-p',String(spec.port))
-  args.push('--',spec.target)
 
   const env=childEnv()
   if(spec.password){
+    args.push('-o','PreferredAuthentications=password,keyboard-interactive,publickey')
     const askpass=join(repoRoot,'tools',process.platform==='win32'?'ssh-askpass.cmd':'ssh-askpass.sh')
     env.SSH_ASKPASS=askpass
     env.SSH_ASKPASS_REQUIRE='force'
     env.DISPLAY='edgelab:0'
     env.EDGELAB_NODE=process.execPath
     env.EDGELAB_SSH_PASS=spec.password
+  }else if(spec.savedLogin?.helper&&spec.savedLogin?.target){
+    args.push('-o','PreferredAuthentications=password,keyboard-interactive,publickey')
+    if(spec.savedLogin.envKey)env[spec.savedLogin.envKey]=spec.savedLogin.target
+    env.SSH_ASKPASS=spec.savedLogin.helper
+    env.SSH_ASKPASS_REQUIRE='force'
+    env.DISPLAY='desktop'
+  }else{
+    args.push('-o','BatchMode=yes')
   }
+
+  if(spec.port!==null)args.push('-p',String(spec.port))
+  if(spec.opsStationId&&spec.user&&!spec.target.includes('@')){
+    args.push('-l',spec.user)
+  }
+  args.push('--',spec.target)
   return {args,env}
 }
 
@@ -213,6 +253,16 @@ function execSsh(spec,remoteScript,stdinText='',timeout=25000){
 }
 
 const b64=s=>Buffer.from(String(s),'utf8').toString('base64')
+const J_START='__EDGELAB_JSON__'
+const J_END='__END_EDGELAB_JSON__'
+
+function extractMarkedJson(stdout){
+  const text=String(stdout||'')
+  const a=text.lastIndexOf(J_START)
+  const b=a>=0?text.indexOf(J_END,a+J_START.length):-1
+  const payload=(a>=0&&b>a)?text.slice(a+J_START.length,b):text.trim()
+  return JSON.parse(payload)
+}
 
 function sortEntries(entries){
   return entries.sort((a,b)=>{
@@ -227,7 +277,7 @@ function sortEntries(entries){
 export async function listTree(p){
   assertEnabled()
   const mode=p.mode==='ssh'?'ssh':'local'
-  const subDir=validateRel(p.dir||'',true)
+  const subDir=validateRel(p.dir||'',true,mode==='ssh')
 
   if(mode==='local'){
     const rootDir=resolveLocalRoot(p.localRoot)
@@ -259,7 +309,7 @@ export async function listTree(p){
     return {mode:'local',root:rootDir,dir:subDir,entries:sortEntries(entries),truncated}
   }
 
-  const spec=sshTargetOf(p)
+  const spec=await resolveSshSpec(p)
   const remoteRoot=validateRemoteRoot(p.remoteRoot)
   const pyCode=`import os,json,base64
 raw=base64.b64decode("${b64(remoteRoot)}").decode("utf-8")
@@ -278,8 +328,11 @@ for name in names:
     if len(entries)>=${MAX_DIR_ITEMS}:
         truncated=True
         break
-    # Skip non-printable stray filenames cleanly
-    if not name or any(ord(c)<32 for c in name):
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        continue
+    if not name or not name.strip() or any(ord(c)<32 for c in name):
         continue
     full=os.path.join(target,name)
     try:
@@ -301,12 +354,12 @@ for name in names:
         "size":0 if is_dir else int(st.st_size),
         "mtime":int(st.st_mtime*1000)
     })
-print(json.dumps({"root":root,"dir":sub,"entries":entries,"truncated":truncated},ensure_ascii=False))
+print("${J_START}"+json.dumps({"root":root,"dir":sub,"entries":entries,"truncated":truncated},ensure_ascii=True)+"${J_END}")
 `
-  const script=`python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
+  const script=`PYTHONIOENCODING=utf-8 python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
   const {stdout}=await execSsh(spec,script,'',22000)
   let parsed
-  try{parsed=JSON.parse(stdout.trim())}
+  try{parsed=extractMarkedJson(stdout)}
   catch{throw Error('远程目录读取失败，请确认服务器已安装 python3 且目标目录存在。')}
   return {
     mode:'ssh',
@@ -335,9 +388,9 @@ export async function readTargetFile(p){
     return {path:clean,code:code.replace(/^\uFEFF/,'').replaceAll('\r\n','\n'),size:st.size,ext:extname(clean).slice(1).toLowerCase()}
   }
 
-  const spec=sshTargetOf(p)
+  const spec=await resolveSshSpec(p)
   const remoteRoot=validateRemoteRoot(p.remoteRoot)
-  const clean=validateRel(p.path,false)
+  const clean=validateRel(p.path,false,true)
   const pyCode=`import os,base64,json
 root=os.path.abspath(os.path.expanduser(base64.b64decode("${b64(remoteRoot)}").decode()))
 rel=base64.b64decode("${b64(clean)}").decode()
@@ -348,11 +401,11 @@ st=os.stat(full)
 if st.st_size>${MAX_BYTES}:
     raise SystemExit("TOO_LARGE")
 data=open(full,"rb").read()
-print(json.dumps({"size":int(st.st_size),"b64":base64.b64encode(data).decode("ascii")}))
+print("${J_START}"+json.dumps({"size":int(st.st_size),"b64":base64.b64encode(data).decode("ascii")},ensure_ascii=True)+"${J_END}")
 `
-  const script=`python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
+  const script=`PYTHONIOENCODING=utf-8 python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
   const {stdout}=await execSsh(spec,script,'',22000)
-  const parsed=JSON.parse(stdout.trim())
+  const parsed=extractMarkedJson(stdout)
   const bytes=Buffer.from(parsed.b64,'base64')
   let code
   try{code=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}
@@ -376,9 +429,9 @@ export async function writeTargetFile(p){
     return {ok:true,path:clean,size:Buffer.byteLength(code,'utf8')}
   }
 
-  const spec=sshTargetOf(p)
+  const spec=await resolveSshSpec(p)
   const remoteRoot=validateRemoteRoot(p.remoteRoot)
-  const clean=validateRel(p.path,false)
+  const clean=validateRel(p.path,false,true)
   const pyCode=`import os,sys,base64,json
 root=os.path.abspath(os.path.expanduser(base64.b64decode("${b64(remoteRoot)}").decode()))
 rel=base64.b64decode("${b64(clean)}").decode()
@@ -389,12 +442,74 @@ tmp=full+".edgelab.tmp"
 with open(tmp,"wb") as f:
     f.write(raw)
 os.replace(tmp,full)
-print(json.dumps({"ok":True,"size":len(raw)}))
+print("${J_START}"+json.dumps({"ok":True,"size":len(raw)},ensure_ascii=True)+"${J_END}")
 `
-  const script=`python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
+  const script=`PYTHONIOENCODING=utf-8 python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
   const {stdout}=await execSsh(spec,script,b64(code),25000)
-  const parsed=JSON.parse(stdout.trim())
+  const parsed=extractMarkedJson(stdout)
   return {ok:true,path:clean,size:parsed.size}
+}
+
+export async function makeTargetDir(p){
+  assertEnabled()
+  const mode=p.mode==='ssh'?'ssh':'local'
+  if(mode==='local'){
+    const rootDir=resolveLocalRoot(p.localRoot)
+    const {full,clean}=resolveLocalTarget(rootDir,p.path,false)
+    mkdirSync(full,{recursive:true})
+    return {ok:true,path:clean}
+  }
+  const spec=await resolveSshSpec(p)
+  const remoteRoot=validateRemoteRoot(p.remoteRoot)
+  const clean=validateRel(p.path,false,true)
+  const pyCode=`import os,base64,json
+root=os.path.abspath(os.path.expanduser(base64.b64decode("${b64(remoteRoot)}").decode()))
+rel=base64.b64decode("${b64(clean)}").decode()
+full=os.path.abspath(os.path.join(root,rel))
+os.makedirs(full,exist_ok=True)
+print("${J_START}"+json.dumps({"ok":True},ensure_ascii=True)+"${J_END}")
+`
+  const script=`PYTHONIOENCODING=utf-8 python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
+  await execSsh(spec,script,'',20000)
+  return {ok:true,path:clean}
+}
+
+export function pickLocalDir(p={}){
+  assertEnabled()
+  if(process.platform!=='win32')throw Error('原生文件夹选择框目前仅支持 Windows，请直接输入本地路径。')
+  const initial=typeof p.initial==='string'&&p.initial.trim()&&existsSync(p.initial.trim())?resolve(p.initial.trim()):defaultLocalRoot()
+  const psScript=`
+$ErrorActionPreference='Stop'
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+Add-Type -AssemblyName System.Windows.Forms
+$owner = New-Object System.Windows.Forms.Form
+$owner.TopMost = $true
+$owner.StartPosition = 'CenterScreen'
+$owner.Opacity = 0
+$owner.ShowInTaskbar = $false
+$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+$dlg.Description = '选择 EdgeLab 本机实验项目文件夹'
+$dlg.UseDescriptionForTitle = $true
+$dlg.ShowNewFolderButton = $true
+$init = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(initial)}'))
+if (Test-Path -LiteralPath $init) { $dlg.SelectedPath = $init }
+$owner.Show()
+$owner.Activate()
+$res = $dlg.ShowDialog($owner)
+$owner.Close()
+$owner.Dispose()
+if ($res -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dlg.SelectedPath }
+`
+  const winPs=join(process.env.SystemRoot||'C:\\Windows','System32/WindowsPowerShell/v1.0/powershell.exe')
+  return new Promise((resolveDone,reject)=>{
+    execFile(winPs,['-NoProfile','-STA','-Command',psScript],{
+      windowsHide:true,timeout:120000,maxBuffer:256*1024,env:childEnv()
+    },(err,stdout,stderr)=>{
+      if(err)return reject(Error('无法打开系统文件夹选择框：'+(stderr||err.message)))
+      const chosen=(stdout||'').trim()
+      resolveDone({ok:true,path:chosen,cancelled:!chosen})
+    })
+  })
 }
 
 function ensureLocalPublicKey(){
@@ -474,20 +589,21 @@ export async function execCommand(p,signal,emit){
     exe=sh.exe
     args=sh.args(command)
   }else{
-    const spec=sshTargetOf(p)
+    const spec=await resolveSshSpec(p)
     const remoteRoot=validateRemoteRoot(p.remoteRoot)
+    const gpuEnvLine=spec.gpu&&/^\d+(,\d+)*$/.test(spec.gpu)?`os.environ["CUDA_VISIBLE_DEVICES"]="${spec.gpu}"\n`:''
     const pyExec=`import os,sys,base64,subprocess
 root=os.path.abspath(os.path.expanduser(base64.b64decode("${b64(remoteRoot)}").decode()))
 cmd=base64.b64decode("${b64(command)}").decode()
 if not os.path.isdir(root):
     sys.stderr.write("目录不存在: "+root+"\\n");sys.exit(2)
-os.chdir(root)
+${gpuEnvLine}os.chdir(root)
 p=subprocess.run(cmd,shell=True)
 sys.exit(p.returncode)
 `
     exe=findSsh()
     const opts=sshLaunchOptions(spec)
-    args=[...opts.args,`python3 -c 'import base64;exec(base64.b64decode("${b64(pyExec)}").decode())'`]
+    args=[...opts.args,`PYTHONIOENCODING=utf-8 python3 -c 'import base64;exec(base64.b64decode("${b64(pyExec)}").decode())'`]
     env=opts.env
     cwd=practice
   }

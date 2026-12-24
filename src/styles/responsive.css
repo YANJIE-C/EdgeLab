@@ -24,7 +24,7 @@
 @media(max-width:1119px){
   .studio .topRight .todayBtn span,.studio .topRight .toggleAssist span{display:none}
 }
-@media(max-height:490px) and (min-width:820px){
+@media(max-height:580px) and (min-width:820px){
   .studio .activity{overflow:auto;scrollbar-width:none}
   .studio .activity nav,.activityTools{gap:1px}
   .studio .activity nav button,.activityTools button{height:30px}

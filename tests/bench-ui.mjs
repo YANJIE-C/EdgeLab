@@ -2,7 +2,7 @@
 // multi-tab editor, server manager (add custom server), disconnect control, streaming terminal,
 // SVG chart visualization, AI report role routing, and SSH security guards.
 import assert from 'node:assert/strict'
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {browser} from './browser.mjs'
 
@@ -22,6 +22,7 @@ try{
   // Security validation checks on runner endpoints
   assert.match((await api('exp-tree',{mode:'ssh',sshHost:'-oProxyCommand=bad'},false)).error,/SSH 主机/)
   assert.match((await api('exp-read',{mode:'local',localRoot:expDir,path:'../secret.txt'},false)).error,/越界/)
+  assert.match((await api('exp-mkdir',{mode:'local',localRoot:expDir,path:'../escape'},false)).error,/越界/)
   assert.match((await api('exp-tree',{mode:'ssh',sshHost:'ok-host',sshPort:99999},false)).error,/端口/)
   assert.match((await api('exp-install-key',{sshHost:'ok-host',sshPassword:''},false)).error,/密码/)
   assert.match((await api('exp-install-key',{sshHost:'-oProxyCommand=bad',sshPassword:'abc'},false)).error,/SSH 主机/)
@@ -72,12 +73,19 @@ try{
   assert.equal(await el('bp-daily-mins').inputValue(),'150')
   await p.keyboard.press('Escape')
 
-  // 5. Switch to Local, connect, verify lazy folder expansion & hidden-file toggle
+  // 5. Switch to Local, connect, verify folder picker button, new folder, lazy expansion & hidden-file toggle
   await el('bench-mode-local').click()
+  await el('bench-pick-dir').waitFor()
   await p.getByLabel('本机项目目录').fill(expDir)
   await el('bench-connect').click()
   await el('bench-disconnect').waitFor()
   await el('bench-file-tree').getByText('metrics.csv',{exact:true}).waitFor()
+  // Create a new nested folder directly from Explorer UI
+  await el('bench-new-folder').click()
+  await el('bench-new-entry-input').fill('ablation/run1')
+  await el('bench-explorer').getByRole('button',{name:'创建',exact:true}).click()
+  await el('bench-file-tree').getByText('ablation',{exact:true}).waitFor()
+  assert.equal(existsSync(join(expDir,'ablation','run1')),true)
   // Hidden dotfiles are hidden by default like VS Code clean view
   assert.equal(await el('bench-file-tree').getByText('.hidden_rc',{exact:true}).count(),0)
   // Lazy-expand subfolder configs -> jetson.yaml loads on demand
@@ -88,6 +96,25 @@ try{
   await p.getByRole('button',{name:'可视化',exact:true}).click()
   await el('bench-chart').waitFor()
   assert.match(await el('bench-chart').innerText(),/Baseline/)
+
+  // 5b. Verify Top / Left / Bottom / Right panel collapse & restore controls
+  await el('bench-toggle-top').click()
+  assert.equal(await el('bench-top-bar').count(),0)
+  await el('bench-toggle-explorer').click()
+  assert.equal(await el('bench-explorer').count(),0)
+  await el('bench-toggle-terminal').click()
+  assert.equal(await el('bench-terminal').count(),0)
+  await el('bench-toggle-right').click()
+  assert.equal(await el('bench-analyst').count(),0)
+  // Restore all collapsed panes cleanly
+  await el('bench-toggle-top').click()
+  await el('bench-top-bar').waitFor()
+  await el('bench-toggle-explorer').click()
+  await el('bench-explorer').waitFor()
+  await el('bench-toggle-terminal').click()
+  await el('bench-terminal').waitFor()
+  await el('bench-toggle-right').click()
+  await el('bench-analyst').waitFor()
 
   // 6. Run real streaming terminal command & snapshot
   await el('bench-cmd-input').fill('Write-Output "P50: 6.8 ms"; Write-Output "P95: 10.1 ms"')
@@ -113,7 +140,24 @@ try{
   assert.equal(written.ok,true)
   assert.equal(readFileSync(join(expDir,'note.md'),'utf8'),'# Exp Result\nok\n')
 
+  // 9. Multi-screen / multi-window launcher & direct hash workspace routing (#papers and #lab/bench)
+  await el('multi-window-toggle').click()
+  await el('multi-window-popover').waitFor()
+  const [popup]=await Promise.all([p.waitForEvent('popup'),el('mw-open-papers').click()])
+  await popup.waitForLoadState('domcontentloaded')
+  await popup.locator('[data-workspace=papers]:not([hidden])').waitFor({timeout:15000})
+  assert.match(await popup.title(),/论文库/)
+  // Open a third parallel window directly on Experiment Bench via the multi-window launcher
+  await el('multi-window-toggle').click()
+  await el('multi-window-popover').waitFor()
+  const [popup2]=await Promise.all([p.waitForEvent('popup'),el('mw-open-bench').click()])
+  await popup2.waitForLoadState('domcontentloaded')
+  await popup2.getByTestId('experiment-bench').waitFor({timeout:15000})
+  assert.match(await popup2.title(),/多项目实验台/)
+  await popup2.close()
+  await popup.close()
+
   assert.deepEqual(block,[])
   assert.deepEqual(issues,[])
-  console.log('Full-Bleed Experiment Bench | lazy VS Code explorer, server manager, disconnect, multi-tab editor, streaming terminal, charts & AI role OK')
+  console.log('Full-Bleed Experiment Bench | DesktopOps, folder/mkdir, 4-panel collapse, multi-window routing, streaming terminal & AI role OK')
 }catch(e){await snap('bench-error');throw e}finally{await close()}

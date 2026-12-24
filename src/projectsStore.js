@@ -9,6 +9,7 @@ export const SERVERS_EVENT='edgelab:servers'
 const DEFAULT_RUNNER={
   mode:'local',
   localRoot:'',
+  opsStationId:'',
   serverId:'',
   sshHost:'',
   sshUser:'',
@@ -55,6 +56,7 @@ function normalizeProject(raw){
     runner:{
       mode:runnerSrc.mode==='ssh'?'ssh':'local',
       localRoot:typeof runnerSrc.localRoot==='string'?runnerSrc.localRoot.slice(0,260):'',
+      opsStationId:typeof runnerSrc.opsStationId==='string'?runnerSrc.opsStationId.slice(0,64):'',
       serverId:typeof runnerSrc.serverId==='string'?runnerSrc.serverId.slice(0,64):'',
       sshHost:typeof runnerSrc.sshHost==='string'?runnerSrc.sshHost.slice(0,120):'',
       sshUser:typeof runnerSrc.sshUser==='string'?runnerSrc.sshUser.slice(0,64):'',
