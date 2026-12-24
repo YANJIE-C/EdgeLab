@@ -23,6 +23,8 @@ try{
   assert.match((await api('exp-tree',{mode:'ssh',sshHost:'-oProxyCommand=bad'},false)).error,/SSH 主机/)
   assert.match((await api('exp-read',{mode:'local',localRoot:expDir,path:'../secret.txt'},false)).error,/越界/)
   assert.match((await api('exp-tree',{mode:'ssh',sshHost:'ok-host',sshPort:99999},false)).error,/端口/)
+  assert.match((await api('exp-install-key',{sshHost:'ok-host',sshPassword:''},false)).error,/密码/)
+  assert.match((await api('exp-install-key',{sshHost:'-oProxyCommand=bad',sshPassword:'abc'},false)).error,/SSH 主机/)
 
   await p.route('**/api/{mentor-send,coach,translate-local,organize}',r=>{block.push(r.request().url());return r.abort()})
   await p.setViewportSize({width:1440,height:900})

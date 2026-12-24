@@ -1,7 +1,7 @@
 import {spawn,execFile} from 'node:child_process'
 import {existsSync,lstatSync,statSync,mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {homedir} from 'node:os'
-import {dirname,extname,join,resolve,sep} from 'node:path'
+import {dirname,extname,basename,join,resolve,sep} from 'node:path'
 import {childEnv,practice,root as repoRoot,shell as pwsh} from './paths.mjs'
 
 const MAX_BYTES=512*1024
@@ -16,6 +16,15 @@ function findSsh(){
     '/usr/local/bin/ssh'
   ].filter(Boolean)
   return candidates.find(p=>existsSync(p))||(process.platform==='win32'?'ssh.exe':'ssh')
+}
+
+function findSshKeygen(){
+  const candidates=[
+    'C:/Windows/System32/OpenSSH/ssh-keygen.exe',
+    '/usr/bin/ssh-keygen',
+    '/usr/local/bin/ssh-keygen'
+  ]
+  return candidates.find(p=>existsSync(p))||(process.platform==='win32'?'ssh-keygen.exe':'ssh-keygen')
 }
 
 function findLocalShell(){
@@ -47,9 +56,9 @@ function validateUser(user){
 }
 
 function validatePort(port){
-  if(port===undefined||port===null||port==='')return 22
+  if(port===undefined||port===null||port===''||port===0)return null
   const n=Number(port)
-  if(!Number.isInteger(n)||n<1||n>65535)throw Error('SSH 端口需为 1–65535 的整数。')
+  if(!Number.isInteger(n)||n<1||n>65535)throw Error('SSH 端口需为 1–65535 的整数（留空则沿用 ~/.ssh/config 或默认 22）。')
   return n
 }
 
@@ -150,7 +159,8 @@ function sshLaunchOptions(spec){
   }else{
     args.push('-o','PreferredAuthentications=password,keyboard-interactive,publickey')
   }
-  args.push('-p',String(spec.port),'--',spec.target)
+  if(spec.port!==null)args.push('-p',String(spec.port))
+  args.push('--',spec.target)
 
   const env=childEnv()
   if(spec.password){
@@ -385,6 +395,57 @@ print(json.dumps({"ok":True,"size":len(raw)}))
   const {stdout}=await execSsh(spec,script,b64(code),25000)
   const parsed=JSON.parse(stdout.trim())
   return {ok:true,path:clean,size:parsed.size}
+}
+
+function ensureLocalPublicKey(){
+  const sshDir=join(homedir(),'.ssh')
+  const candidates=['id_ed25519.pub','id_ecdsa.pub','id_rsa.pub'].map(f=>join(sshDir,f))
+  let pubPath=candidates.find(p=>existsSync(p))
+  let generated=false
+  if(!pubPath){
+    mkdirSync(sshDir,{recursive:true})
+    const privPath=join(sshDir,'id_ed25519')
+    pubPath=privPath+'.pub'
+    return new Promise((resolveDone,reject)=>{
+      execFile(findSshKeygen(),['-t','ed25519','-N','','-f',privPath,'-C','edgelab-local'],{
+        windowsHide:true,timeout:15000,env:childEnv()
+      },(err,stdout,stderr)=>{
+        if(err||!existsSync(pubPath))return reject(Error('本机生成 SSH 密钥失败：'+(stderr||err?.message||'请检查 ~/.ssh 目录权限。')))
+        const pubKey=readFileSync(pubPath,'utf8').trim().split(/\r?\n/)[0]?.trim()||''
+        if(!/^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-\S+)\s+[A-Za-z0-9+/=]+/.test(pubKey))return reject(Error('生成的公钥格式无效。'))
+        resolveDone({pubKey,keyFile:basename(pubPath),generated:true})
+      })
+    })
+  }
+  const pubKey=readFileSync(pubPath,'utf8').trim().split(/\r?\n/)[0]?.trim()||''
+  if(!/^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-\S+)\s+[A-Za-z0-9+/=]+/.test(pubKey)){
+    throw Error('本机公钥文件格式异常，请检查 '+basename(pubPath)+'。')
+  }
+  return Promise.resolve({pubKey,keyFile:basename(pubPath),generated})
+}
+
+// One-time password auth -> appends local public key into remote ~/.ssh/authorized_keys
+// and immediately verifies passwordless key-based login. Password is never saved to disk.
+export async function installSshKey(p){
+  assertEnabled()
+  const spec=sshTargetOf(p)
+  if(!spec.password)throw Error('请先输入一次服务器密码，以授权将本机 SSH 公钥写入服务器。')
+  const {pubKey,keyFile,generated}=await ensureLocalPublicKey()
+  const cmd=`umask 077 && mkdir -p ~/.ssh && chmod 700 ~/.ssh && KEY=$(printf '%s' '${b64(pubKey)}' | base64 -d) && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && if grep -qxF "$KEY" ~/.ssh/authorized_keys; then echo EDGELAB_ALREADY; else printf '%s\\n' "$KEY" >> ~/.ssh/authorized_keys && echo EDGELAB_ADDED; fi`
+  const {stdout}=await execSsh(spec,cmd,'',25000)
+  const status=stdout.includes('EDGELAB_ALREADY')?'already':'added'
+
+  let verified=false,verifyHint=''
+  try{
+    const check=await execSsh({...spec,password:''},'echo EDGELAB_KEY_OK','',15000)
+    verified=check.stdout.includes('EDGELAB_KEY_OK')
+  }catch(e){
+    verifyHint=e.message
+  }
+  const msg=verified
+    ?(status==='already'?'本机公钥（'+keyFile+'）已在服务器上，免密验证通过！':(generated?'已自动生成并写入本机公钥（'+keyFile+'），以后可直接免密登录！':'已将本机公钥（'+keyFile+'）写入服务器，以后可直接免密登录！'))
+    :'公钥已写入 ~/.ssh/authorized_keys，但免密自检未通过（可能服务器目录权限过宽或未开启 PubkeyAuthentication）：'+verifyHint
+  return {ok:true,status,verified,keyFile,generated,message:msg}
 }
 
 function killTree(proc){

@@ -183,48 +183,92 @@ async function streamExec(body,signal,onChunk){
   throw Error('终端连接已中断。')
 }
 
-function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemove,onClose}){
+function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemove,onInstallKey,onClose}){
   const [form,setForm]=useState(()=>({
     id:initial?.id||'',
     name:initial?.name||'',
     host:initial?.host||'',
-    port:initial?.port||22,
+    port:initial?.port??'',
     user:initial?.user||'',
     authType:initial?.authType||'password',
     password:initial?.password||'',
+    saveKey:true,
     remoteRoot:initial?.remoteRoot||'~',
     relaxHostKey:initial?.relaxHostKey??true
   }))
+  const [busy,setBusy]=useState(false)
+  const [statusMsg,setStatusMsg]=useState({kind:'',text:''})
   const set=(k,v)=>setForm(f=>({...f,[k]:v}))
 
-  const pickSaved=s=>setForm({
-    id:s.id,name:s.name,host:s.host,port:s.port||22,user:s.user||'',
-    authType:s.authType||'key',password:'',remoteRoot:s.remoteRoot||'~',relaxHostKey:Boolean(s.relaxHostKey)
-  })
-  const pickAlias=alias=>setForm({
-    id:'',name:alias,host:alias,port:22,user:'',authType:'key',password:'',remoteRoot:'~',relaxHostKey:true
+  const pickSaved=s=>{
+    setStatusMsg({kind:'',text:''})
+    setForm({
+      id:s.id,name:s.name,host:s.host,port:s.port??'',user:s.user||'',
+      authType:s.authType||'key',password:'',saveKey:true,remoteRoot:s.remoteRoot||'~',relaxHostKey:Boolean(s.relaxHostKey)
+    })
+  }
+  const pickAlias=alias=>{
+    setStatusMsg({kind:'',text:''})
+    setForm({
+      id:'',name:alias,host:alias,port:'',user:'',authType:'key',password:'',saveKey:true,remoteRoot:'~',relaxHostKey:true
+    })
+  }
+
+  const buildRecord=(authOverride='')=>({
+    id:form.id,
+    name:form.name.trim()||form.host.trim(),
+    host:form.host.trim(),
+    port:form.port===''?'':+form.port,
+    user:form.user.trim(),
+    authType:authOverride||form.authType,
+    remoteRoot:form.remoteRoot.trim()||'~',
+    relaxHostKey:Boolean(form.relaxHostKey)
   })
 
-  const submit=andConnect=>{
-    if(!form.host.trim())return
-    const saved=onSave({
-      id:form.id,
-      name:form.name.trim()||form.host.trim(),
-      host:form.host.trim(),
-      port:+form.port||22,
-      user:form.user.trim(),
-      authType:form.authType,
-      remoteRoot:form.remoteRoot.trim()||'~',
-      relaxHostKey:Boolean(form.relaxHostKey)
-    })
+  const setupPasswordlessAndConnect=async()=>{
+    if(!form.host.trim()||!form.password||busy)return
+    setBusy(true);setStatusMsg({kind:'',text:''})
+    try{
+      const r=await onInstallKey({
+        sshHost:form.host.trim(),
+        sshUser:form.user.trim(),
+        sshPort:form.port===''?'':+form.port,
+        sshPassword:form.password,
+        relaxHostKey:Boolean(form.relaxHostKey)
+      })
+      const saved=onSave(buildRecord(r.verified?'key':'password'))
+      if(r.verified){
+        setForm(f=>({...f,id:saved.id,authType:'key',password:''}))
+        onConnect(saved,'')
+      }else{
+        setStatusMsg({kind:'warn',text:r.message})
+        onConnect(saved,form.password)
+      }
+    }catch(e){
+      setStatusMsg({kind:'warn',text:e.message})
+    }finally{
+      setBusy(false)
+    }
+  }
+
+  const submit=async andConnect=>{
+    if(!form.host.trim()||busy)return
+    if(andConnect&&form.authType==='password'&&form.password&&form.saveKey){
+      await setupPasswordlessAndConnect()
+      return
+    }
+    const saved=onSave(buildRecord())
     if(andConnect)onConnect(saved,form.authType==='password'?form.password:'')
   }
 
-  return <Modal width="680px" title="添加与管理远程 SSH 服务器" icon={Server} onClose={onClose} foot={<>
-    <Btn look="outline" disabled={!form.host.trim()} onClick={()=>submit(false)}>仅保存配置</Btn>
+  return <Modal width="680px" title="添加与管理远程 SSH 服务器" icon={Server} onClose={onClose} lock={busy} foot={<>
+    <Btn look="outline" disabled={!form.host.trim()||busy} onClick={()=>submit(false)}>仅保存配置</Btn>
     <div className="push"/>
-    <Btn onClick={onClose}>取消</Btn>
-    <Btn data-testid="srv-save-connect" look="primary" icon={Server} disabled={!form.host.trim()} onClick={()=>submit(true)}>保存并立即连接</Btn>
+    <Btn disabled={busy} onClick={onClose}>取消</Btn>
+    <Btn data-testid="srv-save-connect" look="primary" icon={form.authType==='password'&&form.saveKey&&form.password?KeyRound:Server}
+      busy={busy} disabled={!form.host.trim()||busy} onClick={()=>submit(true)}>
+      {form.authType==='password'&&form.saveKey&&form.password?'写入公钥并免密连接':'保存并立即连接'}
+    </Btn>
   </>}>
     <div className="srvModal" data-testid="server-manager-modal">
       {(servers.length>0||sshAliases.length>0)&&<div className="srvQuickSection">
@@ -232,7 +276,9 @@ function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemov
         <div className="srvChipGrid">
           {servers.map(s=><div key={s.id} className={cx('srvChip',form.id===s.id&&'active')}>
             <button type="button" onClick={()=>pickSaved(s)}>
-              <Server size={12}/><span>{s.name}</span><small>{s.user?s.user+'@':''}{s.host}:{s.port}</small>
+              {s.authType==='key'?<KeyRound size={12}/>:<Server size={12}/>}
+              <span>{s.name}</span>
+              <small>{s.user?s.user+'@':''}{s.host}{s.port?':'+s.port:''}</small>
             </button>
             <button type="button" className="srvChipDel" title="删除此服务器" onClick={()=>onRemove(s.id)}><Trash2 size={12}/></button>
           </div>)}
@@ -251,15 +297,15 @@ function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemov
         </label>
         <label className="bpField">
           <span>主机地址 / IP 或 SSH 别名 *</span>
-          <input data-testid="srv-host" type="text" placeholder="例如：192.168.1.50 或 l20" value={form.host} onChange={e=>set('host',e.target.value)}/>
+          <input data-testid="srv-host" type="text" placeholder="例如：192.168.1.50 或 cyj-4090" value={form.host} onChange={e=>set('host',e.target.value)}/>
         </label>
         <label className="bpField">
-          <span>用户名（使用 ~/.ssh/config 别名可留空）</span>
-          <input data-testid="srv-user" type="text" placeholder="如：root / ubuntu / 你的账号" value={form.user} onChange={e=>set('user',e.target.value)}/>
+          <span>用户名（~/.ssh/config 已配可留空）</span>
+          <input data-testid="srv-user" type="text" placeholder="如：root / ubuntu / study" value={form.user} onChange={e=>set('user',e.target.value)}/>
         </label>
         <label className="bpField">
-          <span>SSH 端口</span>
-          <input data-testid="srv-port" type="number" min="1" max="65535" value={form.port} onChange={e=>set('port',+e.target.value||22)}/>
+          <span>SSH 端口（留空沿用 config 或默认 22）</span>
+          <input data-testid="srv-port" type="number" min="1" max="65535" placeholder="留空默认" value={form.port} onChange={e=>set('port',e.target.value)}/>
         </label>
         <div className="bpField">
           <span>登录认证方式</span>
@@ -269,12 +315,16 @@ function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemov
           </div>
         </div>
         {form.authType==='password'?<label className="bpField">
-          <span>登录密码（仅本次会话内存使用，断开即清除）</span>
-          <input data-testid="srv-pass" type="password" autoComplete="off" placeholder="输入 SSH 密码" value={form.password} onChange={e=>set('password',e.target.value)}/>
+          <span>一次性登录密码（不保存明文密码）</span>
+          <input data-testid="srv-pass" type="password" autoComplete="off" placeholder="输入一次密码即可自动配置免密" value={form.password} onChange={e=>set('password',e.target.value)}/>
         </label>:<div className="bpField">
           <span>免密密钥说明</span>
-          <small className="srvHint">自动使用本机 OpenSSH 密钥与 ~/.ssh/config 配置，无需输入密码。</small>
+          <small className="srvHint">自动使用本机 ~/.ssh 公私钥与 ~/.ssh/config；若尚未免密，切回「密码登录」输一次密码即可自动写入公钥。</small>
         </div>}
+        {form.authType==='password'&&<label className="srvCheckRow span2">
+          <input data-testid="srv-auto-key" type="checkbox" checked={form.saveKey} onChange={e=>set('saveKey',e.target.checked)}/>
+          <span><b>连接时自动写入本机 SSH 公钥，以后永久免密登录（推荐）</b>（自动检测或生成 ~/.ssh/id_ed25519.pub 并写入服务器 authorized_keys，随后清除密码）</span>
+        </label>}
         <label className="bpField span2">
           <span>默认远程目录</span>
           <input data-testid="srv-root" type="text" placeholder="~ 或 /data/你的目录" value={form.remoteRoot} onChange={e=>set('remoteRoot',e.target.value)}/>
@@ -284,6 +334,7 @@ function ServerManagerModal({servers,sshAliases,initial,onConnect,onSave,onRemov
           <span>允许主机指纹变更（实验室内网容器重建、动态 IP 报 Host key changed 时建议勾选）</span>
         </label>
       </div>
+      {statusMsg.text&&<div className={cx('notice',statusMsg.kind)} role="status">{statusMsg.text}</div>}
     </div>
   </Modal>
 }
@@ -348,7 +399,7 @@ export default function ExperimentBench(){
   const [preset,setPreset]=useState(null)
   const [lastAiReply,setLastAiReply]=useState('')
 
-  const runner=proj.runner||{mode:'local',localRoot:'',serverId:'',sshHost:'',sshUser:'',sshPort:22,remoteRoot:'~',relaxHostKey:false,runCmd:''}
+  const runner=proj.runner||{mode:'local',localRoot:'',serverId:'',sshHost:'',sshUser:'',sshPort:'',remoteRoot:'~',relaxHostKey:false,runCmd:''}
   const setRunner=part=>updateActive({runner:{...runner,...part}})
 
   useEffect(()=>{
@@ -384,7 +435,7 @@ export default function ExperimentBench(){
     localRoot:cfg.localRoot,
     sshHost:cfg.sshHost,
     sshUser:cfg.sshUser||'',
-    sshPort:cfg.sshPort||22,
+    sshPort:cfg.sshPort===''||cfg.sshPort===undefined||cfg.sshPort===null?'':cfg.sshPort,
     sshPassword:passOverride!==undefined?passOverride:sessionPass,
     remoteRoot:cfg.remoteRoot||'~',
     relaxHostKey:Boolean(cfg.relaxHostKey)
@@ -649,12 +700,12 @@ export default function ExperimentBench(){
     if(val.startsWith('srv:')){
       const s=servers.find(x=>x.id===val.slice(4))
       if(s){
-        setRunner({mode:'ssh',serverId:s.id,sshHost:s.host,sshUser:s.user||'',sshPort:s.port||22,remoteRoot:s.remoteRoot||'~',relaxHostKey:Boolean(s.relaxHostKey)})
+        setRunner({mode:'ssh',serverId:s.id,sshHost:s.host,sshUser:s.user||'',sshPort:s.port??'',remoteRoot:s.remoteRoot||'~',relaxHostKey:Boolean(s.relaxHostKey)})
         if(s.authType==='password')setSessionPass('')
       }
     }else if(val.startsWith('alias:')){
       const alias=val.slice(6)
-      setRunner({mode:'ssh',serverId:'',sshHost:alias,sshUser:'',sshPort:22,remoteRoot:'~'})
+      setRunner({mode:'ssh',serverId:'',sshHost:alias,sshUser:'',sshPort:'',remoteRoot:'~'})
       setSessionPass('')
     }
   }
@@ -683,10 +734,32 @@ export default function ExperimentBench(){
           value={runner.sshHost} onChange={e=>setRunner({sshHost:e.target.value,serverId:''})}/>
         <input className="benchUserIn" aria-label="SSH 用户名" placeholder="用户名(可选)"
           value={runner.sshUser||''} onChange={e=>setRunner({sshUser:e.target.value})}/>
-        <input className="benchPortIn" type="number" min="1" max="65535" aria-label="SSH 端口" value={runner.sshPort||22}
-          onChange={e=>setRunner({sshPort:+e.target.value||22})}/>
+        <input className="benchPortIn" type="number" min="1" max="65535" aria-label="SSH 端口" placeholder="端口" value={runner.sshPort??''}
+          onChange={e=>setRunner({sshPort:e.target.value===''?'':+e.target.value})}/>
         <input className="benchPassIn" type="password" autoComplete="off" aria-label="SSH 密码" placeholder="密码(免密可空)"
           value={sessionPass} onChange={e=>setSessionPass(e.target.value)}/>
+        {sessionPass&&<Btn data-testid="bench-save-key" size={12} className="mini" look="soft" icon={KeyRound} title="用当前密码将本机 SSH 公钥写入服务器，以后永久免密" onClick={async()=>{
+          try{
+            const r=await api('exp-install-key',reqParams(runner))
+            tell(r.message,r.verified?'ok':'warn')
+            if(r.verified){
+              setSessionPass('')
+              const existing=servers.find(s=>s.id===runner.serverId||s.host===runner.sshHost)
+              const saved=upsertServer({
+                id:existing?.id||'',
+                name:existing?.name||runner.sshHost,
+                host:runner.sshHost,
+                port:runner.sshPort??'',
+                user:runner.sshUser||'',
+                authType:'key',
+                remoteRoot:runner.remoteRoot||'~',
+                relaxHostKey:Boolean(runner.relaxHostKey)
+              })
+              setRunner({serverId:saved.id})
+              connectAndLoad({...runner,serverId:saved.id},'')
+            }
+          }catch(e){tell(e.message,'warn')}
+        }}>配置免密</Btn>}
         <input className="benchRemoteIn" aria-label="远程工作目录" placeholder="~ 或 /data"
           value={runner.remoteRoot} onChange={e=>setRunner({remoteRoot:e.target.value})}/>
         <Btn data-testid="bench-add-server" size={12} className="mini" icon={Plus} look="outline" title="添加或管理服务器（支持地址+密码）" onClick={()=>setSrvModal(true)}>服务器</Btn>
@@ -1011,12 +1084,17 @@ export default function ExperimentBench(){
         id:runner.serverId,
         name:servers.find(s=>s.id===runner.serverId)?.name||runner.sshHost,
         host:runner.sshHost,
-        port:runner.sshPort||22,
+        port:runner.sshPort??'',
         user:runner.sshUser||'',
         authType:sessionPass?'password':servers.find(s=>s.id===runner.serverId)?.authType||'password',
         password:sessionPass,
         remoteRoot:runner.remoteRoot||'~',
         relaxHostKey:runner.relaxHostKey
+      }}
+      onInstallKey={async payload=>{
+        const r=await api('exp-install-key',payload)
+        tell(r.message,r.verified?'ok':'warn')
+        return r
       }}
       onSave={srv=>{
         const saved=upsertServer(srv)
@@ -1036,7 +1114,7 @@ export default function ExperimentBench(){
           serverId:saved.id,
           sshHost:saved.host,
           sshUser:saved.user||'',
-          sshPort:saved.port||22,
+          sshPort:saved.port??'',
           remoteRoot:saved.remoteRoot||'~',
           relaxHostKey:Boolean(saved.relaxHostKey)
         }

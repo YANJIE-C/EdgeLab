@@ -19,7 +19,7 @@ import {validateGpu,deviceCode,bridge,stations,enabled} from './core/gpu.mjs'
 import {materials} from './core/materials.mjs'
 import {getRecord,listRecords,storeRecord} from './core/records.mjs'
 import {openVS,ensureWorkspace,workspace,updatePending,listExtensions,installExtension,uninstallExtension} from './core/vscode.mjs'
-import {listHosts,listTree,readTargetFile,writeTargetFile,execCommand} from './core/runner.mjs'
+import {listHosts,listTree,readTargetFile,writeTargetFile,execCommand,installSshKey} from './core/runner.mjs'
 import {offlineAvailable,localTranslation} from './core/translate.mjs'
 import {codeFiles} from './core/files.mjs'
 import {papers,openPaper,organize,paperAnnotations} from './core/zotero.mjs'
@@ -63,7 +63,7 @@ function catalogInfo(){
 const notePattern=/^(?:code|interview|paper|reading|plan|source|lab):[a-zA-Z0-9_-]{1,58}(?::[a-zA-Z0-9_-]{1,12})?$/
 const fileKey=/^[A-Z0-9]{6,12}$/
 async function api(action,p,signal,emit) {
-  if(teamPreview&&(['mentor-send','coach','vs','vscode-extensions','vscode-extension-install','vscode-extension-uninstall','exp-hosts','exp-tree','exp-read','exp-write','exp-exec','zotero','device','gpu'].includes(action)||
+  if(teamPreview&&(['mentor-send','coach','vs','vscode-extensions','vscode-extension-install','vscode-extension-uninstall','exp-hosts','exp-tree','exp-read','exp-write','exp-exec','exp-install-key','zotero','device','gpu'].includes(action)||
     action==='draft'&&p.mode==='codex'||action==='organize'&&p.scope!=='local')){
     throw Error('协作预览已隔离外部操作。请改用本机练习和示例材料。')
   }
@@ -189,6 +189,7 @@ async function api(action,p,signal,emit) {
     case 'exp-read':return readTargetFile(p)
     case 'exp-write':return writeTargetFile(p)
     case 'exp-exec':return execCommand(p,signal,emit)
+    case 'exp-install-key':return installSshKey(p)
     case 'zotero':return openApp(zotero)
     case 'papers':return {...await papers(!!p.force),offlineTranslator:offlineAvailable()}
     case 'translate-local':return localTranslation(p)
