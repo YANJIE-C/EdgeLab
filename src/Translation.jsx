@@ -1,52 +1,77 @@
 import {useNavigation} from './contexts'
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowDown,Check,Globe,HardDrive,Languages,NotebookPen,PlugZap,RefreshCw} from 'lucide-react'
-import {api,Btn,CopyButton,cx} from './shared'
+import {api,Btn,CopyButton,cx,Toggle,useStored} from './shared'
 import Glossary from './Glossary'
 import {Flash,ZotIcon,zoteroPdf} from './LibraryDialogs'
 
-export default function Translation({library,item,pdf,page,selection,onNote,showPlugins,fullDoc,refresh,active}) {
+export default function Translation({library,item,pdf,page,selection,onNote,showPlugins,fullDoc,refresh,active,autoTrans=false,setAutoTrans,onStatus}) {
   const {tell}=useNavigation()
   const offline=library.offlineTranslator,version=library.plugins?.translate
-  const [engine,pickEngine]=useState(offline?'offline':'zotero')
+  const [engine,pickEngine]=useStored('paper-trans-engine',offline?'offline':'zotero')
   const [provider,service]=useState('')
   const [source,input]=useState(selection||''),[reply,setReply]=useState(null)
   const [loading,wait]=useState(false),[error,setError]=useState(''),[noted,setNoted]=useState(false)
-  const [saved,store]=useState([]),stamp=useRef(0),lastSelection=useRef('')
+  const [saved,store]=useState([]),stamp=useRef(0),lastSelection=useRef(''),autoKey=useRef('')
   const local=engine==='offline'
   const limit=local?1600:4000
   useLayoutEffect(()=>{
-    if(!selection){lastSelection.current='';return}
+    if(!selection){lastSelection.current='';autoKey.current='';return}
     const key=page+'\n'+selection
-    if(!active||lastSelection.current===key)return
+    if(lastSelection.current===key)return
     lastSelection.current=key
     stamp.current++
     input(selection);setReply(null);setError('');setNoted(false)
-  },[active,selection,page])
-  useEffect(()=>{if(offline&&!version)pickEngine('offline')},[offline,version])
+  },[selection,page])
+  useEffect(()=>{
+    if(engine==='offline'&&!offline&&version)pickEngine('zotero')
+    else if(engine==='zotero'&&!version&&offline)pickEngine('offline')
+  },[engine,offline,version,pickEngine])
   const draft=source.trim()
   const available=local?offline:version
-  async function translate(){
-    if(loading||!available||!draft||draft.length>limit)return
+  const runTranslate=useCallback(async text=>{
+    const body=(text??draft).trim()
+    if(!available||!body||body.length>limit)return
     const n=++stamp.current
     wait(true);setError('');setNoted(false)
-    const data={source:draft,page,engine,provider}
+    const data={source:body,page,engine,provider}
     try{
-      const r=await api(local?'translate-local':'organize',local?{text:draft}:{op:'translate',scope:'zotero',text:draft,provider,confirmed:true})
+      const r=await api(local?'translate-local':'organize',local?{text:body}:{op:'translate',scope:'zotero',text:body,provider,confirmed:true})
       if(n!==stamp.current)return
       const record={...data,text:r.text}
       setReply(record)
-      store(v=>[record,...v.filter(x=>x.source!==draft||x.engine!==engine||(!local&&x.provider!==provider))].slice(0,8))
+      store(v=>[record,...v.filter(x=>x.source!==body||x.engine!==engine||(!local&&x.provider!==provider))].slice(0,8))
     }catch(e){if(n===stamp.current)setError(e.message)}
-    finally{wait(false)}
-  }
+    finally{if(n===stamp.current)wait(false)}
+  },[available,draft,engine,limit,local,page,provider])
+  useEffect(()=>{
+    if(!autoTrans){autoKey.current='';return}
+    const text=selection?.trim()||''
+    if(!text||text.length>limit||!available)return
+    const k=[page,engine,provider,text].join('\n')
+    if(autoKey.current===k)return
+    const timer=setTimeout(()=>{autoKey.current=k;runTranslate(text)},200)
+    return()=>clearTimeout(timer)
+  },[autoTrans,selection,page,engine,provider,available,limit,runTranslate])
   const current=reply&&reply.source===draft&&reply.engine===engine&&(local||reply.provider===provider)
+  useEffect(()=>{
+    onStatus?.({
+      loading,reply:current?reply:null,error,engine,local,available,offline,noted,
+      markNoted:()=>setNoted(true),
+      retry:()=>runTranslate(draft),
+      useOffline:()=>{pickEngine('offline');setError('')}
+    })
+  },[available,current,draft,engine,error,loading,local,noted,offline,onStatus,pickEngine,reply,runTranslate])
   return <div hidden={!active} className="translationPanel scroll">
     <div className="row transHeading"><b>英文</b><ArrowDown size={13}/><b>简体中文</b><span className="push"/><Btn icon={PlugZap} title="检查插件状态" onClick={showPlugins}>插件</Btn></div>
     <div className="scopeSelector engineSelect">
       <button className={cx(local&&'isOn')} aria-pressed={local} onClick={()=>{pickEngine('offline');setError('')}} disabled={loading}><HardDrive size={15}/>本机离线</button>
       <button className={cx(!local&&'isOn')} aria-pressed={!local} onClick={()=>{pickEngine('zotero');setError('')}} disabled={loading}><ZotIcon size={15}/>Zotero 翻译</button>
     </div>
+    {setAutoTrans&&<div className="row transAutoRow" data-testid="auto-translate-row">
+      <span><b>划词即译</b><small>选中正文自动弹出宋体译文，免点提交</small></span>
+      <Toggle label="划词即译" value={autoTrans} onChange={setAutoTrans}/>
+    </div>}
     {!local&&version&&!!library.plugins.providers?.length&&<label className="deskField"><span>本次服务</span>
       <select value={provider} disabled={loading} aria-label="本次翻译服务" onChange={e=>{service(e.target.value);setReply(null);setError('')}}>
         <option value="">沿用 Zotero 当前选择</option>
@@ -59,8 +84,8 @@ export default function Translation({library,item,pdf,page,selection,onNote,show
     </div>
     {!available?<Flash warning>{local?'离线模型未安装。请选择 Zotero 翻译，或安装本机语言包。':'请启用 EdgeLab 桥接插件和 Translate for Zotero，或使用本机离线模式。'}</Flash>:
       local?<small className="transPrivacy"><HardDrive size={14}/>本机运行 OPUS-MT，文字留在本机。首次加载稍慢。</small>:
-      <small className="transPrivacy"><Globe size={15}/>点击下方按钮才将上框文字交给 Translate for Zotero {version}。它可能把文字发往配置的服务并使用额度。</small>}
-    <Btn icon={Languages} busy={loading} look="primary" disabled={!available||!draft||draft.length>limit} onClick={translate}>{loading?(local?'本机正在翻译…':'等待插件返回…'):local?'在本机翻译':'发送选段给 Zotero 翻译'}</Btn>
+      <small className="transPrivacy"><Globe size={15}/>{autoTrans?'已开启划词即译：划选 PDF 正文后会自动交给 Translate for Zotero '+version+'。':'点击下方按钮才将上框文字交给 Translate for Zotero '+version+'。它可能把文字发往配置的服务并使用额度。'}</small>}
+    <Btn icon={Languages} busy={loading} look="primary" disabled={!available||!draft||draft.length>limit} onClick={()=>runTranslate(draft)}>{loading?(local?'本机正在翻译…':'等待插件返回…'):local?'在本机翻译':'发送选段给 Zotero 翻译'}</Btn>
     {error&&<><Flash warning>{error}</Flash>{!local&&offline&&<Btn look="outline" onClick={()=>{pickEngine('offline');setError('')}}>改用本机离线</Btn>}</>}
     {current&&<div className="translationResult">
       <div className="row"><small>{local?'本机译文':'插件译文'} · 第 {reply.page} 页</small><span className="push"/><CopyButton text={reply.text}/></div>

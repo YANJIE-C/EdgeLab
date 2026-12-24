@@ -1,7 +1,7 @@
 import {useNavigation,useJournalState} from './contexts'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowDownToLine,ArrowLeft,ArrowUpRight,Bookmark,BookmarkCheck,Code2,Languages,NotebookPen,PanelRightClose,PanelRightOpen,Plus,Quote,Sparkles,X} from 'lucide-react'
-import {Btn,clamp,cx,Drag,Label,Note,saveDownload,two,useStored} from './shared'
+import {ArrowDownToLine,ArrowLeft,ArrowUpRight,Bookmark,BookmarkCheck,Check,Code2,Languages,LoaderCircle,NotebookPen,PanelRightClose,PanelRightOpen,Plus,Quote,Sparkles,X,Zap} from 'lucide-react'
+import {Btn,clamp,CopyButton,cx,Drag,Label,Note,saveDownload,two,useStored} from './shared'
 import PdfView from './PdfView'
 import {AnnotationPanel,annotationQuote,useAnnotations} from './Annotations'
 import Translation from './Translation'
@@ -15,7 +15,10 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
   const [selection,select]=useState(''),[tab,setTab]=useState('notes'),[full,focus]=useState(false)
   const host=useRef(null),indexed=useRef(null),[font,scale]=useState(16)
   const [split,allowSplit]=useStored('paper-split',true)
+  const [autoTrans,setAutoTrans]=useStored('paper-auto-translate',false)
+  const [liveTrans,setLiveTrans]=useState(null),[floatOpen,setFloatOpen]=useState(true)
   const [wide,setWide]=useState(()=>matchMedia('(min-width: 1200px) and (min-height: 720px)').matches)
+  useEffect(()=>{if(selection)setFloatOpen(true)},[selection])
   useEffect(()=>{
     const query=matchMedia('(min-width: 1200px) and (min-height: 720px)')
     const resized=()=>setWide(query.matches)
@@ -89,10 +92,26 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
             </article>
           </div>
         </div>:<PdfView opened={opened} annotations={marks.visible?marks.data:null} spot={marks.spot} page={page} jump={jump} onSelect={select} count={count} onCount={setCount}/>}
+        {selection&&floatOpen&&autoTrans&&<div className="floatTrans" data-testid="float-translation">
+          <div className="row floatTransHead">
+            <Languages size={14}/><b>{liveTrans?.local?'本机译文':'Zotero 译文'}</b>
+            {liveTrans?.loading&&<span className="floatBusy"><LoaderCircle size={13} className="spin"/>正在翻译…</span>}
+            <span className="push"/>
+            {liveTrans?.reply&&<CopyButton label="" text={liveTrans.reply.text}/>}
+            {liveTrans?.reply&&<Btn size={13} icon={liveTrans.noted?Check:NotebookPen} disabled={liveTrans.noted||liveTrans.reply.page!==page} onClick={()=>{if(addTranslation(liveTrans.reply)){liveTrans.markNoted?.();tell('原文与译文已加入本页笔记。')}}}>{liveTrans.noted?'已记':'记笔记'}</Btn>}
+            <Btn size={13} title="展开右侧翻译面板" onClick={()=>{setTab('translation');focus(false)}}>面板</Btn>
+            <Btn size={13} title="收起浮窗" icon={X} onClick={()=>setFloatOpen(false)}/>
+          </div>
+          {liveTrans?.reply?<p className="floatTransBody scroll">{liveTrans.reply.text}</p>:
+            liveTrans?.error?<div className="floatTransErr"><p>{liveTrans.error}</p><div className="row"><Btn size={12} look="outline" onClick={()=>liveTrans.retry?.()}>重试</Btn>{!liveTrans.local&&liveTrans.offline&&<Btn size={12} look="soft" onClick={()=>liveTrans.useOffline?.()}>改用本机离线</Btn>}</div></div>:
+            !liveTrans?.available?<p className="floatTransHint">请先在右侧翻译面板启用本机离线模型或 Zotero 翻译插件。</p>:
+            <p className="floatTransHint">正在准备译文…</p>}
+        </div>}
         {selection&&<div className="selectTools">
           <small>已选 {selection.length} 字</small>
           <Btn title="引用到笔记" icon={Quote} onClick={quote}>记笔记</Btn>
           <Btn icon={Languages} look="soft" onClick={()=>{setTab('translation');focus(false)}}>翻译</Btn>
+          <Btn icon={Zap} data-testid="quick-auto-translate" className={cx('autoToggleBtn',autoTrans&&'isOn')} aria-pressed={autoTrans} title={autoTrans?'已开启划词即译（点击关闭）':'开启后选中 PDF 正文自动直译'} onClick={()=>{setFloatOpen(true);setAutoTrans(!autoTrans)}}>划词即译</Btn>
           {Coach&&<Btn icon={Sparkles} onClick={()=>{setTab('coach');focus(false)}}>请导师讲</Btn>}
           <Btn title="取消选择" icon={X} onClick={()=>{window.getSelection()?.removeAllRanges();select('')}}/>
         </div>}
@@ -118,7 +137,7 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
           </div>
           {canReadMarks&&<AnnotationPanel active={tab==='annotations'} desk={marks} pdf={pdf} page={page} count={count} onLocate={locateMark} onNote={saveMark}
             onTranslate={a=>{locateMark(a);select(a.text);setTab('translation')}}/>}
-          <Translation active={tab==='translation'} library={library} item={item} pdf={pdf} page={page} selection={selection} onNote={addTranslation} showPlugins={showPlugins} fullDoc={fullDoc} refresh={refresh}/>
+          <Translation active={tab==='translation'} library={library} item={item} pdf={pdf} page={page} selection={selection} onNote={addTranslation} showPlugins={showPlugins} fullDoc={fullDoc} refresh={refresh} autoTrans={autoTrans} setAutoTrans={setAutoTrans} onStatus={setLiveTrans}/>
           {Coach&&<div hidden={tab!=='coach'} className="coachSlot"><Coach visible={tab==='coach'&&!full&&view==='papers'} scope={'paper-'+pdf.key} context={context} lead={selection?'已经选取 '+selection.length+' 字。勾选“附上当前材料”后可预览选段和文献信息。':'先用鼠标选取一段正文。想一起看选段和文献信息时，请勾选“附上当前材料”。'} suggestions={['用中文逐步解释选段','帮我找出实验的前提','与端侧推理项目怎么对照？']}/></div>}
         </aside>
       </>}

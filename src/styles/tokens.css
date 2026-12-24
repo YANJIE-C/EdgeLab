@@ -89,6 +89,7 @@
   --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
   --font-display: "Inter", "Segoe UI Variable Display", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --font-mono: Consolas, "Cascadia Code", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+  --font-song: "SimSun", "NSimSun", "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
 
   /* --- Spacing Scale (4px base) --- */
   --sp-1: 4px;

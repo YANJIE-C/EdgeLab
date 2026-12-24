@@ -2,6 +2,15 @@
 import assert from 'node:assert/strict'
 import {browser} from './browser.mjs'
 import {documentBytes} from './fixture-pdf.mjs'
+import {cleanPdfSelection} from '../src/pdfClean.js'
+
+// Verify ICME/IEEE margin line numbers glued to selection are stripped without breaking real text.
+assert.equal(
+  cleanPdfSelection('Edge multimedia systems classify human states from multi-2\nsensor streams. Training separate models for diverse sensor3\nconfigurations is costly, while runtime failures require\nadaptive4\ninference under tight edge budgets. Distilling complete\nsensor5'),
+  'Edge multimedia systems classify human states from multi-sensor streams. Training separate models for diverse sensor configurations is costly, while runtime failures require adaptive inference under tight edge budgets. Distilling complete sensor'
+)
+assert.equal(cleanPdfSelection('2 First line\n3 Second line\n4 Third line'), 'First line Second line Third line')
+assert.equal(cleanPdfSelection('Table 1 shows 81.48% macro-F1 across 5 datasets.'), 'Table 1 shows 81.48% macro-F1 across 5 datasets.')
 process.env.EDGELAB_ZOTERO_PORT='23998'
 const {page:p,close,issues,snap}=await browser(17486)
 const tapped=[]
@@ -42,6 +51,8 @@ try{
   assert.equal(tapped.length,0)
   await btn('发送选段给 Zotero 翻译').click()
   await p.locator('.translationResult p').filter({hasText:'模拟译文 A'}).waitFor()
+  const transFont=await p.locator('.translationResult p').evaluate(e=>globalThis.getComputedStyle(e).fontFamily)
+  assert.match(transFont,/SimSun|Songti|STSong|serif/i)
   assert.deepEqual(tapped[0],{op:'translate',scope:'zotero',text:edited,provider:'demo-one',confirmed:true})
   await pick.selectOption('demo-two')
   await btn('发送选段给 Zotero 翻译').click()
@@ -65,6 +76,17 @@ try{
   assert.equal(tapped[2].key,pdf.key)
   assert.equal(tapped[2].confirmed,true)
   assert(!tapped[2].text)
+  // Opt in to Zotero-style instant selection translation and verify auto-dispatch + floating Songti card.
+  await p.getByTitle('取消选择').click()
+  await btn('Zotero 翻译').click()
+  await pick.selectOption('demo-one')
+  await p.getByRole('switch',{name:'划词即译'}).click()
+  await p.locator('.textLayer span').nth(1).dblclick()
+  await p.getByTestId('float-translation').locator('.floatTransBody').filter({hasText:'模拟译文 A'}).waitFor()
+  const floatFont=await p.getByTestId('float-translation').locator('.floatTransBody').evaluate(e=>globalThis.getComputedStyle(e).fontFamily)
+  assert.match(floatFont,/SimSun|Songti|STSong|serif/i)
+  assert.equal(tapped.length,4)
+  assert.equal(tapped[3].op,'translate')
   assert.deepEqual(issues.filter(x=>!x.includes('400')),[])
   console.log('Simulated browser only | provider selection, manual dispatch, edited text, provider failure, offline fallback, full document consent and selection verified')
 }catch(e){
