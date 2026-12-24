@@ -29,7 +29,7 @@
    - AI 导师接入（Codex & Gemini）：
      - 若检测到本机 Codex，执行 node tools/mentor-setup.mjs --codex；
      - Windows 上执行 powershell -NoProfile -ExecutionPolicy Bypass -File tools/install-agy.ps1 安装官方签名的 Antigravity CLI（仅写入 .local/tools/agy，不污染全局 PATH），然后提示我完成 login 并执行 node tools/mentor-setup.mjs --gemini。
-   - Windows 上可选创建桌面快捷方式（powershell -NoProfile -ExecutionPolicy Bypass -File tools/launch.ps1 -InstallShortcut）。
+   - 创建桌面快捷方式（Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/launch.ps1 -InstallShortcut` 或双击 `Create-Shortcut.cmd`；macOS/Linux 自动生成 `~/Desktop/EdgeLab.command` / `EdgeLab.desktop`）。
 
 4. 诊断与启动验证：
    - 运行 npm run doctor 检查所有核心项与可选组件状态。

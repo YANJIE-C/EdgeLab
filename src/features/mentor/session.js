@@ -1,7 +1,8 @@
 import {useEffect,useState,useSyncExternalStore} from 'react'
 import {api,token} from '../../shared'
 
-export const titles={codex:'Codex',gemini:'Gemini'}
+export const providers=['chatgpt','codex','gemini']
+export const titles={chatgpt:'ChatGPT',codex:'Codex',gemini:'Gemini'}
 export const effortNames={none:'关闭',minimal:'极低',low:'低',medium:'中',high:'高',xhigh:'超高',max:'最高',ultra:'极致',persistent:'持久'}
 export const emptyIndex={projects:[],chats:[],rev:0}
 export const promptWith=(text,material)=>[material?'【本次材料】\n'+material.trim():'','【我的问题】\n'+text.trim()].filter(Boolean).join('\n\n')
@@ -13,7 +14,7 @@ export function usePreference(key,fallback){
   return [value,v=>{set(v);setPref(key,v)}]
 }
 
-const accounts={codex:{},gemini:{}},listeners=new Set()
+const accounts={chatgpt:{},codex:{},gemini:{}},listeners=new Set()
 const subscribe=f=>{listeners.add(f);return()=>listeners.delete(f)}
 const notify=()=>listeners.forEach(f=>f())
 const setAccount=(provider,patch)=>{accounts[provider]={...accounts[provider],...patch};notify()}
@@ -48,7 +49,7 @@ export function useAccount(provider,visible){
     function reload(){
       if(document.hidden)return
       sync(provider)
-      sync(provider==='codex'?'gemini':'codex')
+      for(const other of providers)if(other!==provider)sync(other)
     }
     reload()
     const interval=setInterval(reload,60000)

@@ -1,4 +1,4 @@
-import {ArrowUpCircle,Check,ChevronDown,CircleGauge,CodeXml,LoaderCircle,RefreshCw,Sparkles,X} from 'lucide-react'
+import {ArrowUpCircle,Check,ChevronDown,CircleGauge,CodeXml,LoaderCircle,MessageCircle,RefreshCw,Sparkles,X} from 'lucide-react'
 import {Btn,cx} from '../../shared'
 import {effortNames,formatWindow,percentText,resetDate,sync,titles} from './session'
 
@@ -9,7 +9,11 @@ export function Account({provider,account,choose,show,open}){
   const span=quota[0]?.minutes===10080?'7 天':formatWindow(quota[0]?.minutes)
   return <div className="mentorBar">
     <div className="mentorSwitch" role="group" aria-label="切换导师">
-      {[[CodeXml,'codex'],[Sparkles,'gemini']].map(([I,key])=><button type="button" key={key} aria-pressed={provider===key} onClick={()=>choose(key)}><I size={14}/>{titles[key]}</button>)}
+      {[
+        [MessageCircle,'chatgpt','ChatGPT 聊天模式（精炼直答，复用本机 ChatGPT 账号）'],
+        [CodeXml,'codex','Codex 工程模式（深度推理与代码分析）'],
+        [Sparkles,'gemini','Gemini · Antigravity 反重力']
+      ].map(([I,key,tip])=><button type="button" key={key} title={tip} aria-pressed={provider===key} onClick={()=>choose(key)}><I size={14}/>{titles[key]}</button>)}
     </div>
     <button className="accountInfo" aria-expanded={show} aria-label="本机版本与额度" title={label} onClick={()=>open(!show)}>
       {loading?<LoaderCircle size={14} className="spin"/>:d?.pending||change?<ArrowUpCircle className="mentorUpdate" size={15}/>:<CircleGauge size={15}/>}
@@ -21,7 +25,7 @@ export function AccountDetails({account,provider,close}){
   const {data:d,loading,change}=account
   return <section className="accountDetails scroll" aria-label="连接信息">
     <div className="row">
-      <strong>{provider==='codex'?'Codex · ChatGPT':'Gemini · Antigravity'}</strong>
+      <strong>{provider==='chatgpt'?'ChatGPT · 聊天模式':provider==='codex'?'Codex · ChatGPT':'Gemini · Antigravity 反重力'}</strong>
       <span className="push"/>
       <Btn title="刷新版本、模型和额度" icon={RefreshCw} busy={loading} onClick={()=>sync(provider,true)}/>
       <Btn title="关闭连接信息" icon={X} onClick={close}/>
@@ -43,7 +47,7 @@ export function AccountDetails({account,provider,close}){
       <small>{q.reset?resetDate(q.reset)+' 重置':'重置时间未知'}</small>
     </div>):<p>未取得额度数据。</p>}
     <p className="accountHint">读取本机登录状态与模型列表。打开面板时自动刷新，发送后更新额度。版本变更后保留已选模型，失效时需要重新选择。</p>
-    <p className="accountHint">{provider==='codex'?'使用 ChatGPT 登录的 Codex App Server。推理强度取自所选模型，单次回复有时间限制。':'使用本机 agy 的 Gemini 单模型，强度包含在模型名里。CLI 和桌面的聊天列表可能分开显示。'}</p>
+    <p className="accountHint">{provider==='chatgpt'?'通过本机已登录 ChatGPT 账号的桌面服务以「聊天模式」作答（默认低推理延迟、精炼直答、只读不改文件），同样支持自由切换任意 GPT 模型与推理强度。':provider==='codex'?'使用 ChatGPT 登录的 Codex App Server（工程深度分析模式）。推理强度取自所选模型，单次回复有时间限制。':'使用本机 Antigravity (agy) 的 Gemini 单模型，推理强度包含在模型名里。CLI 和桌面的聊天列表可能分开显示。'}</p>
   </section>
 }
 export function ModelPicker({account,model,effort,setModel,setEffort,invalid,disabled}){

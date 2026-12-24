@@ -27,6 +27,7 @@ param(
   [switch]$WithZotero,
   [switch]$WithGemini,
   [switch]$Shortcut,
+  [switch]$NoShortcut,
   [switch]$NoStart,
   [switch]$DryRun,
   [string]$TargetDir = 'EdgeLab',
@@ -270,17 +271,17 @@ if ($WithGemini) {
   }
 }
 
-# 4d. Optional Desktop Shortcut
-if ($Shortcut) {
+# 4d. Desktop Shortcut (created by default; pass -NoShortcut to skip)
+if (-not $NoShortcut -or $Shortcut) {
   $launchScript = Join-Path $repoRoot 'tools\launch.ps1'
   if ($DryRun) {
     Write-Ok "[DryRun] 创建桌面快捷方式 ($launchScript -InstallShortcut)"
   } elseif (Test-Path -LiteralPath $launchScript) {
     try {
       $lnk = & $launchScript -InstallShortcut
-      Write-Ok "已创建桌面快捷方式：$lnk"
+      Write-Ok "已创建桌面快捷方式：$lnk（双击即可启动 EdgeLab）"
     } catch {
-      Write-WarnMsg ("快捷方式跳过：" + $_.Exception.Message)
+      Write-WarnMsg ("快捷方式跳过（可稍后双击 Create-Shortcut.cmd 或在设置中生成）：" + $_.Exception.Message)
     }
   }
 }

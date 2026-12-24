@@ -37,8 +37,8 @@ function TranscriptTools({chat,provider}){
     '# '+chat.title,'',...chat.messages.flatMap(m=>['## '+(m.me?'我':titles[provider])+' · '+dateLabel(m.at),'',m.text,''])
   ].join('\n'),'text/markdown')
   return <div className="transcriptTools">
-    {chat.session&&(provider==='codex'?
-      <a href={'codex://threads/'+chat.session} title="打开 Codex 中的原对话"><ExternalLink size={12}/>在 Codex 打开</a>:
+    {chat.session&&((provider==='codex'||provider==='chatgpt')?
+      <a href={'codex://threads/'+chat.session} title="打开桌面端中的原对话"><ExternalLink size={12}/>在桌面端打开</a>:
       <CopyButton size={12} text={'/resume '+chat.session} label="复制续聊命令"/>)}
     <span className="push"/>
     {!!chat.messages.length&&<button type="button" onClick={transcript}>导出对话</button>}
@@ -50,12 +50,12 @@ function oldMessages(scope){
     return Array.isArray(v)?v.filter(m=>typeof m?.text==='string'):[]
   }catch{return []}
 }
-function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,roleCfg,onReply,onLatestReply,account,openDetails,space}){
+function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,autoSentSeq,roleCfg,onReply,onLatestReply,account,openDetails,space}){
   const {project,projectId,chat,newChat,run,index,show,changing,error,ready}=book
   const key=[space,provider,scope,projectId,chat?.id||'draft'].join('/')
   const [input,write]=useState(()=>preset?.text||draft(key)||initial)
   const [include,attach]=useState(()=>Boolean((defaultAttach||preset?.attach!==false&&preset?.text)&&context)),[preview,inspect]=useState(false),[legacy,history]=useState(false)
-  const appliedPreset=useRef(preset?.seq||0)
+  const appliedPreset=useRef(0),pendingAutoSend=useRef(0)
   const [before]=useState(()=>provider==='codex'?oldMessages(scope):[])
   const modelKey=base=>'preferred:'+base+':'+key
   const roleModel=roleCfg?.provider===provider?roleCfg.model:''
@@ -102,13 +102,33 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
     if(roleEffort&&!getPref(modelKey('effort')))reason(roleEffort)
   },[roleModel,roleEffort])
   useLayoutEffect(()=>{
-    if(!preset?.seq||!preset.text||preset.seq===appliedPreset.current)return
+    if(!preset?.seq||preset.seq===appliedPreset.current)return
+    if(preset.provider&&preset.provider!==provider)return
     appliedPreset.current=preset.seq
-    write(preset.text)
-    draft(key,preset.text)
+    if(preset.text){
+      write(preset.text)
+      draft(key,preset.text)
+    }
     if(preset.attach!==false&&context)attach(true)
-    requestAnimationFrame(()=>box.current?.focus())
-  },[preset?.seq])
+    if(preset.autoSend&&preset.text&&autoSentSeq.current!==preset.seq){
+      pendingAutoSend.current=preset.seq
+    }else{
+      pendingAutoSend.current=0
+      requestAnimationFrame(()=>box.current?.focus())
+    }
+  },[preset?.seq,provider])
+  useEffect(()=>{
+    if(!pendingAutoSend.current)return
+    if(canAsk&&!sending.current){
+      autoSentSeq.current=pendingAutoSend.current
+      pendingAutoSend.current=0
+      submit()
+    }else if(!account.loading&&details&&(!details.available||!index.connected)){
+      autoSentSeq.current=pendingAutoSend.current
+      pendingAutoSend.current=0
+      requestAnimationFrame(()=>box.current?.focus())
+    }
+  },[canAsk,account.loading,details?.available,index.connected,preset?.seq])
   useEffect(()=>{
     if(!bottom.current)return
     if(preview||follow.current||!busy)bottom.current.scrollTop=bottom.current.scrollHeight
@@ -188,7 +208,7 @@ function MentorPane({provider,choose,visible,scope,space,...props}){
     </div>
     <div className="mentorSub">
       <button onClick={()=>openDetails(!details)} title="查看版本和额度重置时间">
-        <i className={cx(d?.available&&'connected')}/>{d?.stale?'未能刷新':account.loading&&!d?'正在连接本机…':d?.available?(provider==='codex'?'ChatGPT 登录':'Antigravity CLI'):'本机未连接'}
+        <i className={cx(d?.available&&'connected')}/>{d?.stale?'未能刷新':account.loading&&!d?'正在连接本机…':d?.available?(provider==='chatgpt'?'ChatGPT 聊天模式':provider==='codex'?'ChatGPT 登录':'Antigravity CLI'):'本机未连接'}
         {!!d?.models?.length&&<span>{d.models.length} 个模型</span>}
         {(d?.pending||account.change)&&<strong>{d?.pending?'待更新':'已更新'}</strong>}
       </button>
@@ -208,16 +228,22 @@ export default function Coach({scope='general',role='mentor',context,lead='先�
   const [roleCfg]=useRoleConfig(role)
   const prefKey=role==='mentor'?'provider:'+space:'provider:'+space+':'+role
   const [selected,set]=usePreference(prefKey,roleCfg.provider||'codex')
-  const prevRoleProv=useRef(roleCfg.provider)
+  const prevRoleProv=useRef(roleCfg.provider),prevPresetSeq=useRef(0),autoSentSeq=useRef(0)
   useEffect(()=>{
     if(roleCfg.provider&&roleCfg.provider!==prevRoleProv.current){
       prevRoleProv.current=roleCfg.provider
       set(roleCfg.provider)
     }
   },[roleCfg.provider])
-  const provider=selected==='gemini'?'gemini':'codex'
+  useEffect(()=>{
+    if(preset?.seq&&preset.seq!==prevPresetSeq.current){
+      prevPresetSeq.current=preset.seq
+      if(preset.provider&&['chatgpt','codex','gemini'].includes(preset.provider))set(preset.provider)
+    }
+  },[preset?.seq,preset?.provider])
+  const provider=['chatgpt','codex','gemini'].includes(selected)?selected:'codex'
   const prompts=suggestions||['带我手算一组输入','帮我定位第一个错误','问我一道相关面试题']
   return <div className={cx('coach mentor',compact&&'compact')} data-testid="mentor-panel">
-    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial,defaultAttach,preset,roleCfg,onReply,onLatestReply}}/>
+    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial,defaultAttach,preset,autoSentSeq,roleCfg,onReply,onLatestReply}}/>
   </div>
 }

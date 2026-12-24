@@ -21,7 +21,7 @@ export const DEFAULT_AI_ROLES={
 function normalizeEntry(raw){
   const src=raw&&typeof raw==='object'?raw:{}
   return {
-    provider:src.provider==='gemini'?'gemini':'codex',
+    provider:['chatgpt','codex','gemini'].includes(src.provider)?src.provider:'codex',
     model:typeof src.model==='string'?src.model.trim().slice(0,100):'',
     effort:typeof src.effort==='string'?src.effort.trim().slice(0,40):''
   }

@@ -78,9 +78,23 @@ export default function Editor(props){
     const line=readOnly?1:Math.max(1,value.split('\n').findIndex(s=>s.includes('return '))+1)
     e.setPosition({lineNumber:line,column:Math.min(model.getLineMaxColumn(line),12)})
     latest.current.onCursor?.(e.getPosition())
+    const reportSelection=()=>{
+      if(!latest.current.onSelection)return
+      const sel=e.getSelection()
+      if(!sel||sel.isEmpty()){latest.current.onSelection('',null);return}
+      const text=model.getValueInRange(sel)
+      if(!text.trim()){latest.current.onSelection(text,null);return}
+      const startPos=sel.getStartPosition(),endPos=sel.getEndPosition()
+      const topPt=e.getScrolledVisiblePosition(startPos),botPt=e.getScrolledVisiblePosition(endPos)
+      const p=topPt||botPt,b=botPt||topPt
+      const info=p?{top:p.top,left:p.left,bottom:b.top+b.height,height:b.height,startLine:startPos.lineNumber,endLine:endPos.lineNumber}:
+        {top:12,left:12,bottom:36,height:24,startLine:startPos.lineNumber,endLine:endPos.lineNumber}
+      latest.current.onSelection(text,info)
+    }
     const changes=e.onDidChangeModelContent(()=>{if(!silent.current)latest.current.onChange?.(e.getValue())})
     e.onDidChangeCursorPosition(({position})=>latest.current.onCursor?.(position))
-    e.onDidChangeCursorSelection(({selection})=>latest.current.onSelection?.(model.getValueInRange(selection)))
+    e.onDidChangeCursorSelection(reportSelection)
+    e.onDidScrollChange(()=>{const sel=e.getSelection();if(sel&&!sel.isEmpty())reportSelection()})
     if(!readOnly){
       e.addCommand(m.KeyMod.CtrlCmd|m.KeyCode.Enter,()=>latest.current.run?.())
       e.addCommand(m.KeyMod.CtrlCmd|m.KeyCode.KeyS,()=>latest.current.save?.())

@@ -2,14 +2,15 @@
 .coachModal{height:min(690px,71dvh)}
 .coach.mentor{display:block;container:mentor/size;height:100%;min-height:0;min-width:0;position:relative;background:var(--surface-rail);color:var(--text-body);isolation:isolate}
 .mentorInner{--guide:var(--accent);--guide-bg:var(--accent-soft);--guide-line:var(--accent-line);display:grid;grid-template-rows:auto auto auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:100%;overflow:hidden}
+.mentorInner.chatgpt{--guide:var(--success);--guide-bg:var(--success-soft);--guide-line:var(--success-line)}
 .mentorInner.gemini{--guide:var(--info);--guide-bg:var(--info-soft);--guide-line:var(--info-line)}
 .mentor :is(.mentorBar,.mentorTrail,.mentorSub,.mentorPath,.mentorSwitch,.mentorSwitch button,.accountInfo,.mentorSub>button:first-child,.messageMeta,.archiveNote,.archiveButton,.transcriptTools,.transcriptTools a,.mentorSearch,.mentorEntry,.mentorEntry>button:first-child,.mentorChange .separateProject,.noChats,.mentorModels){display:flex;align-items:center;gap:6px;min-width:0}
 .mentor .btn{font-size:12px;min-height:25px;padding:4px 7px;gap:5px}
 .mentor .btn.square{width:26px;height:26px;padding:0;flex:none}
 .mentorBar{justify-content:space-between;padding:12px 13px 9px}
-.mentorSwitch{background:var(--surface-base);border:1px solid var(--border-subtle);padding:3px;border-radius:9px}
+.mentorSwitch{background:var(--surface-base);border:1px solid var(--border-subtle);padding:3px;border-radius:9px;flex:0 1 auto}
 .mentor .mentorSwitch{gap:1px}
-.mentorSwitch button{height:27px;justify-content:center;font-size:12.5px;font-weight:550;color:var(--text-secondary);border-radius:6px;padding:0 11px;white-space:nowrap}
+.mentorSwitch button{height:27px;justify-content:center;font-size:12px;font-weight:550;color:var(--text-secondary);border-radius:6px;padding:0 9px;white-space:nowrap}
 .mentorSwitch button[aria-pressed=true]{color:var(--guide);background:var(--guide-bg);box-shadow:inset 0 0 0 1px var(--guide-line)}
 .mentor .accountInfo{color:var(--text-secondary);padding:5px 2px;font-size:11.5px;gap:4px;border-radius:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .accountInfo span,.mentorPath b,.mentorPath em,.mentorEntry span,.messageMeta small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -134,19 +135,30 @@
   .mentor .accountDetails{padding:20px max(22px,12cqw)}
   .mentor .rich{font-size:14px}
 }
+@container mentor (max-width:410px){
+  .mentorBar{padding:9px 9px 7px;gap:4px}
+  .mentor .mentorSwitch svg{display:none}
+  .mentorSwitch button{font-size:11.5px;padding-inline:7px}
+  .mentor .accountInfo{font-size:11px;gap:3px}
+}
 @container mentor (max-width:350px){
   .mentorBar{padding:8px 8px 6px}
-  .mentorSwitch button{font-size:12px;padding-inline:7px}
+  .mentorSwitch button{font-size:11px;padding-inline:6px}
   .mentor .mentorTrail,.mentor .mentorSub,.mentor .compose,.mentor .conversation{padding-inline:9px}
-  .mentor .accountInfo{font-size:11px}
+  .mentor .accountInfo{font-size:10.5px}
+  .mentor .accountInfo svg:last-child{display:none}
   .mentor .attachLine{gap:6px}
   .mentor .attachLine .attach{padding-inline:5px}
   .mentor .compose>small{font-size:11px}
   .mentor .composerTools .btn{height:27px;width:27px}
 }
-@container mentor (max-width:292px){
-  .mentor .mentorSwitch button{padding-inline:5px}
-  .mentor .mentorSwitch svg,.mentor .accountInfo svg:last-child,.mentor .attachLine .mini svg,.mentorSub span{display:none}
+@container mentor (max-width:312px){
+  .mentorBar{padding:6px 6px 5px;gap:3px}
+  .mentorSwitch{padding:2px}
+  .mentor .mentorSwitch button{padding-inline:4.5px;font-size:10.5px;height:24px}
+  .mentor .accountInfo svg:first-child{display:none}
+  .mentor .accountInfo span{max-width:68px}
+  .mentor .attachLine .mini svg,.mentorSub span{display:none}
   .mentor .attachLine .attach{padding-inline:3px}
   .mentor .composerBox{padding:6px}
   .mentor .mentorModels select{font-size:11px}

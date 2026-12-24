@@ -29,6 +29,7 @@ import {reply} from './core/coach.mjs'
 import {mentorStatus} from './core/mentor-status.mjs'
 import {mentorStore} from './core/mentor-store.mjs'
 import {draft,accept} from './core/author.mjs'
+import {createDesktopShortcut} from './core/shortcut.mjs'
 
 const port=Number(process.env.EDGELAB_PORT||17640)
 
@@ -64,7 +65,7 @@ function catalogInfo(){
 const notePattern=/^(?:code|interview|paper|reading|plan|source|lab):[a-zA-Z0-9_-]{1,58}(?::[a-zA-Z0-9_-]{1,12})?$/
 const fileKey=/^[A-Z0-9]{6,12}$/
 async function api(action,p,signal,emit) {
-  if(teamPreview&&(['mentor-send','coach','vs','vscode-extensions','vscode-extension-install','vscode-extension-uninstall','exp-hosts','exp-tree','exp-read','exp-write','exp-mkdir','exp-pick-dir','exp-exec','exp-install-key','exp-ops-config','exp-ops-pick','exp-ops-status','exp-ops-action','delete-lesson','zotero','device','gpu'].includes(action)||
+  if(teamPreview&&(['mentor-send','coach','vs','vscode-extensions','vscode-extension-install','vscode-extension-uninstall','create-shortcut','exp-hosts','exp-tree','exp-read','exp-write','exp-mkdir','exp-pick-dir','exp-exec','exp-install-key','exp-ops-config','exp-ops-pick','exp-ops-status','exp-ops-action','delete-lesson','zotero','device','gpu'].includes(action)||
     action==='draft'&&p.mode==='codex'||action==='organize'&&p.scope!=='local')){
     throw Error('协作预览已隔离外部操作。请改用本机练习和示例材料。')
   }
@@ -77,6 +78,7 @@ async function api(action,p,signal,emit) {
     case 'mentor-status':return mentorStatus(p)
     case 'mentor-library':return mentorStore.library(p,signal)
     case 'mentor-send':return mentorStore.send(p,signal,emit)
+    case 'create-shortcut':return createDesktopShortcut()
     case 'shutdown':{
       requireIt(p.stop===true)
       setTimeout(()=>{server.close(()=>process.exit(0))},180)

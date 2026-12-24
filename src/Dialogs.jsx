@@ -1,6 +1,6 @@
 import {useCatalog,useJournalState,usePracticeState,useNavigation} from './contexts'
 import {useEffect,useState} from 'react'
-import {AlertTriangle,Check,Compass,Cpu,History,Keyboard,Monitor,Play,Puzzle,RefreshCw,RotateCcw,Settings,ShieldCheck,Sparkles,Type} from 'lucide-react'
+import {AlertTriangle,Check,Compass,Cpu,ExternalLink,History,Keyboard,Monitor,Play,Puzzle,RefreshCw,RotateCcw,Settings,ShieldCheck,Sparkles,Type} from 'lucide-react'
 import {api,Btn,Busy,CopyButton,cx,dateLabel,display,Empty,Modal,Toggle} from './shared'
 import {CourseRail} from './features/workbench/CourseRail'
 import Coach from './Coach'
@@ -61,8 +61,18 @@ function HistoryBox({close}){
 export default function Dialogs(){
   const {data,lesson:l,refresh}=useCatalog()
   const {journal,settings,changeSettings}=useJournalState()
-  const {modal,openModal,theme,switchTheme,target}=useNavigation()
+  const {modal,openModal,theme,switchTheme,target,tell}=useNavigation()
   const {work}=usePracticeState()
+  const [shortcutBusy,setShortcutBusy]=useState(false)
+  const makeShortcut=async()=>{
+    setShortcutBusy(true)
+    try{
+      const r=await api('create-shortcut')
+      tell('已生成桌面快捷方式：'+(r.path||r.name||'EdgeLab'))
+    }catch(e){
+      tell(e.message||'未能创建桌面快捷方式','warn')
+    }finally{setShortcutBusy(false)}
+  }
   const close=()=>openModal(null)
   if(modal.startsWith('project:')&&data.catalog.projects.some(p=>p.id===modal.slice(8)))return <Workshop initialProject={modal.slice(8)} close={close}/>
   switch(modal){
@@ -112,6 +122,7 @@ export default function Dialogs(){
         <div><span><b>代码自动换行</b></span><Toggle label="自动换行" value={settings.wrap!==false} onChange={wrap=>changeSettings({wrap})}/></div>
         <div><span><b>减少界面动效</b></span><Toggle label="减少动效" value={settings.reduce} onChange={reduce=>changeSettings({reduce})}/></div>
         <div><span><b>默认显卡</b><small>只在你手动提交时连接</small></span><select value={settings.station||data.stations[0].id} onChange={e=>changeSettings({station:e.target.value})}>{data.stations.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+        <div><span><b>桌面快捷方式</b><small>在桌面生成 EdgeLab 启动图标（Windows .lnk / macOS .command / Linux .desktop），下次双击直开</small></span><Btn icon={ExternalLink} look="outline" busy={shortcutBusy} disabled={data.system.teamPreview} data-testid="create-shortcut-btn" onClick={makeShortcut}>生成桌面快捷方式</Btn></div>
         <div><span><b>EdgeLab {data.release} · 课程 {data.version}</b><small>{data.units.length} 章 · {data.lessons.length} 道题 · 含 {data.catalog.added} 道外部题目</small></span><Btn icon={RefreshCw} look="outline" onClick={refresh}>刷新课程包</Btn></div>
       </div>
       {data.catalog.errors.map(e=><p className="notice warn" key={e}>{e}</p>)}

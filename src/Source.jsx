@@ -1,10 +1,14 @@
 import {useCatalog,usePracticeState,useJournalState,useNavigation} from './contexts'
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Compass,Layers,Lightbulb,Maximize2,Minimize2,NotebookPen,Pencil,Plus,Search,Sparkles,Trash2,WrapText} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Compass,Layers,Lightbulb,Maximize2,MessageSquareText,Minimize2,NotebookPen,Pencil,Plus,Search,Sparkles,Trash2,WrapText,X,Zap} from 'lucide-react'
 import {Btn,clamp,CopyButton,CppIcon,cx,Drag,Inline,Label,Modal,Note,Switcher,two,useStored,Vs} from './shared'
 import Editor from './Editor'
+import Coach from './Coach'
 import {isBuiltinProject,useProjects} from './projectsStore'
 import {normalizeSourceDoc} from './blueprintData'
+
+const CONCISE_EXPLAIN_PROMPT='请用简短精炼的中文直接解释我选中的代码（总字数控制在 120–180 字，不要长篇铺垫）：\n1. 是什么意思（一句话核心作用）；\n2. 基本语法与关键参数；\n3. 怎么用（给 1 个 2–3 行的最小使用示例）。'
+const CONCISE_SYNTAX_PROMPT='请精炼拆解选中代码的基本语法与用法要点（控制在 150 字以内）：\n1. 关键语法结构与参数；\n2. 适用场景；\n3. 初学者最易踩的 1–2 个坑。'
 
 export const guide=[
   ["入口与调度","launch",121,128,"三个核如何串起来","多路输入 → 48 个输出","先读最后八行的主机调用示意。三次发射使用同一个流，先完成分路汇总，再更新缓存，最后从缓存计算输出。这份文件单独编译只生成设备端核。","有 7 路输入时，第一步会启动多少线程？","每块 32 个线程，7 个块共 224 个。缺失的路整块提前返回。","grid_size"],
@@ -27,7 +31,7 @@ export default function Source(){
   const {data,lesson:current}=useCatalog()
   const {work}=usePracticeState()
   const {settings}=useJournalState()
-  const {sourceRange,showRange,goLesson,go:goView,openModal,ask,addFrom,tell,view}=useNavigation()
+  const {sourceRange,showRange,goLesson,go:goView,openModal,addFrom,tell,view}=useNavigation()
   const {projects,active:proj,selectProject,updateActive}=useProjects()
 
   const projSources=proj.sources||[]
@@ -42,9 +46,16 @@ export default function Source(){
   const [form,setForm]=useState({filename:'core_kernel.hpp',language:'cpp',title:'',summary:'',code:'',secTitle:'',secDetail:'',secQ:'',secAnswer:''})
 
   // Built-in state
-  const [i,select]=useState(findStep(sourceRange[0])),[visible,show]=useState(false),[selected,choose]=useState(''),[full,expand]=useState(false)
+  const [i,select]=useState(findStep(sourceRange[0])),[visible,show]=useState(false),[selected,choose]=useState(''),[selInfo,setSelInfo]=useState(null),[selDismissed,setSelDismissed]=useState(false),[full,expand]=useState(false)
   const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
-  const [wide,adjust]=useStored('source-split',35),editor=useRef(null),host=useRef(null),active=useRef(null)
+  const [wide,adjust]=useStored('source-split',35),[quickProv,setQuickProv]=useStored('source-quick-provider','chatgpt')
+  const [mentorPreset,setMentorPreset]=useState(null),[pinnedSnippet,setPinnedSnippet]=useState(null)
+  const editor=useRef(null),host=useRef(null),active=useRef(null),codeWrap=useRef(null)
+  const handleSelect=(text,info)=>{
+    choose(text)
+    setSelInfo(text.trim()?info||null:null)
+    setSelDismissed(false)
+  }
 
   // Sync automatically whenever active project changes: custom projects stay isolated even when empty!
   const prevProjRef=useRef(proj.id+':'+projSources.length)
@@ -53,7 +64,7 @@ export default function Source(){
     if(sig===prevProjRef.current)return
     prevProjRef.current=sig
     if(!isBuiltinProject(proj)||projSources.length>0){
-      setSrcMode('project');setDocIdx(0);setPSecIdx(0);show(false);choose('')
+      setSrcMode('project');setDocIdx(0);setPSecIdx(0);show(false);choose('');setSelInfo(null);setPinnedSnippet(null)
     }else{
       setSrcMode('builtin')
     }
@@ -99,7 +110,7 @@ export default function Source(){
 
   const go=n=>{
     if(isProj){
-      if(projSections[n]){setPSecIdx(n);show(false);choose('')}
+      if(projSections[n]){setPSecIdx(n);show(false);choose('');setSelInfo(null);setPinnedSnippet(null)}
     }else if(guide[n]){
       showRange([guide[n].a,guide[n].b])
     }
@@ -151,11 +162,49 @@ export default function Source(){
     tell('已删除源码文档：'+activeDoc.title)
   }
 
-  const question=()=>ask('读懂 '+s.kernel,[`${isProj?proj.name:'SENSORLAB'} · ${isProj?activeDoc.filename:'stream.cu'} 行 ${s.a}–${s.b}`,s.title,selected?'选中的代码\n'+selected:exact,s.detail].join('\n'),{
-    scope:'source-'+(isProj?activeDoc.id+'-'+s.a:s.a),
-    lead:selected?'勾选“附上当前材料”，我可以解释所选片段。':'当前小节的源码已经准备好，可以追问底层原理或边界条件。',
-    suggestions:['像给初学者讲一样逐行解释','手算一个最小例子','可以试什么消融实验？']
-  })
+  const activeFile=isProj?activeDoc.filename:'stream.cu'
+  const activeLang=isProj?(activeDoc.language||'cpp'):'cpp'
+  const activeSnippet=selected.trim()?{
+    text:selected.trim(),
+    startLine:selInfo?.startLine||s.a,
+    endLine:selInfo?.endLine||s.b
+  }:pinnedSnippet
+  const mentorContext=useMemo(()=>{
+    if(activeSnippet){
+      const rangeLabel=activeSnippet.startLine===activeSnippet.endLine?'第 '+activeSnippet.startLine+' 行':'第 '+activeSnippet.startLine+'–'+activeSnippet.endLine+' 行'
+      return [
+        `${isProj?proj.name:'SENSORLAB'} · ${activeFile}（${rangeLabel} · ${s.title}）`,
+        '选中的代码：\n```'+activeLang+'\n'+activeSnippet.text.slice(0,2600)+'\n```'
+      ].join('\n')
+    }
+    return [`${isProj?proj.name:'SENSORLAB'} · ${activeFile} 行 ${s.a}–${s.b}`,s.title,'当前小节代码：\n```'+activeLang+'\n'+exact.slice(0,3200)+'\n```',s.detail].filter(Boolean).join('\n')
+  },[activeSnippet,isProj,proj.name,activeFile,activeLang,s.a,s.b,s.title,s.detail,exact])
+  const mentorScope='source-'+(isProj?activeDoc.id.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,28)+'-'+s.a:s.a)
+
+  const openSideMentor=({prompt='',autoSend=false,provider='',pinSelection=true}={})=>{
+    if(pinSelection&&selected.trim()){
+      setPinnedSnippet({text:selected.trim(),startLine:selInfo?.startLine||s.a,endLine:selInfo?.endLine||s.b})
+    }else if(!selected.trim()&&!pinSelection){
+      setPinnedSnippet(null)
+    }
+    if(full)expand(false)
+    if(wide<34)adjust(38)
+    change('mentor')
+    side('explain')
+    setSelDismissed(true)
+    if(prompt||provider){
+      setMentorPreset({seq:Date.now(),text:prompt,attach:true,autoSend,provider:provider||undefined})
+    }
+  }
+  const question=()=>openSideMentor({pinSelection:Boolean(selected.trim())})
+  const quickAsk=(prompt,autoSend=true)=>openSideMentor({prompt,autoSend,provider:quickProv,pinSelection:true})
+
+  const popoverTop=useMemo(()=>{
+    if(!selInfo)return 14
+    const hostH=codeWrap.current?.clientHeight||420
+    if(selInfo.top>=58)return clamp(selInfo.top-48,8,Math.max(8,hostH-58))
+    return clamp(selInfo.bottom+8,8,Math.max(8,hostH-58))
+  },[selInfo])
 
   return <div className={cx('sourcePage',full&&'fullSource','src-'+small)}>
     {!full&&<aside className="sourceRail scroll" data-testid="source-rail">
@@ -234,19 +283,43 @@ export default function Source(){
           </div>
         </header>
         <div className="pathLabel"><span>{isProj?proj.name:'SENSORLAB'}</span><ChevronRight size={13}/><span>{isProj?'project':'edge'}</span><ChevronRight size={13}/><span>{isProj?activeDoc.filename:'stream.cu'}</span><ChevronRight size={13}/><b>{s.title}</b><span className="push"/>{curRange[0]} – {curRange[1]}</div>
-        <Editor filename={isProj?('proj-'+activeDoc.id+'-'+activeDoc.filename):'stream.cu'} language={isProj?(activeDoc.language||'cpp'):'cpp'} handle={editor} readOnly value={codeText} wrap={wrap} font={settings.font||15} highlight={curRange} onSelection={choose}/>
-        <footer><span>{selected?'已选 '+selected.length+' 个字符':'可选中一段代码交给导师解释'}</span><span className="push"/>{selected&&<Btn onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转成练习</Btn>}{full&&current&&<Btn icon={ArrowLeft} data-testid="source-back-focus" onClick={()=>goView('learn')} title={'返回当前练习：'+current.title}>返回练习</Btn>}<CopyButton label="复制" text={selected||exact}/><Btn look="soft" icon={Sparkles} onClick={question}>问导师</Btn></footer>
+        <div className="sourceEditorWrap" ref={codeWrap}>
+          <Editor filename={isProj?('proj-'+activeDoc.id+'-'+activeDoc.filename):'stream.cu'} language={activeLang} handle={editor} readOnly value={codeText} wrap={wrap} font={settings.font||15} highlight={curRange} onSelection={handleSelect}/>
+          {selected.trim()&&!selDismissed&&<div className="srcQuickPop" data-testid="source-selection-popover" style={{top:popoverTop+'px'}}>
+            <span className="srcQuickMeta">{selInfo?(selInfo.startLine===selInfo.endLine?'L'+selInfo.startLine:'L'+selInfo.startLine+'–'+selInfo.endLine):'已选'} · {selected.trim().length} 字</span>
+            <select className="srcQuickEngine" aria-label="选择解读模型引擎" value={quickProv} onChange={e=>setQuickProv(e.target.value)}>
+              <option value="chatgpt">ChatGPT 聊天</option>
+              <option value="gemini">Gemini 反重力</option>
+              <option value="codex">Codex 工程</option>
+            </select>
+            <button type="button" className="srcQuickPrimary" data-testid="src-quick-explain" onClick={()=>quickAsk(CONCISE_EXPLAIN_PROMPT,true)}><Zap size={13}/>什么意思 / 怎么用</button>
+            <button type="button" className="srcQuickBtn" data-testid="src-quick-syntax" onClick={()=>quickAsk(CONCISE_SYNTAX_PROMPT,true)}>基本语法</button>
+            <button type="button" className="srcQuickBtn" data-testid="src-quick-draft" onClick={()=>quickAsk('',false)}><MessageSquareText size={13}/>侧栏问</button>
+            <button type="button" className="srcQuickBtn" onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转练习</button>
+            <button type="button" className="srcQuickClose" aria-label="关闭划选菜单" onClick={()=>setSelDismissed(true)}><X size={13}/></button>
+          </div>}
+        </div>
+        <footer><span>{selected?'已选 '+selected.length+' 个字符 · 可直接点击上方划选条精炼解读':'划选任意代码即可在侧栏精炼解释含义、基本语法与用法'}</span><span className="push"/>{selected&&<Btn onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转成练习</Btn>}{full&&current&&<Btn icon={ArrowLeft} data-testid="source-back-focus" onClick={()=>goView('learn')} title={'返回当前练习：'+current.title}>返回练习</Btn>}<CopyButton label="复制" text={selected||exact}/><Btn look="soft" icon={Sparkles} data-testid="source-ask-btn" onClick={question}>侧栏问导师</Btn></footer>
       </div>
       {!full&&<>
-        <Drag onMove={x=>{const r=host.current.getBoundingClientRect();adjust(clamp(100*(r.right-x)/r.width,26,54))}} reset={()=>adjust(35)}/>
-        <aside className="walkPanel">
-          <div className="walkTitle">
+        <Drag onMove={x=>{const r=host.current.getBoundingClientRect();adjust(clamp(100*(r.right-x)/r.width,26,56))}} reset={()=>adjust(35)}/>
+        <aside className={cx('walkPanel',tab==='mentor'&&'mentorMode')} data-testid="source-walk-panel">
+          {tab==='mentor'?<div className="walkMentorHead">
+            <Label color="accent">{activeFile}</Label>
+            <span className="walkMentorCtx">{activeSnippet?('已选 L'+activeSnippet.startLine+(activeSnippet.endLine!==activeSnippet.startLine?'–'+activeSnippet.endLine:'')+' · '+activeSnippet.text.length+' 字'):('第 '+s.a+'–'+s.b+' 行 · '+s.title)}</span>
+            <span className="push"/>
+            {activeSnippet&&!selected.trim()&&<button type="button" className="walkClearPin" onClick={()=>setPinnedSnippet(null)}>改看整节</button>}
+          </div>:<div className="walkTitle">
             <div className="row"><Label>{s.kernel}</Label><small>第 {s.a}–{s.b} 行</small><span className="push"/><small>{two(curIdx+1)} / {stepList.length}</small></div>
             <h2>{s.title}</h2>
             <div className="walkProgress">{stepList.map((v,k)=><button key={k} onClick={()=>go(k)} title={v.title} className={cx(k===curIdx&&'active',k<curIdx&&'before')}/>)}</div>
+          </div>}
+          <div data-testid="tab-strip" className="tabRow">
+            <button className={cx(tab==='guide'&&'active')} onClick={()=>change('guide')}><BookOpen size={15}/>分步导读</button>
+            <button className={cx(tab==='notes'&&'active')} onClick={()=>change('notes')}><NotebookPen size={15}/>源码笔记</button>
+            <button className={cx(tab==='mentor'&&'active')} data-testid="source-mentor-tab" onClick={()=>change('mentor')}><Sparkles size={15}/>导师精讲</button>
           </div>
-          <div data-testid="tab-strip" className="tabRow"><button className={cx(tab==='guide'&&'active')} onClick={()=>change('guide')}><BookOpen size={15}/>分步导读</button><button className={cx(tab==='notes'&&'active')} onClick={()=>change('notes')}><NotebookPen size={15}/>源码笔记</button></div>
-          <div className="walkBody scroll" key={(isProj?activeDoc.id:'b')+'-'+s.a}>
+          {tab!=='mentor'&&<div className="walkBody scroll" key={(isProj?activeDoc.id:'b')+'-'+s.a}>
             {tab==='guide'?<>
               {s.shape&&<div className="shapeBlock"><Layers size={16}/>{s.shape}</div>}
               <p><Inline>{s.detail}</Inline></p>
@@ -255,10 +328,26 @@ export default function Source(){
                 {visible?<p className="answer">{s.answer}</p>:<Btn onClick={()=>show(true)} look="outline">核对理解</Btn>}</div>}
               {current&&current.id!==s.lesson&&<button className="goLink backLink" data-testid="source-return" onClick={()=>goView('learn')}><ArrowLeft size={18}/><span><small>返回刚才的练习（保持原路线）</small><b>{current.title}</b></span><ArrowRight size={16}/></button>}
               {lesson&&<button className="goLink" onClick={()=>goLesson(s.lesson)}><Code2 size={18}/><span><small>{current?.id===s.lesson?'返回当前练习':'本节对应端侧练习'}</small><b>{lesson.title}</b></span><ArrowRight size={16}/></button>}
-              <Btn className="askSrc" icon={Sparkles} onClick={question}>请导师再展开讲讲</Btn>
+              <Btn className="askSrc" icon={Sparkles} onClick={question}>在侧栏请导师精讲</Btn>
             </>:<Note id={'source:'+(isProj?activeDoc.id.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,24)+':'+s.a:s.a)} placeholder={'用自己的话解释「'+s.title+'」…'}/>}
+          </div>}
+          <div className="walkCoachSlot" data-testid="source-mentor-panel" hidden={tab!=='mentor'}>
+            <Coach
+              role="mentor"
+              scope={mentorScope}
+              visible={tab==='mentor'&&!full&&view==='source'}
+              context={mentorContext}
+              defaultAttach
+              preset={mentorPreset}
+              lead={activeSnippet?'已锁定你选中的代码片段。可在上方切换 ChatGPT（聊天）/ Codex / Gemini（反重力）并在下方选模型。':'对照左侧源码直接提问，或在左侧划选任意代码行一键获取精炼解释。'}
+              suggestions={[
+                '用 150 字精炼讲清这段代码是什么意思、基本语法和怎么用',
+                '拆解这里最关键的参数和 3 行最小使用示例',
+                '这段代码在工程里最容易踩什么坑？'
+              ]}
+            />
           </div>
-          <footer><Btn icon={ChevronLeft} disabled={!curIdx} onClick={()=>go(curIdx-1)}>上一节</Btn><span className="push"/>{curIdx===stepList.length-1?<Btn look="primary" onClick={()=>goLesson(isProj&&proj.lessonIds?.[0]?proj.lessonIds[0]:'warp_lane')}>去做练习</Btn>:<Btn look="outline" onClick={()=>go(curIdx+1)}>下一节<ChevronRight size={14}/></Btn>}</footer>
+          {tab!=='mentor'&&<footer><Btn icon={ChevronLeft} disabled={!curIdx} onClick={()=>go(curIdx-1)}>上一节</Btn><span className="push"/>{curIdx===stepList.length-1?<Btn look="primary" onClick={()=>goLesson(isProj&&proj.lessonIds?.[0]?proj.lessonIds[0]:'warp_lane')}>去做练习</Btn>:<Btn look="outline" onClick={()=>go(curIdx+1)}>下一节<ChevronRight size={14}/></Btn>}</footer>}
         </aside>
       </>}
     </section>}

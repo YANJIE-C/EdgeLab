@@ -12,6 +12,7 @@ set -euo pipefail
 FULL=0
 WITH_VSCODE=0
 WITH_ZOTERO=0
+NO_SHORTCUT=0
 NO_START=0
 DRY_RUN=0
 TARGET_DIR="${EDGELAB_DIR:-EdgeLab}"
@@ -22,6 +23,7 @@ for arg in "$@"; do
     --full) FULL=1; WITH_VSCODE=1; WITH_ZOTERO=1 ;;
     --with-vscode) WITH_VSCODE=1 ;;
     --with-zotero) WITH_ZOTERO=1 ;;
+    --no-shortcut) NO_SHORTCUT=1 ;;
     --no-start) NO_START=1 ;;
     --dry-run) DRY_RUN=1 ;;
     *) echo "Unknown option: $arg"; exit 2 ;;
@@ -35,9 +37,9 @@ warn() { printf '  [!]  %s\n' "$1"; }
 echo "============================================================"
 echo "  EdgeLab 一键部署工具 ($(uname -s))"
 if [ "$FULL" -eq 1 ]; then
-  echo "  模式：完全体（核心 + VS Code 插件 + Zotero 桥接指引）"
+  echo "  模式：完全体（核心 + VS Code 插件 + Zotero 桥接指引 + 桌面快捷方式）"
 else
-  echo "  模式：精简极速版（仅需 Node.js >= 20，零外置工具即可运行）"
+  echo "  模式：精简极速版（仅需 Node.js >= 20，零外置工具即可运行 + 桌面快捷方式）"
 fi
 echo "============================================================"
 
@@ -116,8 +118,8 @@ else
   ok "依赖安装与前端构建完成！"
 fi
 
-# 4. Optional VS Code & Zotero
-step "4/4 可选生态与插件配置"
+# 4. Optional VS Code, Zotero & Desktop Shortcut
+step "4/4 可选生态与桌面快捷方式"
 if [ "$WITH_VSCODE" -eq 1 ]; then
   if ! command -v code >/dev/null 2>&1 && [ "$(uname -s)" = "Darwin" ] && command -v brew >/dev/null 2>&1; then
     [ "$DRY_RUN" -eq 1 ] && ok "[DryRun] brew install --cask visual-studio-code" || brew install --cask visual-studio-code || true
@@ -147,6 +149,19 @@ if [ "$WITH_ZOTERO" -eq 1 ]; then
   ok "内置 Zotero 桥接插件位于：plugins/zotero/EdgeLab-for-Zotero-1.2.1.xpi"
   echo "  -> Zotero 开启本地 API：设置 -> 高级 -> 允许此计算机上的其他应用程序与 Zotero 通信"
   echo "  -> 安装插件：工具 -> 插件 -> Install Add-on From File -> 选择上述 .xpi"
+fi
+
+if [ "$NO_SHORTCUT" -eq 0 ]; then
+  if [ "$DRY_RUN" -eq 1 ]; then
+    ok "[DryRun] 创建桌面快捷方式（macOS: ~/Desktop/EdgeLab.command · Linux: ~/Desktop/EdgeLab.desktop）"
+  else
+    SHORTCUT_PATH="$(node -e "import('./core/shortcut.mjs').then(m=>m.createDesktopShortcut()).then(r=>console.log(r.path)).catch(()=>{})" 2>/dev/null || true)"
+    if [ -n "$SHORTCUT_PATH" ]; then
+      ok "已创建桌面快捷方式：$SHORTCUT_PATH"
+    else
+      warn "桌面快捷方式跳过（可稍后在 EdgeLab 设置 -> 生成桌面快捷方式 中一键创建）。"
+    fi
+  fi
 fi
 
 if [ "$DRY_RUN" -eq 1 ]; then

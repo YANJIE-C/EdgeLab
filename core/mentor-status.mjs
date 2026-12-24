@@ -5,12 +5,13 @@ import {capture} from './child.mjs'
 import {codex,home} from './paths.mjs'
 import {withCodex,mentorEnv,mentorIssue} from './codex-pipe.mjs'
 
-const providers=['codex','gemini']
+const providers=['codex','chatgpt','gemini']
 export function requireProvider(name){
-  if(!providers.includes(name))throw Error('请先选择 Codex 或 Gemini。')
+  if(!providers.includes(name))throw Error('请先选择 ChatGPT、Codex 或 Gemini。')
   return name
 }
 const cache=new Map(),inflight=new Map()
+let codexRawTask=null,codexRawAt=0,codexRawData=null
 const ttl=3*60*1000
 const isFile=x=>x&&existsSync(x)
 const tool=(exe,args,timeout=30000)=>capture(exe,args,'',{cwd:tmpdir(),env:mentorEnv(),timeout,limit:1200000})
@@ -71,6 +72,12 @@ export function codexModels(list){
     return {id,label:(x.displayName||id).slice(0,110),default:!!x.isDefault,efforts,effort:efforts.includes(x.defaultReasoningEffort)?x.defaultReasoningEffort:efforts[0]||''}
   })
 }
+export function chatModels(list){
+  return codexModels(list).map(m=>({
+    ...m,
+    effort:m.efforts.includes('low')?'low':m.efforts.includes('minimal')?'minimal':m.efforts[0]||m.effort
+  }))
+}
 export function geminiModels(lines){
   const found=new Map()
   for(const line of lines.split(/\r?\n/)){
@@ -80,8 +87,10 @@ export function geminiModels(lines){
   }
   return [...found.values()]
 }
-async function readCodex(exe){
-  return withCodex(exe,async(send,init)=>{
+async function readCodexRaw(exe,force=false){
+  if(!force&&codexRawData&&Date.now()-codexRawAt<15000)return codexRawData
+  if(codexRawTask)return codexRawTask
+  codexRawTask=withCodex(exe,async(send,init)=>{
     const auth=await send('account/read',{refreshToken:false})
     const logged=auth.account?.type==='chatgpt'
     const list=[]
@@ -91,8 +100,15 @@ async function readCodex(exe){
       list.push(...page.data);cursor=page.nextCursor
     }while(cursor&&list.length<500)
     const quota=logged?codexQuota(await send('account/rateLimits/read').catch(()=>null)):[]
-    return {cli:cliVersion(init.userAgent),logged,models:codexModels(list),quota}
-  })
+    const result={cli:cliVersion(init.userAgent),logged,list,quota}
+    codexRawData=result;codexRawAt=Date.now()
+    return result
+  }).finally(()=>{codexRawTask=null})
+  return codexRawTask
+}
+async function readCodex(exe,isChat=false,force=false){
+  const raw=await readCodexRaw(exe,force)
+  return {cli:raw.cli,logged:raw.logged,models:isChat?chatModels(raw.list):codexModels(raw.list),quota:raw.quota}
 }
 async function readGemini(exe){
   if(!exe)throw Error('未找到 agy。请在 EdgeLab 本地工具目录安装 Antigravity CLI。')
@@ -109,23 +125,24 @@ async function readGemini(exe){
   return {cli,logged,models,quota}
 }
 const unavailable=(provider,message)=>({provider,logged:false,available:false,models:[],quota:[],at:Date.now(),message})
-async function inspect(provider){
+async function inspect(provider,force=false){
   const old=cache.get(provider)
+  const isOpenAi=provider==='codex'||provider==='chatgpt'
   const info=await desktopInfo()
   const bundled=info.bundle&&join(info.bundle,'app/resources/codex.exe')
-  const exe=(provider==='codex'?[process.env.EDGELAB_CODEX,bundled,codex]:
+  const exe=(isOpenAi?[process.env.EDGELAB_CODEX,bundled,codex]:
     [process.env.EDGELAB_AGY,join(home,'tools/agy/agy.exe')]).find(isFile)
-  const app=info[provider]||'',pending=provider==='gemini'?info.pending||'':''
+  const app=info[isOpenAi?'codex':'gemini']||'',pending=provider==='gemini'?info.pending||'':''
   let state
   try{
-    const details=await (provider==='codex'?readCodex:readGemini)(exe)
+    const details=await (isOpenAi?readCodex(exe,provider==='chatgpt',force):readGemini(exe))
     const {logged,models,quota}=details
     const available=logged&&!!models.length
-    const message=!logged?(provider==='codex'?'请使用 ChatGPT 账号登录 Codex。':'请先在本机 agy 中登录 Gemini。'):
+    const message=!logged?(provider==='chatgpt'?'请先用 ChatGPT 账号登录本机桌面端。':provider==='codex'?'请使用 ChatGPT 账号登录 Codex。':'请先在本机 agy 中登录 Gemini。'):
       !models.length?'没有找到可用的聊天模型。':!quota.length?'暂时读不到额度，仍可选择模型。':''
     state={provider,...details,available,message,at:Date.now()}
   }catch(e){
-    const label=provider==='codex'?'Codex':'Gemini'
+    const label=provider==='chatgpt'?'ChatGPT':provider==='codex'?'Codex':'Gemini'
     const message=/[\u4e00-\u9fa5]/.test(e.message)?e.message:mentorIssue(e.message,label)
     state=unavailable(provider,message)
     if(old?.state.models.length)state={...old.state,stale:true,available:false,message,failedAt:Date.now()}
@@ -140,7 +157,7 @@ export function mentorStatus({provider,refresh=false}){
   if(inflight.has(provider))return inflight.get(provider)
   const prev=cache.get(provider)
   if(prev&&!refresh&&Date.now()-prev.updated<(prev.state.available?ttl:25000))return prev.state
-  const job=inspect(provider).finally(()=>inflight.delete(provider))
+  const job=inspect(provider,refresh).finally(()=>inflight.delete(provider))
   inflight.set(provider,job)
   return job
 }
@@ -154,6 +171,10 @@ export async function getSession(provider,model,effort){
   return {exe,model:selected.id,effort:effort||selected.effort}
 }
 export function invalidateMentor(provider){
-  const value=cache.get(provider)
-  if(value)value.updated=0
+  const targets=(provider==='codex'||provider==='chatgpt')?['codex','chatgpt']:[provider]
+  if(provider==='codex'||provider==='chatgpt')codexRawAt=0
+  for(const key of targets){
+    const value=cache.get(key)
+    if(value)value.updated=0
+  }
 }

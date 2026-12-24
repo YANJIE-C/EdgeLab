@@ -72,23 +72,25 @@ export async function setupDesk({exe,gemini,createGemini=false}){
   atomic(meta,JSON.stringify(r,null,2),true)
   return {codex:!!r.codex,gemini:!!r.gemini}
 }
+const bindKey=provider=>provider==='chatgpt'?'codex':provider
 export async function createDedicated(project,session,signal){
   const {id,name,provider}=project
-  if(!uuid(id)||!deskBinding()[provider]||process.env.EDGELAB_NO_MENTOR_SYNC==='1')throw Error('请先连接导师专用项目。')
+  const bKey=bindKey(provider)
+  if(!uuid(id)||!deskBinding()[bKey]||process.env.EDGELAB_NO_MENTOR_SYNC==='1')throw Error('请先连接导师专用项目。')
   const cwd=join(deskRoot,id)
   prepare(deskRoot);prepare(cwd)
   const label='EdgeLab · '+name
-  if(provider==='codex')return createCodex(session.exe,cwd,label,id,signal)
+  if(bKey==='codex')return createCodex(session.exe,cwd,label,id,signal)
   // Follow the local project format only after validating the existing, user-bound project on this machine.
   verifyAg(deskBinding().gemini,deskRoot)
   return newAgProject(cwd,label,id)
 }
 export function targetOf(project){
-  const r=deskBinding()
-  if(!uuid(project.id)||!r[project.provider])throw Error('请先完成本机导师项目的关联。')
+  const r=deskBinding(),bKey=bindKey(project.provider)
+  if(!uuid(project.id)||!r[bKey])throw Error('请先完成本机导师项目的关联。')
   const cwd=project.nativeId?join(deskRoot,project.id):deskRoot
   if(!existsSync(cwd)||!same(realpathSync.native(cwd),cwd)||lstatSync(cwd).isSymbolicLink())throw Error('导师专用目录已变化，请检查项目。')
-  const id=project.nativeId||r[project.provider],key=project.nativeId?project.id:r.key
+  const id=project.nativeId||r[bKey],key=project.nativeId?project.id:r.key
   if(project.provider==='gemini'){
     if(project.nativeId&&id!==project.id)throw Error('项目关联异常。')
     verifyAg(id,cwd)

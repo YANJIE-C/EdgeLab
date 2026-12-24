@@ -1,7 +1,9 @@
 ﻿param(
   [switch] $NoWindow,
   [switch] $Stop,
-  [switch] $InstallShortcut
+  [switch] $InstallShortcut,
+  [string] $ShortcutDir = '',
+  [string] $ShortcutName = 'EdgeLab'
 )
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -19,16 +21,24 @@ function Get-EdgeLabStatus {
 }
 try {
   if ($InstallShortcut) {
-    $desktop = [Environment]::GetFolderPath('Desktop')
-    $linkFile = Join-Path $desktop 'EdgeLab 端侧推理实训台.lnk'
+    $desktop = if ($ShortcutDir) { [IO.Path]::GetFullPath($ShortcutDir) } else { [Environment]::GetFolderPath('Desktop') }
+    if (-not (Test-Path -LiteralPath $desktop)) { $null = New-Item -ItemType Directory -Force -Path $desktop }
+    $linkFile = Join-Path $desktop ($ShortcutName + '.lnk')
     $shell = New-Object -ComObject WScript.Shell
+    if (Test-Path -LiteralPath $linkFile) {
+      $existing = $shell.CreateShortcut($linkFile)
+      if ($existing.WorkingDirectory -and ($existing.WorkingDirectory.TrimEnd('\') -ine $root.TrimEnd('\'))) {
+        $leaf = Split-Path -Leaf $root
+        $linkFile = Join-Path $desktop ("$ShortcutName ($leaf).lnk")
+      }
+    }
     $shortcut = $shell.CreateShortcut($linkFile)
-    if ((Test-Path -LiteralPath $linkFile) -and $shortcut.WorkingDirectory -ne $root) { throw '桌面已有同名快捷方式，请保留它并使用项目目录中的 EdgeLab.cmd。' }
     $shortcut.TargetPath = $pwsh
-    $shortcut.Arguments = '-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $PSCommandPath + '"'
+    $shortcut.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '"'
     $shortcut.WorkingDirectory = $root
-    $shortcut.Description = 'EdgeLab · C++ 练习、SENSORLAB 源码、端侧实验、论文与面试'
-    $shortcut.IconLocation = (Join-Path $root 'assets\EdgeLab.ico') + ',0'
+    $shortcut.Description = 'EdgeLab · 多工科实训、源码精读、实验台、论文与面试工作台'
+    $icon = Join-Path $root 'assets\EdgeLab.ico'
+    if (Test-Path -LiteralPath $icon) { $shortcut.IconLocation = $icon + ',0' }
     $shortcut.Save()
     Write-Output $linkFile
     return

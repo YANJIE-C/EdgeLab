@@ -25,7 +25,7 @@ EdgeLab 是一套面向研究生与工程开发者的**本地优先（Local-Firs
 
 #### 1. Windows（PowerShell 5.1 / 7 通用）
 
-**① 极速精简开箱版（零多余软件，自动检测 Node.js、克隆、构建并启动）：**
+**① 极速精简开箱版（零多余软件，自动检测 Node.js、克隆、构建、生成桌面快捷方式并启动）：**
 ```powershell
 irm https://raw.githubusercontent.com/YANJIE-C/EdgeLab/main/scripts/setup.ps1 | iex
 ```
@@ -36,8 +36,8 @@ git clone https://github.com/YANJIE-C/EdgeLab.git
 cd EdgeLab
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup.ps1 -Full
 ```
-> 也可以按需组合开关：`-WithVSCode`、`-WithZotero`、`-WithGemini`、`-Shortcut`、`-NoStart`、`-DryRun`。  
-> 部署完成后，以后双击根目录 [`EdgeLab.cmd`](EdgeLab.cmd) 或桌面快捷方式即可秒开 `http://127.0.0.1:17640/`，双击 [`Stop-EdgeLab.cmd`](Stop-EdgeLab.cmd) 停止。
+> 也可以按需组合开关：`-WithVSCode`、`-WithZotero`、`-WithGemini`、`-NoShortcut`、`-NoStart`、`-DryRun`。  
+> 一键部署默认自动生成桌面快捷方式（`EdgeLab.lnk`）；如果是手动克隆，也可以随时双击根目录 [`Create-Shortcut.cmd`](Create-Shortcut.cmd) 或在软件内 **个性化设置 → 生成桌面快捷方式** 一键生成。以后双击桌面快捷方式或 [`EdgeLab.cmd`](EdgeLab.cmd) 即可秒开 `http://127.0.0.1:17640/`，双击 [`Stop-EdgeLab.cmd`](Stop-EdgeLab.cmd) 停止。
 
 #### 2. macOS / Linux
 
@@ -95,7 +95,7 @@ npm run doctor -- --json # 给 Codex / Gemini / 脚本使用的 JSON 诊断
 - **双屏 / 多屏多窗口并行**：点击左侧活动栏 **双栏分屏图标**，可一键以 **独立窗口（适合拖到副屏）** 或 **新标签页** 同时打开 2 个、3 个或更多 EdgeLab 页面（例如主屏读论文、副屏跑实验，或双窗口对照两台服务器），主题、字体与进度自动同步。
 - **多项目研究方向与 AI 重构工作台**：点击左侧活动栏 **指南针图标** 可自定义目标导向、计划周期与每日投入时长，并调用本机 Codex / Gemini 一键重构计划或生成可编译核验的 C++17 实训题 JSON。
 - **全局排版系统（`Aa`）**：白天白红 / 夜晚黑蓝双主题 + 全局字体（思源黑体/思源宋体/华文中宋/宋体/微软雅黑/自定义本机字体）、字号缩放与 5 档字重粗细调节，代码编辑器实时同步。
-- **AI 模型角色分配**：在「个性化设置」中可分别指定 **学习导师**、**方向与计划重构**、**实验报告与可视化** 的默认引擎（Codex / Gemini）与具体模型，也可在各工作台内随时临时切换。
+- **AI 模型角色分配与三引擎导师**：内置 **ChatGPT（聊天模式，精炼直答）**、**Codex（工程深度分析）** 与 **Gemini（Antigravity 反重力）** 三引擎自由切换，源码精读支持**侧栏导师精讲**与**划选代码即出精炼解释**；在「个性化设置」中可分别为 **学习导师**、**方向与计划重构**、**实验报告与可视化** 指定默认引擎与具体模型，也可一键**生成桌面快捷方式**。
 
 ---
 

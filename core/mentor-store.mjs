@@ -24,7 +24,7 @@ const checkScope=v=>{
 }
 function load(file){
   if(!existsSync(file)){
-    const fresh={schema:1,rev:0,projects:['codex','gemini'].map(p=>projectRecord(p,deskName)),chats:[]}
+    const fresh={schema:1,rev:0,projects:['codex','chatgpt','gemini'].map(p=>projectRecord(p,deskName)),chats:[]}
     atomic(file,JSON.stringify(fresh))
     return fresh
   }
@@ -33,6 +33,9 @@ function load(file){
     must(doc.schema===1&&Number.isSafeInteger(doc.rev)&&Array.isArray(doc.projects)&&Array.isArray(doc.chats))
     for(const p of doc.projects){must(uuid(p.id));requireProvider(p.provider)}
     for(const c of doc.chats)must(uuid(c.id)&&doc.projects.some(p=>p.id===c.projectId)&&Array.isArray(c.messages))
+    if(!doc.projects.some(p=>p.provider==='chatgpt')){
+      doc.projects.push(projectRecord('chatgpt',deskName))
+    }
     return doc
   }catch{throw Error('导师记录暂时无法读取，已保留原文件和备份。')}
 }
@@ -73,7 +76,8 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
     const q=typeof p.query==='string'?p.query.trim().toLocaleLowerCase().slice(0,100):''
     const matches=t=>!q||t.title.toLocaleLowerCase().includes(q)||t.messages.some(m=>m.text.toLocaleLowerCase().includes(q))
     let connected=false
-    try{connected=!!bridge()[p.provider]}catch{}
+    const bKey=p.provider==='chatgpt'?'codex':p.provider
+    try{connected=!!bridge()[bKey]}catch{}
     return {projects:projects.map(describe),chats:chats.map(t=>({...card(t),match:matches(t),busy:busy.has(t.id)})),rev:d.rev,connected,added}
   }
   const update=(p,fn)=>{
