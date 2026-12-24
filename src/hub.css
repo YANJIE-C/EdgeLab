@@ -30,7 +30,7 @@
 .dailyTip{margin-top:14px;color:var(--gold);font-size:13px}
 .dailyTip summary{cursor:pointer}.dailyTip ol{padding:8px 18px;line-height:1.7;color:var(--bodytext)}
 .hubInput{margin-top:16px;padding:0 13px;height:44px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface-rail);color:var(--dim)}
-.hubInput:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px #53dfbb13}
+.hubInput:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .hubInput input[type=search]{height:100%;border:none;flex:1;min-width:0;background:transparent;font:14px var(--font);margin:0;padding:0;color:var(--text);box-shadow:none;outline:none}
 .hubInput kbd{font-size:11px}
 .hubTags,.hubNotes{padding:12px 1px 11px}

@@ -80,7 +80,7 @@ function Application({initial}){
   const toggleAssist=()=>assist?setAssist(null):showAssist()
   useLayoutEffect(()=>{
     document.documentElement.dataset.theme=theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='light'?'#eef1f6':'#0d0f14')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='light'?'#ffffff':'#06080c')
   },[theme])
   const pin=async key=>{
     try{setSaved((await api('pin',{key,value:!saved.includes(key)})).saved)}catch(e){tell(e.message,'warn')}

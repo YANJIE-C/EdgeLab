@@ -30,7 +30,7 @@
 .fileMobile{display:none}
 .fileStart{flex:1;display:flex;background:radial-gradient(ellipse at 90% 15%,var(--surface-hover),transparent 60%),var(--surface-rail)}
 .fileIntro{max-width:810px;width:100%;padding:50px clamp(24px,4.5vw,80px);margin:auto}
-.codeGlyph{display:grid;place-items:center;width:56px;height:56px;border-radius:15px;color:var(--accent);background:linear-gradient(120deg,var(--accent-soft),var(--surface-hover));box-shadow:inset 0 0 0 1px #365851;margin-bottom:19px}
+.codeGlyph{display:grid;place-items:center;width:56px;height:56px;border-radius:15px;color:var(--accent);background:linear-gradient(120deg,var(--accent-soft),var(--surface-hover));box-shadow:inset 0 0 0 1px var(--accent-line);margin-bottom:19px}
 .fileIntro h1{letter-spacing:1px;font-size:26px}
 .fileIntro>p{color:var(--text-body);font-size:14px;margin-top:7px;overflow-wrap:anywhere}
 .fileQuick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:26px 0}

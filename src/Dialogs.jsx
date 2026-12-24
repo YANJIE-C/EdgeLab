@@ -91,10 +91,10 @@ export default function Dialogs(){
     case 'settings':return <Modal title="个性化设置" onClose={close} icon={Settings} foot={<><Btn icon={RotateCcw} onClick={()=>changeSettings({font:16,wrap:true,reduce:false,fold:false,split:46,bottom:43})}>恢复布局</Btn><div className="push"/><Btn onClick={close} look="primary">完成</Btn></>}>
       <div data-testid="settings-list" className="settingsRows">
         <div><span><b>帮助与快捷键</b></span><Btn icon={Keyboard} onClick={()=>openModal('help')}>查看说明</Btn></div>
-        <div><span><b>浅色主题</b><small>同步切换编辑器、推演图和侧栏</small></span><Toggle label="浅色主题" value={theme==='light'} onChange={switchTheme}/></div>
+        <div><span><b>浅色主题</b><small>白天白红 · 夜晚黑蓝，同步切换编辑器、推演图与图标</small></span><Toggle label="浅色主题" value={theme==='light'} onChange={switchTheme}/></div>
         <div><span><b>学习工具</b><small>今日安排、加练和跨课程笔记</small></span><Btn onClick={()=>openModal('today')}>今日训练</Btn><Btn onClick={()=>openModal('workshop')}>加课</Btn></div>
         <div><span><b>编辑器字号</b><small>Consolas · 与 VS Code 使用相同的等宽字体</small></span><input aria-label="字号" type="range" className="settingRange" min="12" max="24" value={settings.font||16} onChange={e=>changeSettings({font:+e.target.value})}/><b>{settings.font||16}</b></div>
-        <div><span><b>VS Code 工作区</b><small>{data.system.updatePending?'有待完成的更新。可在已打开的编辑器中选择「文件 → 从文件打开工作区」。':'在 VS Code 中用「文件 → 从文件打开工作区」粘贴路径。'}</small></span><CopyButton look="outline" label="复制路径" text={data.system.workspace}/></div>
+        <div><span><b>VS Code 工作区</b><small>{data.system.updatePending?'有待完成的更新。可在已打开的编辑器中选择「文件 → 从文件打开工作区」。':'点击「VS Code」会调用本机 VS Code 与已装插件；首次打开请先信任工作区，保存后自动同步回实训台。'}</small></span><CopyButton look="outline" label="复制路径" text={data.system.workspace}/></div>
         <div><span><b>代码自动换行</b></span><Toggle label="自动换行" value={settings.wrap!==false} onChange={wrap=>changeSettings({wrap})}/></div>
         <div><span><b>减少界面动效</b></span><Toggle label="减少动效" value={settings.reduce} onChange={reduce=>changeSettings({reduce})}/></div>
         <div><span><b>默认显卡</b><small>只在你手动提交时连接</small></span><select value={settings.station||data.stations[0].id} onChange={e=>changeSettings({station:e.target.value})}>{data.stations.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>

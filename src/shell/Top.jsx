@@ -1,10 +1,11 @@
 import {useCatalog,useJournalState,useNavigation} from '../contexts'
-import {BarChart3,BookOpen,CalendarCheck2,Search,CheckCheck,CircleAlert,FileCode2,FlaskConical,FolderCode,HardDrive,Keyboard,Plus,LoaderCircle,MessagesSquare,PanelsTopLeft,Save,Settings,Sun,Moon,PanelLeft,ChevronRight,ChevronLeft,Sparkles} from 'lucide-react'
+import {BarChart3,CalendarCheck2,Search,CheckCheck,CircleAlert,HardDrive,Keyboard,Plus,LoaderCircle,Save,Settings,Sun,Moon,PanelLeft,ChevronRight,ChevronLeft,Sparkles} from 'lucide-react'
+import {WorkbenchIcon,KernelIcon,LabIcon,PapersIcon,InterviewIcon,FilesIcon} from './Icons'
 import {Btn,cx,Mark,two} from '../shared'
 import {trackId} from '../tracks'
 
 // Preserve the original Alt+1…6 order, including Interview on 5 and Files on 6.
-export const views=[['learn','实训台',PanelsTopLeft],['source','源码精读',FileCode2],['lab','实验室',FlaskConical],['papers','论文库',BookOpen],['interview','面试训练',MessagesSquare],['files','代码库',FolderCode]]
+export const views=[['learn','实训台',WorkbenchIcon],['source','源码精读',KernelIcon],['lab','实验室',LabIcon],['papers','论文库',PapersIcon],['interview','面试训练',InterviewIcon],['files','代码库',FilesIcon]]
 const status={
   saved:[CheckCheck,'已保存'],saving:[LoaderCircle,'保存中'],editing:[Save,'待保存'],error:[CircleAlert,'保存失败'],conflict:[CircleAlert,'版本冲突'],ready:[HardDrive,'本地模式']
 }

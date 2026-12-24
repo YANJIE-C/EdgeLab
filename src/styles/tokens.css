@@ -1,88 +1,89 @@
 /* ==========================================================================
-   EdgeLab studio · adapted from the Gemini design preview
-   Single source of truth for colors, typography, spacing, radius, and motion.
+   EdgeLab studio · Precision Dual-Identity Theme System
+   Night (:root): Obsidian Black + Electric Cobalt Blue
+   Day ([data-theme="light"]): Swiss Porcelain White + Precision Crimson Red
    ========================================================================== */
 
 :root {
   color-scheme: dark;
 
-  /* --- Neutral Surface Elevation Ladder (Calm Graphite) --- */
-  --surface-base: #0d0f14;
-  --surface-editor: #10131a;
-  --surface-rail: #12161f;
-  --surface-canvas: #161a24;
-  --surface-elevated: #1c212e;
-  --surface-hover: #232938;
-  --surface-active: #2a3142;
+  /* --- Night Surface Elevation Ladder (Obsidian Black -> Deep Navy Lift) --- */
+  --surface-base: #06080c;
+  --surface-editor: #0a0d14;
+  --surface-rail: #0c1018;
+  --surface-canvas: #101520;
+  --surface-elevated: #151c2b;
+  --surface-hover: #1c2538;
+  --surface-active: #24304a;
 
-  /* --- Opacity-based Hairline Borders --- */
-  --border-hair: rgba(255, 255, 255, 0.06);
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-default: rgba(255, 255, 255, 0.14);
-  --border-strong: rgba(255, 255, 255, 0.22);
-  --border-focus: rgba(45, 212, 191, 0.55);
+  /* --- Cool Architectural Hairline Borders --- */
+  --border-hair: rgba(148, 184, 255, 0.07);
+  --border-subtle: rgba(148, 184, 255, 0.11);
+  --border-default: rgba(148, 184, 255, 0.17);
+  --border-strong: rgba(148, 184, 255, 0.28);
+  --border-focus: rgba(77, 151, 255, 0.62);
 
-  /* --- High-Readability Neutral Text Ramp (WCAG AA+) --- */
-  --text-primary: #f1f5f9;
-  --text-body: #cbd5e1;
-  --text-secondary: #94a3b8;
-  --text-muted: #92a1b8;
-  --text-disabled: #526077;
+  /* --- High-Contrast Neutral Text Ramp (WCAG AA+) --- */
+  --text-primary: #f3f7ff;
+  --text-body: #d3ddf0;
+  --text-secondary: #8ea1c2;
+  --text-muted: #7c90b2;
+  --text-disabled: #495875;
 
-  /* --- Strict Semantic Accents --- */
-  --accent: #2dd4bf;
-  --accent-hover: #42e3ce;
-  --accent-ink: #042320;
-  --accent-soft: rgba(45, 212, 191, 0.12);
-  --accent-line: rgba(45, 212, 191, 0.34);
+  /* --- Signature Night Accent: Electric Cobalt Blue --- */
+  --accent: #4d97ff;
+  --accent-hover: #6ba9ff;
+  --accent-ink: #040d1f;
+  --accent-soft: rgba(77, 151, 255, 0.14);
+  --accent-line: rgba(77, 151, 255, 0.38);
 
   --success: #34d399;
   --success-soft: rgba(52, 211, 153, 0.12);
-  --success-line: rgba(52, 211, 153, 0.32);
+  --success-line: rgba(52, 211, 153, 0.34);
 
-  --info: #7ab7ff;
-  --info-soft: rgba(96, 165, 250, 0.12);
-  --info-line: rgba(96, 165, 250, 0.32);
+  --info: #7dd3fc;
+  --info-soft: rgba(125, 211, 252, 0.11);
+  --info-line: rgba(125, 211, 252, 0.30);
 
-  --warning: #f6bb63;
-  --warning-soft: rgba(245, 158, 11, 0.12);
-  --warning-line: rgba(245, 158, 11, 0.34);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --warning-line: rgba(251, 191, 36, 0.34);
 
-  --danger: #ff888b;
-  --danger-soft: rgba(248, 113, 113, 0.12);
-  --danger-line: rgba(248, 113, 113, 0.34);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.13);
+  --danger-line: rgba(248, 113, 113, 0.36);
 
-  /* --- Inline Code (Restrained, Non-noisy) --- */
+  /* --- Inline Code (Crisp Cobalt Tint) --- */
   --code-inline-fg: #93c5fd;
-  --code-inline-bg: rgba(148, 163, 184, 0.11);
-  --code-inline-border: rgba(148, 163, 184, 0.15);
+  --code-inline-bg: rgba(77, 151, 255, 0.12);
+  --code-inline-border: rgba(77, 151, 255, 0.22);
 
   /* --- Syntax Highlighting (Unified Editor + Trace) --- */
-  --syn-keyword: #ce99ff;
-  --syn-type: #38bdf8;
+  --syn-keyword: #c084fc;
+  --syn-type: #60a5fa;
   --syn-func: #fbbf24;
   --syn-num: #fb923c;
-  --syn-str: #86efac;
-  --syn-comment: #8e9eb5;
-  --syn-plain: #e2e8f0;
+  --syn-str: #4ade80;
+  --syn-comment: #768bb0;
+  --syn-plain: #e8effd;
 
-  /* --- Visualization Palette --- */
-  --viz-grid-dot: rgba(148, 163, 184, 0.12);
-  --viz-tile-top: #222938;
-  --viz-tile-front: #181d28;
-  --viz-tile-side: #141822;
-  --viz-tile-stroke: #333e54;
-  --viz-tile-row-top: #1d353b;
-  --viz-tile-row-front: #15282d;
-  --viz-tile-row-stroke: #2e5d61;
-  --viz-tile-neighbor-top: #26344a;
-  --viz-tile-neighbor-front: #1b2638;
-  --viz-tile-neighbor-stroke: #466085;
-  --viz-tile-active-top: #2dd4bf;
-  --viz-tile-active-front: #1c9c8e;
-  --viz-tile-active-side: #147a70;
-  --viz-tile-active-stroke: #7af0e0;
-  --viz-tile-active-ink: #042320;
+  /* --- Visualization Palette (Obsidian + Cobalt Blue) --- */
+  --viz-grid-dot: rgba(125, 175, 255, 0.14);
+  --viz-tile-top: #1c263b;
+  --viz-tile-front: #131b2c;
+  --viz-tile-side: #0f1524;
+  --viz-tile-stroke: #2c3c5c;
+  --viz-tile-row-top: #182d4d;
+  --viz-tile-row-front: #12233d;
+  --viz-tile-row-stroke: #2d558e;
+  --viz-tile-neighbor-top: #1f3354;
+  --viz-tile-neighbor-front: #172742;
+  --viz-tile-neighbor-stroke: #3f66a3;
+  --viz-tile-active-top: #3b82f6;
+  --viz-tile-active-front: #2563eb;
+  --viz-tile-active-side: #1d4ed8;
+  --viz-tile-active-stroke: #93c5fd;
+  --viz-tile-active-ink: #ffffff;
 
   /* --- Typography --- */
   --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
@@ -105,25 +106,26 @@
   --radius-lg: 10px;
   --radius-xl: 12px;
 
-  --selection: #245361;
-  --selection-ink: #ebfafb;
-  --shadow-scrim: rgb(3 6 10 / .7);
-  --surface-tag: #20394c;
-  --signal: #f6bb63;
-  --signal-ink: #32200e;
-  --editor-selection: #284c68;
-  --editor-idle-selection: #25374b;
-  --editor-guide: #2b3344;
-  --editor-focus-guide: #52657f;
-  --editor-line: #1a222e;
-  --editor-menu: #333f51;
-  --editor-pick: #24454b;
+  --selection: #1e3f73;
+  --selection-ink: #f3f7ff;
+  --shadow-scrim: rgb(2 5 12 / .74);
+  --surface-tag: #182b47;
+  --signal: #fbbf24;
+  --signal-ink: #2b1a04;
+  --editor-selection: #1e3a6e;
+  --editor-idle-selection: #16284a;
+  --editor-guide: #1e2940;
+  --editor-focus-guide: #476394;
+  --editor-line: #111827;
+  --editor-menu: #2a3954;
+  --editor-pick: #1a3059;
   --pdf-sheet: #fff;
-  --zotero-red: #c83641;
+  --zotero-red: #c81e2b;
+
   /* --- Shadows --- */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.24);
-  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.38);
-  --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.56);
+  --shadow-sm: 0 2px 8px rgba(0, 4, 14, 0.34);
+  --shadow-md: 0 10px 30px rgba(0, 4, 14, 0.48);
+  --shadow-lg: 0 24px 70px rgba(0, 4, 14, 0.64);
 
   /* --- Shell Dimensions --- */
   --activity-w: 48px;
@@ -137,99 +139,104 @@
 }
 
 /* ==========================================================================
-   Daylight Reading Theme ([data-theme="light"])
-   Clean, low-glare warm alabaster palette for long daytime paper/code study.
+   Daylight Editorial Theme ([data-theme="light"])
+   Swiss Porcelain White + Precision Crimson Red
    ========================================================================== */
 [data-theme="light"] {
   color-scheme: light;
 
-  --surface-base: #eef1f6;
-  --surface-editor: #f9fafc;
-  --surface-rail: #f5f7fb;
+  --surface-base: #f5f2f2;
+  --surface-editor: #ffffff;
+  --surface-rail: #faf8f8;
   --surface-canvas: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-hover: #edf1f7;
-  --surface-active: #e2e8f0;
+  --surface-hover: #f3eded;
+  --surface-active: #ebe2e2;
 
-  --border-hair: rgba(15, 23, 42, 0.06);
-  --border-subtle: rgba(15, 23, 42, 0.10);
-  --border-default: rgba(15, 23, 42, 0.15);
-  --border-strong: rgba(15, 23, 42, 0.24);
-  --border-focus: rgba(13, 148, 136, 0.45);
+  --border-hair: rgba(24, 18, 20, 0.06);
+  --border-subtle: rgba(24, 18, 20, 0.10);
+  --border-default: rgba(24, 18, 20, 0.15);
+  --border-strong: rgba(24, 18, 20, 0.25);
+  --border-focus: rgba(200, 30, 43, 0.48);
 
-  --text-primary: #0f172a;
-  --text-body: #334155;
-  --text-secondary: #52627a;
-  --text-muted: #52627a;
-  --text-disabled: #94a3b8;
+  --text-primary: #141215;
+  --text-body: #2d2930;
+  --text-secondary: #5e5862;
+  --text-muted: #6e6772;
+  --text-disabled: #a39ca7;
 
-  --accent: #086f69;
-  --accent-hover: #075d58;
+  /* --- Signature Day Accent: Swiss Crimson Red (5.77:1 vs white) --- */
+  --accent: #c81e2b;
+  --accent-hover: #a61622;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(13, 148, 136, 0.10);
-  --accent-line: rgba(13, 148, 136, 0.32);
+  --accent-soft: rgba(200, 30, 43, 0.08);
+  --accent-line: rgba(200, 30, 43, 0.30);
 
-  --success: #08754e;
-  --success-soft: rgba(5, 150, 105, 0.10);
-  --success-line: rgba(5, 150, 105, 0.28);
+  --success: #047857;
+  --success-soft: rgba(4, 120, 87, 0.09);
+  --success-line: rgba(4, 120, 87, 0.28);
 
-  --info: #2563eb;
-  --info-soft: rgba(37, 99, 235, 0.09);
-  --info-line: rgba(37, 99, 235, 0.26);
+  /* --- Restrained Architectural Slate for secondary cues (pure white-red harmony) --- */
+  --info: #475061;
+  --info-soft: rgba(71, 80, 97, 0.08);
+  --info-line: rgba(71, 80, 97, 0.24);
 
-  --warning: #925000;
+  --warning: #a15206;
   --warning-soft: rgba(217, 119, 6, 0.10);
   --warning-line: rgba(217, 119, 6, 0.30);
 
-  --danger: #ba2a34;
-  --danger-soft: rgba(220, 38, 38, 0.09);
-  --danger-line: rgba(220, 38, 38, 0.28);
+  --danger: #9f1239;
+  --danger-soft: rgba(159, 18, 57, 0.09);
+  --danger-line: rgba(159, 18, 57, 0.30);
 
-  --code-inline-fg: #1d4ed8;
-  --code-inline-bg: rgba(37, 99, 235, 0.07);
-  --code-inline-border: rgba(37, 99, 235, 0.14);
+  /* --- Inline Code (Editorial Ruby Pill) --- */
+  --code-inline-fg: #a61b29;
+  --code-inline-bg: rgba(200, 30, 43, 0.06);
+  --code-inline-border: rgba(200, 30, 43, 0.16);
 
-  --syn-keyword: #7c3aed;
-  --syn-type: #006ca5;
-  --syn-func: #b45309;
-  --syn-num: #c2410c;
-  --syn-str: #15803d;
-  --syn-comment: #52627a;
-  --syn-plain: #1e293b;
+  /* --- Editorial Light Syntax --- */
+  --syn-keyword: #c81e2b;
+  --syn-type: #1e3a5f;
+  --syn-func: #9a3412;
+  --syn-num: #b91c1c;
+  --syn-str: #047857;
+  --syn-comment: #78716c;
+  --syn-plain: #1c1917;
 
-  --viz-grid-dot: rgba(15, 23, 42, 0.08);
-  --viz-tile-top: #e8edf5;
-  --viz-tile-front: #d5deeb;
-  --viz-tile-side: #c6d1e2;
-  --viz-tile-stroke: #b0bfd4;
-  --viz-tile-row-top: #d4f1ec;
-  --viz-tile-row-front: #b5e5dd;
-  --viz-tile-row-stroke: #6bc4b7;
-  --viz-tile-neighbor-top: #dbe8fa;
-  --viz-tile-neighbor-front: #c2d7f4;
-  --viz-tile-neighbor-stroke: #8bb2e6;
-  --viz-tile-active-top: #086f69;
-  --viz-tile-active-front: #075d58;
-  --viz-tile-active-side: #115e59;
-  --viz-tile-active-stroke: #2dd4bf;
+  /* --- Visualization Palette (Porcelain + Crimson Red) --- */
+  --viz-grid-dot: rgba(24, 18, 20, 0.08);
+  --viz-tile-top: #f2eded;
+  --viz-tile-front: #e4dada;
+  --viz-tile-side: #d6c9c9;
+  --viz-tile-stroke: #c4b5b5;
+  --viz-tile-row-top: #fdecef;
+  --viz-tile-row-front: #f9d5dc;
+  --viz-tile-row-stroke: #e39aa8;
+  --viz-tile-neighbor-top: #f5eff0;
+  --viz-tile-neighbor-front: #e8dedf;
+  --viz-tile-neighbor-stroke: #c9b8ba;
+  --viz-tile-active-top: #c81e2b;
+  --viz-tile-active-front: #a61622;
+  --viz-tile-active-side: #88131d;
+  --viz-tile-active-stroke: #f43f5e;
   --viz-tile-active-ink: #ffffff;
 
-  --selection: #c7e7f3;
-  --selection-ink: #152637;
-  --shadow-scrim: rgb(15 23 42 / .32);
-  --surface-tag: #e3effd;
-  --signal: #f6c274;
-  --signal-ink: #502b09;
-  --editor-selection: #b8d9fa;
-  --editor-idle-selection: #d7e6f6;
-  --editor-guide: #dce4ef;
-  --editor-focus-guide: #8798ac;
-  --editor-line: #ebf1f7;
-  --editor-menu: #c5d1df;
-  --editor-pick: #cfeae7;
-  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.08);
-  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.12);
-  --shadow-lg: 0 24px 64px rgba(15, 23, 42, 0.18);
+  --selection: #f9d2d6;
+  --selection-ink: #2b0c10;
+  --shadow-scrim: rgb(20 14 16 / .32);
+  --surface-tag: #fbecef;
+  --signal: #f5b856;
+  --signal-ink: #472506;
+  --editor-selection: #f9d2d6;
+  --editor-idle-selection: #f4e4e6;
+  --editor-guide: #ece4e4;
+  --editor-focus-guide: #b39ca0;
+  --editor-line: #fdf5f6;
+  --editor-menu: #d6c8ca;
+  --editor-pick: #fde8ea;
+  --shadow-sm: 0 2px 8px rgba(24, 16, 18, 0.07);
+  --shadow-md: 0 10px 28px rgba(24, 16, 18, 0.11);
+  --shadow-lg: 0 24px 64px rgba(24, 16, 18, 0.17);
 }
 
 /* Shared foundation for all six workspaces and the independent library app. */

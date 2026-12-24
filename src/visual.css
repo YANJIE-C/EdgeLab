@@ -26,8 +26,8 @@
 .visControls .btn.play:hover{background:var(--accent-soft)}
 .visControls .play svg{fill:currentColor}
 .visControls input[type=range]{flex:1;display:block;appearance:none;outline-offset:5px;height:4px;border-radius:8px;margin:0 13px 0 10px;background:linear-gradient(to right,var(--success) var(--progress),var(--border-strong) var(--progress))}
-.visControls input::-webkit-slider-thumb{appearance:none;height:11px;width:11px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px #3db69e23}
-.visControls input:hover::-webkit-slider-thumb{box-shadow:0 0 0 5px #3db69e35}
+.visControls input::-webkit-slider-thumb{appearance:none;height:11px;width:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.visControls input:hover::-webkit-slider-thumb{box-shadow:0 0 0 5px var(--accent-line)}
 .visControls>span{font:12px var(--mono);color:var(--text-body)}
 .visControls>span i{font-style:normal;color:var(--info)}
 .simFrame{min-height:255px;display:flex;flex-direction:column;align-items:stretch;padding:18px;text-align:center;gap:15px}
@@ -58,7 +58,7 @@
 .gateEnds{color:var(--dim);font:12px var(--font)}
 .samples,.bankBars{display:flex;height:105px;gap:3px;align-items:flex-end;width:100%;justify-content:center}
 .samples i{flex:1;background:var(--info);border-radius:3px 3px 0 0}
-.samples i.hit{background:var(--mint);box-shadow:0 0 10px #43deb03a}
+.samples i.hit{background:var(--mint);box-shadow:0 0 10px var(--accent-line)}
 .bankBars{gap:8px;height:auto}
 .bankBars div{flex:1;padding:8px 3px;display:grid;gap:5px;background:var(--info-soft);border:1px solid var(--info-line);border-radius:5px}
 .bankBars i{height:10px;width:80%;background:var(--info);border-radius:2px;justify-self:center}
