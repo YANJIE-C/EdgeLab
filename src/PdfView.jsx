@@ -3,6 +3,7 @@ import {useJournalState} from './contexts'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ChevronLeft,ChevronRight,Expand,LoaderCircle,Minus,Moon,Plus,Search,Sun,X} from 'lucide-react'
 import {Busy,Btn,clamp,Empty,token} from './shared'
+import {extractPdfSelectionText,suppressMarginLineNumbers} from './pdfClean'
 
 let pdfPromise
 function pdfjs(){
@@ -67,6 +68,7 @@ function printPage({target,doc,lib,page,width,preview,ready,error,fit}){
       layer=new lib.TextLayer({textContentSource:p.streamTextContent(),container:overlay,viewport})
       await layer.render()
       if(ended)return
+      suppressMarginLineNumbers(surface,overlay)
       const annotations=await p.getAnnotations({intent:'display'})
       if(ended)return
       for(const a of annotations){
@@ -178,7 +180,10 @@ export default function PdfView({opened,page,jump,onSelect,count,onCount,annotat
   },[doc,width,current,zoom])
   function select(){
     const s=window.getSelection()
-    if(!s?.isCollapsed&&mount.current?.contains(s?.anchorNode))onSelect(s.toString().trim().slice(0,5000))
+    if(!s?.isCollapsed&&mount.current?.contains(s?.anchorNode)){
+      const cleaned=extractPdfSelectionText(s)
+      if(cleaned)onSelect(cleaned)
+    }
   }
   function typed(){const v=clamp(Math.floor(+num)||1,1,doc.numPages);edit(String(v));jump(v)}
   return <div className={night?'pdfView nightPdf':filter==='warm'?'pdfView warmPdf':'pdfView'} data-testid="pdf-view" data-filter={filter}>

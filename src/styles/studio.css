@@ -17,7 +17,7 @@
 .courseItem.selected{color:var(--accent);background:var(--accent-soft)}
 .courseItem.selected svg{color:inherit}
 .courseItem.selected:before{top:6px;bottom:6px;width:2px}
-.courseRail .courseItem .mint,.courseRail .unitName .mint,.label.mint,.caseTable .mint{color:var(--success)!important}
+.courseRail .courseItem .mint,.courseRail .unitName .mint,.label.mint:has(svg),.caseTable .mint{color:var(--success)!important}
 .courseRail .railFoot{padding:7px 9px}
 .railFoot button{height:34px}
 .modalBody .railSwitcher{margin:0 auto 10px}

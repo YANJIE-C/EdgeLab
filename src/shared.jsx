@@ -38,9 +38,21 @@ export function Btn({children,icon:I,size=16,className='',look='',busy=false,dis
   return <button type="button" className={cx('btn',look,className,!children&&'square')} aria-label={!children?title:undefined} title={title} disabled={disabled||busy} {...props}>{busy?<LoaderCircle size={size} className="spin"/>:I?<I size={size}/>:null}{children}</button>
 }
 export function Busy({children='正在加载…'}){return <div className="busy"><LoaderCircle className="spin" size={17}/>{children}</div>}
-export function Mark({size=25}){return <img width={size} height={size} src="/mark.svg" alt="" draggable={false}/>}
+export function Mark({size=26}){
+  return <svg className="brandMark" width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+    <rect x="2" y="2" width="44" height="44" rx="11" fill="var(--surface-elevated)" stroke="var(--accent-line)" strokeWidth="2"/>
+    <path d="M12.5 15.5C12.5 13.84 13.84 12.5 15.5 12.5H34.5L31.2 17.8H18.2V21.5H29L26 26.5H18.2V30.2H34.5V35.5H15.5C13.84 35.5 12.5 34.16 12.5 32.5V15.5Z" fill="var(--accent)"/>
+    <circle cx="34.2" cy="24" r="3.3" fill="var(--text-primary)"/>
+  </svg>
+}
 export function Vs({size=17}){return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none"><path d="M17.3 1.2L6.7 10.3 2.3 6.9.5 8.3v7.4l1.8 1.4 4.4-3.4 10.6 9.1 5.5-2.5V3.7Z" fill="#349ee9"/><path d="M17.2 1.3L22.8 3.7v16.6L17.2 22.8Z" fill="#68bbf5"/><path d="M.5 8.4l5 3.6-5 3.6zm9.8 3.6 6.9-5.2v10.4Z" fill="#111820"/></svg>}
-export function CppIcon({size=18}){return <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true"><path fill="#417cca" d="m14 1 12 7v13l-12 6-12-6V8Z"/><path fill="#63a7ec" d="M14 1 2 8v13l12-7 12-6Z"/><path d="M17 10a5.8 5.8 0 1 0 0 8" stroke="white" strokeWidth="3.2" fill="none"/><path d="M16 14h4m-2-2v4m3-2h4m-2-2v4" stroke="white" strokeWidth="1.25"/></svg>}
+export function CppIcon({size=18}){
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="2.2" y="2.2" width="19.6" height="19.6" rx="5" fill="var(--accent-soft)" stroke="var(--accent-line)" strokeWidth="1.5"/>
+    <path d="M11.6 8.9a3.8 3.8 0 1 0 0 6.2" stroke="var(--accent)" strokeWidth="2.1" strokeLinecap="round"/>
+    <path d="M13.8 12h3.4M15.5 10.3v3.4M18.4 12h2.2M19.5 10.9v2.2" stroke="var(--text-primary)" strokeWidth="1.45" strokeLinecap="round"/>
+  </svg>
+}
 export function Label({children,icon:I,color='mint'}){return <span className={'label '+color}>{I&&<I size={13}/>}{children}</span>}
 export function Modal({title,icon:I,onClose,children,wide=false,width,foot,lock=false}){
   const ref=useRef(null)

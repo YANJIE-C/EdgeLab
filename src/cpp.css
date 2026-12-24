@@ -34,7 +34,7 @@
 .traceCells>div{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface-hover);border:1px solid var(--border-default);border-radius:7px;padding:9px 5px;min-height:66px;gap:5px;text-align:center}
 .traceCells small{color:var(--text-body);font-size:12px;overflow-wrap:anywhere}
 .traceCells strong{display:block;font:600 clamp(14px,3.5cqw,18px)/1.42 var(--mono);overflow-wrap:anywhere;max-width:100%;color:var(--text-primary)}
-.traceCells .updated{border-color:var(--accent-line);background:var(--accent-soft);box-shadow:inset 0 1px 0 #3f726866}
+.traceCells .updated{border-color:var(--accent-line);background:var(--accent-soft);box-shadow:inset 0 1px 0 var(--accent-line)}
 .traceCells .updated small{color:var(--accent)}
 .traceCells .updated strong{color:var(--success);animation:revealVal .23s ease-out}
 .traceCells .vacant{background:var(--surface-elevated);border-style:dashed}.traceCells .vacant strong{color:var(--info)}
