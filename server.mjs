@@ -8,7 +8,7 @@ import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {codex,vscode,zotero,manuscript,home} from './core/paths.mjs'
 import {state,progress,commit,summary,codeState,fileOf,history,saveFile,reveal,beginReview,finishReview,saveResult,checkpoint,atomic,digest} from './core/store.mjs'
-import {refresh} from './core/catalog.mjs'
+import {refresh,removePersonal} from './core/catalog.mjs'
 import {lookup,free,publicLessons,units,version} from './content/lessons.mjs'
 import {publicCpp,cppUnits,demoCase} from './content/cpp.mjs'
 import {personalized,newQuiz} from './core/adapt.mjs'
@@ -64,7 +64,7 @@ function catalogInfo(){
 const notePattern=/^(?:code|interview|paper|reading|plan|source|lab):[a-zA-Z0-9_-]{1,58}(?::[a-zA-Z0-9_-]{1,12})?$/
 const fileKey=/^[A-Z0-9]{6,12}$/
 async function api(action,p,signal,emit) {
-  if(teamPreview&&(['mentor-send','coach','vs','vscode-extensions','vscode-extension-install','vscode-extension-uninstall','exp-hosts','exp-tree','exp-read','exp-write','exp-mkdir','exp-pick-dir','exp-exec','exp-install-key','exp-ops-config','exp-ops-pick','exp-ops-status','exp-ops-action','zotero','device','gpu'].includes(action)||
+  if(teamPreview&&(['mentor-send','coach','vs','vscode-extensions','vscode-extension-install','vscode-extension-uninstall','exp-hosts','exp-tree','exp-read','exp-write','exp-mkdir','exp-pick-dir','exp-exec','exp-install-key','exp-ops-config','exp-ops-pick','exp-ops-status','exp-ops-action','delete-lesson','zotero','device','gpu'].includes(action)||
     action==='draft'&&p.mode==='codex'||action==='organize'&&p.scope!=='local')){
     throw Error('协作预览已隔离外部操作。请改用本机练习和示例材料。')
   }
@@ -88,6 +88,7 @@ async function api(action,p,signal,emit) {
     case 'refresh':catalog=refresh();return catalogInfo()
     case 'draft':return draft(p,signal)
     case 'accept':{const id=accept(p.key);catalog=refresh();return {id,...catalogInfo()}}
+    case 'delete-lesson':{const res=removePersonal(p.id);catalog=refresh();return {...res,...catalogInfo()}}
     case 'lesson':return {...codeState(l,!!state.progress[l.id]?.review),...summary(),...(l===free?{input:state.input||''}:{})}
     case 'save':return saveFile(l,r,p.code,p.rev,!!p.manual)
     case 'history':return {versions:history(l,r)}

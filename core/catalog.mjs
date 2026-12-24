@@ -1,5 +1,5 @@
 import {join} from 'node:path'
-import {existsSync,readdirSync,readFileSync,mkdirSync,statSync,writeFileSync} from 'node:fs'
+import {existsSync,readdirSync,readFileSync,mkdirSync,statSync,unlinkSync,writeFileSync} from 'node:fs'
 import {root,home} from './paths.mjs'
 import {library,units,free} from '../content/lessons.mjs'
 import {cppLessons} from '../content/cpp.mjs'
@@ -101,6 +101,13 @@ export function install(checked){
   const {reference:_reference,...task}=l
   writeFileSync(file,JSON.stringify({unit:projects.some(p=>p.id===l.id)?'项目实战':'个性化加练',lessons:[task]},null,2),'utf8')
   return l.id
+}
+export function removePersonal(id){
+  if(typeof id!=='string'||!idPattern.test(id))throw Error('题号格式不正确。')
+  const file=join(personal,id+'.json')
+  if(!existsSync(file))throw Error('仅支持删除用户自建或导入的个人拓展题，内置课程受保护。')
+  unlinkSync(file)
+  return {ok:true,id}
 }
 export function builtin(id){
   const l=extras.find(e=>e.id===id)

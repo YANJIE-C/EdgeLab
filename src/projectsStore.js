@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {BLUEPRINT_KEY,DOMAIN_TEMPLATES,makeDefaultBlueprint,normalizeExperiment} from './blueprintData'
+import {BLUEPRINT_KEY,DOMAIN_TEMPLATES,makeDefaultBlueprint,normalizeExperiment,normalizeInterviewCard,normalizeSourceDoc} from './blueprintData'
 
 export const PROJECTS_KEY='edge:projects:v2'
 export const PROJECTS_EVENT='edgelab:projects'
@@ -54,6 +54,9 @@ function normalizeProject(raw){
     dailyMins:Number.isFinite(m)&&m>=5&&m<=960?Math.round(m):base.dailyMins,
     plan:Array.isArray(raw.plan)?raw.plan.filter(x=>x&&typeof x.title==='string'&&x.title.trim()).slice(0,40):base.plan,
     experiments:Array.isArray(raw.experiments)?raw.experiments.map(normalizeExperiment).filter(Boolean).slice(0,24):base.experiments,
+    sources:Array.isArray(raw.sources)?raw.sources.map(normalizeSourceDoc).filter(Boolean).slice(0,16):(base.sources||[]),
+    interviews:Array.isArray(raw.interviews)?raw.interviews.map(normalizeInterviewCard).filter(Boolean).slice(0,30):(base.interviews||[]),
+    lessonIds:Array.isArray(raw.lessonIds)?[...new Set(raw.lessonIds.filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,48)))].slice(0,40):[],
     runner:{
       mode:runnerSrc.mode==='ssh'?'ssh':'local',
       localRoot:typeof runnerSrc.localRoot==='string'?runnerSrc.localRoot.slice(0,260):'',

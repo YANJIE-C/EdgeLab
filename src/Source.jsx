@@ -1,8 +1,10 @@
 import {useCatalog,usePracticeState,useJournalState,useNavigation} from './contexts'
-import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Layers,Lightbulb,Maximize2,Minimize2,NotebookPen,Search,Sparkles,WrapText} from 'lucide-react'
-import {Btn,clamp,CopyButton,CppIcon,cx,Drag,Inline,Label,Note,Switcher,two,useStored,Vs} from './shared'
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Compass,Layers,Lightbulb,Maximize2,Minimize2,NotebookPen,Pencil,Plus,Search,Sparkles,Trash2,WrapText} from 'lucide-react'
+import {Btn,clamp,CopyButton,CppIcon,cx,Drag,Inline,Label,Modal,Note,Switcher,two,useStored,Vs} from './shared'
 import Editor from './Editor'
+import {useProjects} from './projectsStore'
+import {normalizeSourceDoc} from './blueprintData'
 
 export const guide=[
   ["入口与调度","launch",121,128,"三个核如何串起来","多路输入 → 48 个输出","先读最后八行的主机调用示意。三次发射使用同一个流，先完成分路汇总，再更新缓存，最后从缓存计算输出。这份文件单独编译只生成设备端核。","有 7 路输入时，第一步会启动多少线程？","每块 32 个线程，7 个块共 224 个。缺失的路整块提前返回。","grid_size"],
@@ -18,81 +20,246 @@ export const guide=[
   ["跨窗递推","recurrent",102,110,"四个线程合做点积","48 维 ÷ 4 = 每线程 12 项","组内按编号跨步取元素。当前线程块为 192 个线程，每个 warp 都完整参与，用宽度 4 的两次 shuffle 归约。","哪一个线程拿到全组求和结果？","每个四线程组的 0 号线程。先跨 2 项，再跨 1 项。","reduction"],
   ["跨窗递推","recurrent",111,120,"写回平滑状态","48 个独立输出","每组的第一个线程保存上一时刻的状态，用 0.75 和 0.25 做固定权重平滑。这里没有学习得到的门控参数。","旧值 0，当前项 0.8，更新后是多少？","得到 0.2。其他线程还要参加下一轮计算。","gru_gate"]
 ].map(([group,kernel,a,b,title,shape,detail,q,answer,lesson])=>({group,kernel,a,b,title,shape,detail,q,answer,lesson}))
-const groups=[...new Set(guide.map(g=>g.group))]
+const builtinGroups=[...new Set(guide.map(g=>g.group))]
 function findStep(start){return Math.max(0,guide.findIndex(s=>start>=s.a&&start<=s.b))}
+
 export default function Source(){
   const {data,lesson:current}=useCatalog()
   const {work}=usePracticeState()
   const {settings}=useJournalState()
-  const {sourceRange,showRange,goLesson,go:goView,ask,addFrom,view}=useNavigation()
+  const {sourceRange,showRange,goLesson,go:goView,openModal,ask,addFrom,tell,view}=useNavigation()
+  const {projects,active:proj,selectProject,updateActive}=useProjects()
+
+  const projSources=proj.sources||[]
+  const [srcMode,setSrcMode]=useState(()=>projSources.length?'project':'builtin')
+  const [docIdx,setDocIdx]=useState(0)
+  const [pSecIdx,setPSecIdx]=useState(0)
+
+  // CRUD Modal state for project sources
+  const [modalOpen,setModalOpen]=useState(false)
+  const [editId,setEditId]=useState('')
+  const [form,setForm]=useState({filename:'core_kernel.hpp',language:'cpp',title:'',summary:'',code:'',secTitle:'',secDetail:'',secQ:'',secAnswer:''})
+
+  // Built-in state
   const [i,select]=useState(findStep(sourceRange[0])),[visible,show]=useState(false),[selected,choose]=useState(''),[full,expand]=useState(false)
   const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
   const [wide,adjust]=useStored('source-split',35),editor=useRef(null),host=useRef(null),active=useRef(null)
-  const s=guide[i],lesson=data.lessons.find(v=>v.id===s.lesson)
-  const exact=data.source.code.split('\n').slice(s.a-1,s.b).join('\n')
-  const notes=data.source.guide.filter(g=>g.line>=s.a&&g.line<=s.b).flatMap(g=>g.notes)
-  const go=n=>{if(guide[n])showRange([guide[n].a,guide[n].b])}
-  useEffect(()=>{select(findStep(sourceRange[0]));show(false);change(sourceRange[2]==='notes'?'notes':'guide');choose('');side('explain');if(sourceRange[2]==='notes')expand(false)},[sourceRange])
+
+  // Sync automatically whenever active project changes or gains custom sources
+  const prevProjRef=useRef(proj.id+':'+projSources.length)
+  useEffect(()=>{
+    const sig=proj.id+':'+projSources.length
+    if(sig===prevProjRef.current)return
+    prevProjRef.current=sig
+    if(projSources.length>0){
+      setSrcMode('project');setDocIdx(0);setPSecIdx(0);show(false);choose('')
+    }else{
+      setSrcMode('builtin')
+    }
+  },[proj.id,projSources.length])
+
+  // Explicit sourceRange jump from built-in lessons switches to built-in view cleanly
+  const firstRange=useRef(true)
+  useEffect(()=>{
+    if(firstRange.current){firstRange.current=false;return}
+    setSrcMode('builtin')
+    select(findStep(sourceRange[0]));show(false);change(sourceRange[2]==='notes'?'notes':'guide');choose('');side('explain')
+    if(sourceRange[2]==='notes')expand(false)
+  },[sourceRange])
+
+  const isProj=srcMode==='project'&&projSources.length>0
+  const activeDoc=isProj?(projSources[Math.min(docIdx,projSources.length-1)]||projSources[0]):null
+  const projSections=activeDoc?.sections||[]
+  const activePSec=isProj?(projSections[Math.min(pSecIdx,Math.max(0,projSections.length-1))]||projSections[0]):null
+  const projGroups=useMemo(()=>[...new Set(projSections.map(x=>x.group||'核心流程'))],[projSections])
+
+  const s=isProj?{
+    group:activePSec?.group||'核心流程',
+    kernel:activeDoc.filename,
+    a:activePSec?.a||1,
+    b:activePSec?.b||1,
+    title:activePSec?.title||activeDoc.title,
+    shape:activePSec?.shape||activeDoc.summary||'',
+    detail:activePSec?.detail||activeDoc.summary||'',
+    q:activePSec?.q||'',
+    answer:activePSec?.answer||'',
+    lesson:''
+  }:guide[i]
+
+  const codeText=isProj?activeDoc.code:data.source.code
+  const curRange=isProj?[s.a,s.b]:sourceRange
+  const lesson=!isProj?data.lessons.find(v=>v.id===s.lesson):null
+  const exact=codeText.split('\n').slice(Math.max(0,s.a-1),s.b).join('\n')
+  const notes=!isProj?data.source.guide.filter(g=>g.line>=s.a&&g.line<=s.b).flatMap(g=>g.notes):[]
+  const stepList=isProj?projSections:guide
+  const curIdx=isProj?Math.min(pSecIdx,Math.max(0,projSections.length-1)):i
+
+  const go=n=>{
+    if(isProj){
+      if(projSections[n]){setPSecIdx(n);show(false);choose('')}
+    }else if(guide[n]){
+      showRange([guide[n].a,guide[n].b])
+    }
+  }
+
   useEffect(()=>{if(view==='source')requestAnimationFrame(()=>{
     active.current?.scrollIntoView({block:'nearest'})
     editor.current?.layout()
-    editor.current?.revealLineNearTop(sourceRange[0])
-  })},[i,view,sourceRange,full,small])
-  const question=()=>ask('读懂 '+s.kernel,['SENSORLAB · stream.cu 教学示例行 '+s.a+'–'+s.b,s.title,selected?'选中的代码\n'+selected:exact,s.detail].join('\n'),{
-    scope:'source-'+s.a,lead:selected?'勾选“附上当前材料”，我可以解释所选片段。':'当前小节的源码已经准备好。先猜猜哪些线程会写数据。',
+    editor.current?.revealLineNearTop(curRange[0]||1)
+  })},[curIdx,docIdx,srcMode,view,sourceRange,full,small])
+
+  const openNewDoc=()=>{
+    setEditId('')
+    setForm({filename:'core_kernel.hpp',language:'cpp',title:'',summary:'',code:'',secTitle:'',secDetail:'',secQ:'',secAnswer:''})
+    setModalOpen(true)
+  }
+  const openEditDoc=doc=>{
+    const s0=doc.sections?.[0]||{}
+    setEditId(doc.id)
+    setForm({
+      filename:doc.filename||'module.hpp',language:doc.language||'cpp',title:doc.title||'',summary:doc.summary||'',
+      code:doc.code||'',secTitle:s0.title||'',secDetail:s0.detail||'',secQ:s0.q||'',secAnswer:s0.answer||''
+    })
+    setModalOpen(true)
+  }
+  const saveDoc=e=>{
+    e.preventDefault()
+    const lines=Math.max(1,(form.code||'').split('\n').length)
+    const existing=projSources.find(x=>x.id===editId)
+    const sections=existing?.sections?.length>1
+      ?existing.sections.map((sec,idx)=>idx===0?{...sec,title:form.secTitle.trim()||sec.title,detail:form.secDetail.trim()||sec.detail,q:form.secQ.trim(),answer:form.secAnswer.trim()}:sec)
+      :[{id:'sec_'+Date.now(),group:'核心导读',title:form.secTitle.trim()||form.title.trim()||'核心逻辑',a:1,b:Math.min(lines,40),shape:'',detail:form.secDetail.trim()||form.summary.trim()||'精读本段代码的核心原理与边界。',q:form.secQ.trim(),answer:form.secAnswer.trim()}]
+    const doc=normalizeSourceDoc({id:editId||undefined,filename:form.filename,language:form.language,title:form.title||form.filename,summary:form.summary,code:form.code,sections})
+    if(!doc)return
+    const next=editId?projSources.map(x=>x.id===editId?doc:x):[...projSources,doc]
+    updateActive({sources:next})
+    setSrcMode('project')
+    setDocIdx(editId?Math.max(0,next.findIndex(x=>x.id===editId)):next.length-1)
+    setPSecIdx(0)
+    setModalOpen(false)
+    tell(editId?'已更新项目源码精读。':'已为当前项目新增源码精读。')
+  }
+  const deleteActiveDoc=()=>{
+    if(!activeDoc)return
+    const next=projSources.filter(x=>x.id!==activeDoc.id)
+    updateActive({sources:next})
+    setDocIdx(0);setPSecIdx(0)
+    if(!next.length)setSrcMode('builtin')
+    tell('已删除源码文档：'+activeDoc.title)
+  }
+
+  const question=()=>ask('读懂 '+s.kernel,[`${isProj?proj.name:'SENSORLAB'} · ${isProj?activeDoc.filename:'stream.cu'} 行 ${s.a}–${s.b}`,s.title,selected?'选中的代码\n'+selected:exact,s.detail].join('\n'),{
+    scope:'source-'+(isProj?activeDoc.id+'-'+s.a:s.a),
+    lead:selected?'勾选“附上当前材料”，我可以解释所选片段。':'当前小节的源码已经准备好，可以追问底层原理或边界条件。',
     suggestions:['像给初学者讲一样逐行解释','手算一个最小例子','可以试什么消融实验？']
   })
+
   return <div className={cx('sourcePage',full&&'fullSource','src-'+small)}>
-    {!full&&<aside className="sourceRail scroll">
-      <header><h2>阅读路线</h2><small>SENSORLAB · 128 行 CUDA</small></header>
-      {groups.map((name,j)=><section key={name}>
-        <h4><span>{two(j+1)}</span>{name}</h4>
-        {guide.map((g,k)=>g.group===name?<button key={k} ref={k===i?active:null} onClick={()=>go(k)} className={cx(i===k&&'active')}>
-          <span>{g.title}</span><small>{g.a}–{g.b}</small>
-        </button>:null)}
-      </section>)}
+    {!full&&<aside className="sourceRail scroll" data-testid="source-rail">
+      <div className="projSyncBox">
+        <div className="row">
+          {projects.length>1?<select className="projSyncSelect" aria-label="切换研究项目" value={proj.id} onChange={e=>selectProject(e.target.value)}>
+            {projects.map(p=><option key={p.id} value={p.id}>{p.name||'未命名项目'}</option>)}
+          </select>:<b className="projSyncTitle" title={proj.name}>{proj.name||'当前项目'}</b>}
+          <Btn size={12} className="mini square" icon={Plus} title="为当前项目新增源码精读" data-testid="src-add-btn" onClick={openNewDoc}/>
+          <Btn size={12} className="mini square" icon={Compass} title="管理项目或让 AI 生成源码精读" onClick={()=>openModal('blueprint')}/>
+        </div>
+        {projSources.length>0&&<div className="projModePills" role="group" aria-label="源码来源">
+          <button type="button" data-testid="src-mode-project" className={cx(isProj&&'active')} onClick={()=>setSrcMode('project')}>项目源码 ({projSources.length})</button>
+          <button type="button" data-testid="src-mode-builtin" className={cx(!isProj&&'active')} onClick={()=>setSrcMode('builtin')}>内置源码</button>
+        </div>}
+      </div>
+
+      {isProj?<>
+        <header>
+          <div className="row">
+            <h2>项目源码</h2>
+            <span className="push"/>
+            <Btn size={12} className="mini square" icon={Pencil} title="编辑当前源码" data-testid="src-edit-btn" onClick={()=>openEditDoc(activeDoc)}/>
+            <Btn size={12} className="mini square" icon={Trash2} title="删除当前源码" data-testid="src-del-btn" onClick={deleteActiveDoc}/>
+          </div>
+          {projSources.length>1?<select className="projDocPick" aria-label="选择项目源码文件" value={docIdx} onChange={e=>{setDocIdx(+e.target.value);setPSecIdx(0)}}>
+            {projSources.map((d,idx)=><option key={d.id} value={idx}>{d.filename} · {d.title}</option>)}
+          </select>:<small>{activeDoc.filename} · {codeText.split('\n').length} 行</small>}
+        </header>
+        {projGroups.map((name,j)=><section key={name}>
+          <h4><span>{two(j+1)}</span>{name}</h4>
+          {projSections.map((g,k)=>(g.group||'核心流程')===name?<button key={g.id||k} ref={k===curIdx?active:null} onClick={()=>go(k)} className={cx(curIdx===k&&'active')}>
+            <span>{g.title}</span><small>{g.a}–{g.b}</small>
+          </button>:null)}
+        </section>)}
+      </>:<>
+        <header><h2>阅读路线</h2><small>SENSORLAB · 128 行 CUDA</small></header>
+        {builtinGroups.map((name,j)=><section key={name}>
+          <h4><span>{two(j+1)}</span>{name}</h4>
+          {guide.map((g,k)=>g.group===name?<button key={k} ref={k===i?active:null} onClick={()=>go(k)} className={cx(i===k&&'active')}>
+            <span>{g.title}</span><small>{g.a}–{g.b}</small>
+          </button>:null)}
+        </section>)}
+      </>}
     </aside>}
-    <div className="compactSrcNav"><select aria-label="源码小节" value={i} onChange={e=>go(+e.target.value)}>{guide.map((g,n)=><option key={n} value={n}>{two(n+1)} · {g.title}</option>)}</select><Switcher items={[[ 'explain','导读'],['text','代码']]} value={small} onChange={side}/></div>
+
+    <div className="compactSrcNav"><select aria-label="源码小节" value={curIdx} onChange={e=>go(+e.target.value)}>{stepList.map((g,n)=><option key={n} value={n}>{two(n+1)} · {g.title}</option>)}</select><Switcher items={[[ 'explain','导读'],['text','代码']]} value={small} onChange={side}/></div>
     <section className="sourceMain" ref={host} style={{'--guide':wide+'%'}}>
       <div className="sourceCode">
         <header data-testid="source-editor-header" className="editorHead">
-          <div className="fileTab"><CppIcon/><span>stream.cu</span></div>
-          <Label color="muted">只读副本</Label><span className="push"/>
+          <div className="fileTab"><CppIcon/><span>{isProj?activeDoc.filename:'stream.cu'}</span></div>
+          <Label color={isProj?'accent':'muted'}>{isProj?'项目专属源码':'只读副本'}</Label><span className="push"/>
           <div className="headActions">
-            <Btn icon={Vs} busy={work.opening} title="用 VS Code 打开源码副本" onClick={()=>work.vs(true,sourceRange[0])}>VS Code</Btn>
+            {isProj?<Btn icon={Pencil} title="编辑当前源码" onClick={()=>openEditDoc(activeDoc)}>编辑</Btn>:
+              <Btn icon={Vs} busy={work.opening} title="用 VS Code 打开源码副本" onClick={()=>work.vs(true,sourceRange[0])}>VS Code</Btn>}
             <Btn icon={Search} title="查找" onClick={()=>editor.current?.getAction('actions.find')?.run()}/>
             <Btn icon={WrapText} title="切换自动折行" onClick={()=>toggle(v=>!v)}/>
             <Btn icon={full?Minimize2:Maximize2} title={full?'返回导读':'聚焦阅读'} onClick={()=>expand(!full)}/>
           </div>
         </header>
-        <div className="pathLabel"><span>SENSORLAB</span><ChevronRight size={13}/><span>edge</span><ChevronRight size={13}/><span>stream.cu</span><ChevronRight size={13}/><b>{s.kernel}</b><span className="push"/>{sourceRange[0]} – {sourceRange[1]}</div>
-        <Editor filename="stream.cu" handle={editor} readOnly value={data.source.code} wrap={wrap} font={settings.font||15} highlight={sourceRange} onSelection={choose}/>
+        <div className="pathLabel"><span>{isProj?proj.name:'SENSORLAB'}</span><ChevronRight size={13}/><span>{isProj?'project':'edge'}</span><ChevronRight size={13}/><span>{isProj?activeDoc.filename:'stream.cu'}</span><ChevronRight size={13}/><b>{s.title}</b><span className="push"/>{curRange[0]} – {curRange[1]}</div>
+        <Editor filename={isProj?('proj-'+activeDoc.id+'-'+activeDoc.filename):'stream.cu'} language={isProj?(activeDoc.language||'cpp'):'cpp'} handle={editor} readOnly value={codeText} wrap={wrap} font={settings.font||15} highlight={curRange} onSelection={choose}/>
         <footer><span>{selected?'已选 '+selected.length+' 个字符':'可选中一段代码交给导师解释'}</span><span className="push"/>{selected&&<Btn onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转成练习</Btn>}{full&&current&&<Btn icon={ArrowLeft} data-testid="source-back-focus" onClick={()=>goView('learn')} title={'返回当前练习：'+current.title}>返回练习</Btn>}<CopyButton label="复制" text={selected||exact}/><Btn look="soft" icon={Sparkles} onClick={question}>问导师</Btn></footer>
       </div>
       {!full&&<>
         <Drag onMove={x=>{const r=host.current.getBoundingClientRect();adjust(clamp(100*(r.right-x)/r.width,26,54))}} reset={()=>adjust(35)}/>
         <aside className="walkPanel">
           <div className="walkTitle">
-            <div className="row"><Label>{s.kernel}</Label><small>第 {s.a}–{s.b} 行</small><span className="push"/><small>{two(i+1)} / 12</small></div>
+            <div className="row"><Label>{s.kernel}</Label><small>第 {s.a}–{s.b} 行</small><span className="push"/><small>{two(curIdx+1)} / {stepList.length}</small></div>
             <h2>{s.title}</h2>
-            <div className="walkProgress">{guide.map((v,k)=><button key={k} onClick={()=>go(k)} title={v.title} className={cx(k===i&&'active',k<i&&'before')}/>)}</div>
+            <div className="walkProgress">{stepList.map((v,k)=><button key={k} onClick={()=>go(k)} title={v.title} className={cx(k===curIdx&&'active',k<curIdx&&'before')}/>)}</div>
           </div>
           <div data-testid="tab-strip" className="tabRow"><button className={cx(tab==='guide'&&'active')} onClick={()=>change('guide')}><BookOpen size={15}/>分步导读</button><button className={cx(tab==='notes'&&'active')} onClick={()=>change('notes')}><NotebookPen size={15}/>源码笔记</button></div>
-          <div className="walkBody scroll" key={s.a}>
+          <div className="walkBody scroll" key={(isProj?activeDoc.id:'b')+'-'+s.a}>
             {tab==='guide'?<>
-              <div className="shapeBlock"><Layers size={16}/>{s.shape}</div>
+              {s.shape&&<div className="shapeBlock"><Layers size={16}/>{s.shape}</div>}
               <p><Inline>{s.detail}</Inline></p>
               {notes.length>0&&<details className="generated"><summary>展开中文注释 · {notes.length} 条</summary>{notes.map((t,j)=><p key={j}>{t}</p>)}</details>}
-              <div className="selfTest"><h4><Lightbulb size={16}/>想一想</h4><p>{s.q}</p>
-                {visible?<p className="answer">{s.answer}</p>:<Btn onClick={()=>show(true)} look="outline">核对理解</Btn>}</div>
+              {s.q&&<div className="selfTest"><h4><Lightbulb size={16}/>想一想</h4><p>{s.q}</p>
+                {visible?<p className="answer">{s.answer}</p>:<Btn onClick={()=>show(true)} look="outline">核对理解</Btn>}</div>}
               {current&&current.id!==s.lesson&&<button className="goLink backLink" data-testid="source-return" onClick={()=>goView('learn')}><ArrowLeft size={18}/><span><small>返回刚才的练习（保持原路线）</small><b>{current.title}</b></span><ArrowRight size={16}/></button>}
               {lesson&&<button className="goLink" onClick={()=>goLesson(s.lesson)}><Code2 size={18}/><span><small>{current?.id===s.lesson?'返回当前练习':'本节对应端侧练习'}</small><b>{lesson.title}</b></span><ArrowRight size={16}/></button>}
               <Btn className="askSrc" icon={Sparkles} onClick={question}>请导师再展开讲讲</Btn>
-            </>:<Note id={'source:'+s.a} placeholder={'用自己的话解释「'+s.title+'」…'}/>}
+            </>:<Note id={'source:'+(isProj?activeDoc.id.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,24)+':'+s.a:s.a)} placeholder={'用自己的话解释「'+s.title+'」…'}/>}
           </div>
-          <footer><Btn icon={ChevronLeft} disabled={!i} onClick={()=>go(i-1)}>上一节</Btn><span className="push"/>{i===guide.length-1?<Btn look="primary" onClick={()=>goLesson('warp_lane')}>去做练习</Btn>:<Btn look="outline" onClick={()=>go(i+1)}>下一节<ChevronRight size={14}/></Btn>}</footer>
+          <footer><Btn icon={ChevronLeft} disabled={!curIdx} onClick={()=>go(curIdx-1)}>上一节</Btn><span className="push"/>{curIdx===stepList.length-1?<Btn look="primary" onClick={()=>goLesson(isProj&&proj.lessonIds?.[0]?proj.lessonIds[0]:'warp_lane')}>去做练习</Btn>:<Btn look="outline" onClick={()=>go(curIdx+1)}>下一节<ChevronRight size={14}/></Btn>}</footer>
         </aside>
       </>}
     </section>
+
+    {modalOpen&&<Modal width="640px" title={editId?'编辑项目源码精读':'新增项目源码精读'} icon={Code2} onClose={()=>setModalOpen(false)} foot={<>
+      <Btn onClick={()=>setModalOpen(false)}>取消</Btn>
+      <div className="push"/>
+      <Btn look="primary" onClick={saveDoc} disabled={!form.title.trim()&&!form.code.trim()}>保存源码精读</Btn>
+    </>}>
+      <form className="bpCrudForm" onSubmit={saveDoc}>
+        <div className="bpFormGrid">
+          <input placeholder="文件名，如 ekf_update.hpp" value={form.filename} onChange={e=>setForm(f=>({...f,filename:e.target.value}))}/>
+          <input placeholder="源码模块标题 *" value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/>
+          <input className="span2" placeholder="一句话概括本模块解决什么工程问题" value={form.summary} onChange={e=>setForm(f=>({...f,summary:e.target.value}))}/>
+          <textarea className="span2 mono" rows={8} placeholder="粘贴或编写核心源码（C++ / Python / CUDA）…" value={form.code} onChange={e=>setForm(f=>({...f,code:e.target.value}))}/>
+          <input placeholder="导读小节标题（可选）" value={form.secTitle} onChange={e=>setForm(f=>({...f,secTitle:e.target.value}))}/>
+          <input placeholder="自测思考题（可选）" value={form.secQ} onChange={e=>setForm(f=>({...f,secQ:e.target.value}))}/>
+          <textarea className="span2" rows={2} placeholder="核心原理解析与边界条件" value={form.secDetail} onChange={e=>setForm(f=>({...f,secDetail:e.target.value}))}/>
+          <input className="span2" placeholder="思考题参考解答（可选）" value={form.secAnswer} onChange={e=>setForm(f=>({...f,secAnswer:e.target.value}))}/>
+        </div>
+      </form>
+    </Modal>}
   </div>
 }

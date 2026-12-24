@@ -56,6 +56,24 @@ export const DOMAIN_TEMPLATES=[
     experiments:[
       {id:'e1',name:'里程计轨迹精度与 ATE 评测',objective:'在标准序列上评测前端跟踪与后端图优化的绝对轨迹误差',cmd:'python eval_ate.py --seq euroc_mh01',metrics:'ATE_rmse_m, RPE_m, fps',status:'todo'},
       {id:'e2',name:'实时控制环 P99 抖动剖析',objective:'量化体素滤波与求解器迭代次数对帧率与长尾延迟的影响',cmd:'./build/slam_bench --iters 10 --voxel 0.1',metrics:'frame_p50_ms, frame_p99_ms, cpu_pct',status:'todo'}
+    ],
+    sources:[
+      {
+        id:'src_slam_ekf',
+        filename:'ekf_update.hpp',
+        language:'cpp',
+        title:'一维卡尔曼增益与状态更新核',
+        summary:'演示传感器量测噪声与预测方差如何动态决定融合权重，避免除零与数值发散。',
+        code:`#pragma once\n#include <algorithm>\n\nstruct State1D {\n  double x = 0.0;   // 状态估计\n  double P = 1.0;   // 估计协方差\n};\n\ninline void predict(State1D& s, double u, double Q) {\n  s.x += u;\n  s.P += std::max(0.0, Q);\n}\n\ninline double update(State1D& s, double z, double R) {\n  const double denom = s.P + std::max(1e-9, R);\n  const double K = s.P / denom;\n  const double residual = z - s.x;\n  s.x += K * residual;\n  s.P = (1.0 - K) * s.P;\n  return K;\n}\n`,
+        sections:[
+          {id:'s1',group:'状态与预测',title:'协方差单调递增与过程噪声',a:4,b:12,shape:'State1D (x, P) -> 预测状态',detail:'预测步将控制量叠加到状态，并把过程噪声方差 Q 累加到不确定度 P 上，表示仅靠运动学推演误差会不断累积。',q:'如果过程噪声 Q 设得过小，系统会出现什么现象？',answer:'滤波器会过度信任旧模型而忽略新观测，导致轨迹滞后或发散。'},
+          {id:'s2',group:'量测融合',title:'卡尔曼增益 K 与残差修正',a:14,b:21,shape:'(P, R) -> 增益 K ∈ [0, 1)',detail:'增益 K = P / (P + R) 本质是预测不确定度占总不确定度的比例；当观测噪声 R 极大时 K 趋近于 0，系统自动降低对噪声传感器的权重。',q:'为什么代码里对 R 做了 max(1e-9, R) 保护？',answer:'防止异常配置下 R=0 且 P=0 引发 0/0 NaN，确保实时控制环不会崩溃。'}
+        ]
+      }
+    ],
+    interviews:[
+      {id:'iv_slam_1',title:'前端追踪丢帧与重定位',q:'90 秒说明：当激光/视觉 SLAM 在剧烈旋转或弱纹理场景丢帧时，你的系统如何检测退化并安全恢复？',points:['说明退化判据（内点数/特征值/残差突变）','区分短期 IMU 预测兜底与回环重定位','交代实时帧预算下的降级策略'],followup:'如果 IMU 存在温漂偏置，仅靠 IMU 兜底能坚持多久？如何标定？',why:'核心看你能否把数学退化指标与工程实时性约束结合起来，而不是只背算法名称。'},
+      {id:'iv_slam_2',title:'Eigen 零拷贝与实时控制抖动',q:'为什么在 C++ 实时 SLAM/控制循环里频繁出现临时动态内存分配会拉高 P99 延迟？你怎么排查和消除？',points:['指出堆分配锁竞争与缓存失效','说明预分配缓冲与 Eigen::Map / noalias','给出 perf 或帧耗时分位数验证手段'],followup:'如何用静态检查或钩子在测试阶段抓出控制环里的隐式 malloc？',why:'面试官重点考察 C++ 工程落地能力与定量定位长尾延迟的意识。'}
     ]
   },
   {
@@ -192,10 +210,76 @@ export function normalizeExperiment(raw,i=0){
   }
 }
 
+export function normalizeSourceSection(raw,i=0,lineCount=1){
+  if(!raw||typeof raw!=='object')return null
+  const title=String(raw.title||raw.name||'').trim().slice(0,80)
+  if(!title)return null
+  const a=Math.max(1,Math.min(lineCount,Number(raw.a||raw.startLine||1)||1))
+  const b=Math.max(a,Math.min(lineCount,Number(raw.b||raw.endLine||a)||a))
+  return {
+    id:typeof raw.id==='string'&&raw.id.trim()?raw.id.trim().slice(0,48):'sec_'+Date.now()+'_'+i,
+    group:String(raw.group||'核心流程').trim().slice(0,32)||'核心流程',
+    title,
+    a,
+    b,
+    shape:String(raw.shape||raw.io||'').trim().slice(0,120),
+    detail:String(raw.detail||raw.explain||'').trim().slice(0,1200),
+    q:String(raw.q||raw.question||'').trim().slice(0,300),
+    answer:String(raw.answer||'').trim().slice(0,400)
+  }
+}
+
+export function normalizeSourceDoc(raw,i=0){
+  if(!raw||typeof raw!=='object')return null
+  const title=String(raw.title||raw.filename||raw.name||'').trim().slice(0,90)
+  const code=String(raw.code||'').replaceAll('\r\n','\n').slice(0,24000)
+  if(!title&&!code)return null
+  const lines=Math.max(1,code.split('\n').length)
+  const sections=Array.isArray(raw.sections)
+    ?raw.sections.map((s,idx)=>normalizeSourceSection(s,idx,lines)).filter(Boolean).slice(0,24)
+    :[]
+  if(!sections.length){
+    sections.push({
+      id:'sec_full_'+i,group:'全文导读',title:title||'核心实现',a:1,b:Math.min(lines,40),
+      shape:'',detail:String(raw.summary||'阅读此核心源码模块的关键数据流与边界处理。'),q:'',answer:''
+    })
+  }
+  return {
+    id:typeof raw.id==='string'&&raw.id.trim()?raw.id.trim().slice(0,48):'src_'+Date.now()+'_'+i,
+    filename:String(raw.filename||'module.hpp').trim().slice(0,80)||'module.hpp',
+    language:String(raw.language||'cpp').trim().slice(0,20)||'cpp',
+    title:title||String(raw.filename||'核心源码模块'),
+    summary:String(raw.summary||'').trim().slice(0,260),
+    code:code||'// 在此粘贴或由 AI 生成当前项目的核心源码\n',
+    sections
+  }
+}
+
+export function normalizeInterviewCard(raw,i=0){
+  if(!raw||typeof raw!=='object')return null
+  const title=String(raw.title||raw.name||'').trim().slice(0,80)
+  const q=String(raw.q||raw.question||'').trim().slice(0,500)
+  if(!title&&!q)return null
+  const rawPts=Array.isArray(raw.points)?raw.points:Array.isArray(raw.p)?raw.p.slice(0,3):[]
+  const points=rawPts.map(x=>Array.isArray(x)?String(x[0]||''):String(x||'')).map(s=>s.trim()).filter(Boolean).slice(0,5)
+  while(points.length<3)points.push(['明确问题约束与基线','说清核心方法与实现细节','给出可验证的量化证据与局限'][points.length])
+  return {
+    id:typeof raw.id==='string'&&raw.id.trim()?raw.id.trim().slice(0,48):'iv_'+Date.now()+'_'+i,
+    title:title||q.slice(0,24),
+    q:q||title,
+    points,
+    followup:String(raw.followup||(Array.isArray(raw.p)?raw.p[3]:'')||'如果约束收紧一半，你会怎么权衡和验证？').trim().slice(0,300),
+    why:String(raw.why||raw.rubric||'把你亲自做过的验证、核心取舍和边界条件用可量化指标讲清楚。').trim().slice(0,400)
+  }
+}
+
 export function makeDefaultBlueprint(templateId='edge-ai'){
   const t=DOMAIN_TEMPLATES.find(d=>d.id===templateId)||DOMAIN_TEMPLATES[0]
   const fallbackExps=DOMAIN_TEMPLATES[DOMAIN_TEMPLATES.length-1].experiments||[]
   const srcExps=t.experiments?.length?t.experiments:fallbackExps
+  // Default edge-ai uses built-in CUDA source & built-in interview bank unless user adds custom ones
+  const sources=t.id==='edge-ai'?[]:(t.sources||[]).map((s,i)=>normalizeSourceDoc(s,i)).filter(Boolean)
+  const interviews=t.id==='edge-ai'?[]:(t.interviews||[]).map((c,i)=>normalizeInterviewCard(c,i)).filter(Boolean)
   return {
     templateId:t.id,
     name:t.name,
@@ -208,7 +292,10 @@ export function makeDefaultBlueprint(templateId='edge-ai'){
     weeks:t.weeks,
     dailyMins:t.dailyMins,
     plan:t.plan.map((item,i)=>({...item,id:'m_'+(i+1)+'_'+t.id})),
-    experiments:srcExps.map((item,i)=>({...item,id:'e_'+(i+1)+'_'+t.id}))
+    experiments:srcExps.map((item,i)=>({...item,id:'e_'+(i+1)+'_'+t.id})),
+    sources,
+    interviews,
+    lessonIds:[]
   }
 }
 
@@ -292,6 +379,8 @@ export function parseBlueprintReply(text){
   let project=null
   let plan=[]
   let experiments=[]
+  let sources=[]
+  let interviews=[]
   let lessonRaw=''
 
   const tryObj=(obj,rawText)=>{
@@ -301,11 +390,13 @@ export function parseBlueprintReply(text){
       if(!lessonRaw)lessonRaw=rawText
       return
     }
-    // Detect EdgeLab project / experiment plan JSON
-    const hasProjFields=typeof obj.name==='string'||typeof obj.field==='string'||Array.isArray(obj.plan)||Array.isArray(obj.experiments)
+    // Detect EdgeLab full project / 4-module plan JSON
+    const hasProjFields=typeof obj.name==='string'||typeof obj.field==='string'||Array.isArray(obj.plan)||Array.isArray(obj.experiments)||Array.isArray(obj.sources)||Array.isArray(obj.interviews)
     if(hasProjFields){
       const nextPlan=normalizePlanArray(obj.plan)
       const nextExps=Array.isArray(obj.experiments)?obj.experiments.map(normalizeExperiment).filter(Boolean).slice(0,20):[]
+      const nextSources=Array.isArray(obj.sources)?obj.sources.map(normalizeSourceDoc).filter(Boolean).slice(0,12):[]
+      const nextInterviews=Array.isArray(obj.interviews)?obj.interviews.map(normalizeInterviewCard).filter(Boolean).slice(0,24):[]
       const w=Number(obj.weeks),m=Number(obj.dailyMins)
       project={
         ...(typeof obj.name==='string'&&obj.name.trim()?{name:obj.name.trim().slice(0,100)}:{}),
@@ -318,10 +409,14 @@ export function parseBlueprintReply(text){
         ...(Number.isFinite(w)&&w>=1&&w<=200?{weeks:Math.round(w)}:{}),
         ...(Number.isFinite(m)&&m>=5&&m<=960?{dailyMins:Math.round(m)}:{}),
         ...(nextPlan.length?{plan:nextPlan}:{}),
-        ...(nextExps.length?{experiments:nextExps}:{})
+        ...(nextExps.length?{experiments:nextExps}:{}),
+        ...(nextSources.length?{sources:nextSources}:{}),
+        ...(nextInterviews.length?{interviews:nextInterviews}:{})
       }
       if(nextPlan.length)plan=nextPlan
       if(nextExps.length)experiments=nextExps
+      if(nextSources.length)sources=nextSources
+      if(nextInterviews.length)interviews=nextInterviews
     }
   }
 
@@ -344,8 +439,8 @@ export function parseBlueprintReply(text){
     if(mdPlan.length)plan=mdPlan
   }
 
-  if(!project&&!plan.length&&!experiments.length&&!lessonRaw)return null
-  return {project,plan,experiments,lessonRaw}
+  if(!project&&!plan.length&&!experiments.length&&!sources.length&&!interviews.length&&!lessonRaw)return null
+  return {project,plan,experiments,sources,interviews,lessonRaw}
 }
 
 export const EDGELAB_LESSON_SCHEMA=`EdgeLab 单题 JSON 核验规范（core/catalog.mjs）：
@@ -354,7 +449,7 @@ export const EDGELAB_LESSON_SCHEMA=`EdgeLab 单题 JSON 核验规范（core/cata
 - signature 必须为：\`(int|double) 函数名(1-6 个 int 或 double 标量参数)\`，starter 与 reference 必须包含完全一致的 signature 且实现不同
 - cases 必须为 6-24 组互不重复用例：\`[{"args":[...], "expected": 数值}, ...]\`，且在 C++17 下 reference 必须全部通过、starter 必须不能全通过`
 
-export const EDGELAB_PROJECT_SCHEMA=`EdgeLab 直接写入页面的项目与实验计划 JSON 格式（严格用 \`\`\`edgelab-project 代码块包裹，EdgeLab 会自动解析并直接创建新项目或更新页面）：
+export const EDGELAB_PROJECT_SCHEMA=`EdgeLab 完整项目四件套 JSON 格式（用 \`\`\`edgelab-project 包裹，EdgeLab 将自动同步写入：项目画像 + 阶段计划 + 实验台计划 + 源码精读 + 面试分析）：
 \`\`\`edgelab-project
 {
   "name": "新项目 / 新研究方向名称",
@@ -369,7 +464,28 @@ export const EDGELAB_PROJECT_SCHEMA=`EdgeLab 直接写入页面的项目与实�
     {"phase": "阶段 1", "title": "具体可执行学习/工程任务", "deliverable": "可核验交付产物"}
   ],
   "experiments": [
-    {"name": "实验名称", "objective": "要验证的假设或对照目标", "cmd": "可在终端直接运行的命令示例", "metrics": "核心量化指标"}
+    {"name": "实验名称", "objective": "要验证的假设或对照目标", "cmd": "可在终端直接运行的命令模板", "metrics": "核心量化指标"}
+  ],
+  "sources": [
+    {
+      "filename": "core_kernel.hpp",
+      "language": "cpp",
+      "title": "核心源码模块标题",
+      "summary": "模块作用一句话概括",
+      "code": "完整可读的核心代码（建议 20–60 行，带关键注释）",
+      "sections": [
+        {"group": "模块分组", "title": "导读小节标题", "a": 1, "b": 15, "shape": "输入 -> 输出数据流", "detail": "原理解释与边界条件", "q": "自测思考题", "answer": "参考解答"}
+      ]
+    }
+  ],
+  "interviews": [
+    {
+      "title": "高频面试/答辩题标题",
+      "q": "90 秒模拟面试提问",
+      "points": ["自查要点 1", "自查要点 2", "自查要点 3"],
+      "followup": "面试官进一步追问",
+      "why": "考察意图与回答建议"
+    }
   ]
 }
 \`\`\``
@@ -405,31 +521,33 @@ export function buildBlueprintContext(bp){
 export const BUILD_TASKS=[
   {
     id:'new-project',
-    label:'AI 建新项目',
+    label:'AI 建新项目全套',
     applyMode:'create',
-    hint:'直接生成全新研究方向、阶段任务与完整实验计划，并自动添加为新项目',
-    prompt:bp=>`请为我设计一个全新的工科研究项目（可结合当前填写的新方向关键词「${bp.name||'请在下方补充你的新研究方向'}」，周期 ${bp.weeks} 周，每天 ${bp.dailyMins} 分钟），并**严格输出一个合法的 \`\`\`edgelab-project JSON 代码块**，EdgeLab 将直接解析它并在我的页面自动创建这个新项目：
+    hint:'一键生成新项目画像 + 阶段计划 + 实验计划 + 源码精读 + 面试题库，并直接建项同步全站',
+    prompt:bp=>`请为我设计一个全新的工科研究项目（结合我填的方向关键词「${bp.name||'请在下方补充你的新研究方向'}」，周期 ${bp.weeks} 周，每天 ${bp.dailyMins} 分钟），并**严格输出一个合法的 \`\`\`edgelab-project JSON 代码块**，EdgeLab 会自动创建该新项目并同步更新实训计划、实验台、源码精读与面试题库：
 1. 补全 \`name\`、\`field\`、\`focus\`、\`stack\`、\`hardware\`、\`goal\`、\`weeks\`、\`dailyMins\`；
-2. \`plan\` 拆分 4 个阶段共 8–10 条具体可执行的实训/源码/工程任务（每条带清晰的 \`deliverable\`）；
-3. \`experiments\` 设计 3–5 组完整、可落地的对照与消融实验（每组写清 \`name\`、\`objective\`、可在终端运行的 \`cmd\` 模板、以及量化 \`metrics\`，严禁捏造具体实测数值）；
-4. 代码块后可用 3 句话总结这套新方向的起步建议。`
+2. \`plan\`：4 个阶段共 6–8 条可执行任务（带 \`deliverable\`）；
+3. \`experiments\`：3–4 组完整对照与消融实验（含 \`name\`、\`objective\`、可执行 \`cmd\` 模板、量化 \`metrics\`，严禁捏造具体实测数值）；
+4. \`sources\`：至少 1 份该方向核心教学源码文件（20–45 行完整可读代码 + 2–3 个带行号 \`a\`-\`b\`、\`detail\`、\`q\`、\`answer\` 的分段导读，写入「源码精读」工作区）；
+5. \`interviews\`：3–4 道该方向高频 90 秒面试/答辩题（含 \`title\`、\`q\`、3 条 \`points\`、\`followup\`、\`why\`，写入「面试训练」工作区）。`
   },
   {
     id:'plan',
-    label:'更新完整实验计划',
+    label:'重构当前项目全套',
     applyMode:'update',
-    hint:'为当前项目生成/升级完整学习与实验计划，并直接更新到左侧页面',
-    prompt:bp=>`请结合我附上的「${bp.name||'当前项目'}」蓝图（共 ${bp.weeks} 周、每天约 ${bp.dailyMins} 分钟、硬件 ${bp.hardware||'本机'}），为我重构一份**完整学习阶段计划 + 可执行实验计划**，并**严格输出一个合法的 \`\`\`edgelab-project JSON 代码块**（EdgeLab 会直接把结果写入我的页面，无需我手动复制）：
-1. \`plan\`：4 个阶段共 8–10 条可执行任务，包含每条的可核验 \`deliverable\`；
-2. \`experiments\`：4–5 组完整的基线对比、消融与极限压力实验，每组给出 \`name\`、\`objective\`、可直接加载到实验台终端的 \`cmd\` 命令模板、以及观测 \`metrics\`（严禁编造实测数字）；
-3. 代码块后简述第 1 周前 3 天每天 ${bp.dailyMins} 分钟的起步动作与 2 个常见避坑点。`
+    hint:'重构当前项目的阶段任务、完整实验计划、源码精读与面试题库，并直接更新页面',
+    prompt:bp=>`请结合我附上的「${bp.name||'当前项目'}」蓝图（${bp.weeks} 周 · 每日 ${bp.dailyMins} 分钟 · 硬件 ${bp.hardware||'本机'}），为我重构升级**阶段计划 + 完整实验计划 + 核心源码精读 + 面试题库**，并**严格输出一个合法的 \`\`\`edgelab-project JSON 代码块**（EdgeLab 将自动写入当前项目并同步到全站对应工作区）：
+1. \`plan\`：4 个阶段共 6–8 条可执行任务；
+2. \`experiments\`：4 组基线/消融/压力实验（含 \`cmd\` 命令模板与 \`metrics\`，不编造具体数值）；
+3. \`sources\`：1 份贴合本方向痛点的核心源码文件与分段导读；
+4. \`interviews\`：3–4 道贴合本项目的面试与答辩模拟题。`
   },
   {
     id:'lesson',
     label:'生成并添加实训题',
     applyMode:'lesson',
-    hint:'生成 C++17 实训题并自动本地编译验证，一键加入实训台课程列表',
-    prompt:bp=>`请围绕我的研究方向「${bp.name||'工科方向'}」中的核心痛点（${bp.focus||'核心算法与底层工程实现'}），严格按照附带的 EdgeLab 单题 JSON 核验规范，生成 1 道 C++17 实训题，并用 \`\`\`edgelab-lesson JSON 代码块输出（EdgeLab 将自动调用本地 Clang 编译核验并让我一键加入实训台）：
+    hint:'生成 C++17 核验题，自动本地 Clang 编译通过后直接加入实训台课程与本项目题单',
+    prompt:bp=>`请围绕我的研究方向「${bp.name||'工科方向'}」中的核心痛点（${bp.focus||'核心算法与底层工程实现'}），严格按照附带的 EdgeLab 单题 JSON 核验规范，生成 1 道 C++17 实训题，并用 \`\`\`edgelab-lesson JSON 代码块输出（EdgeLab 将自动本地编译核验并一键加入实训台课程与当前项目）：
 - 仅输出一个完整、合法的 \`\`\`edgelab-lesson 代码块，确保 id 唯一、signature 为 1-6 个 int/double 标量参数；
 - principles 必须严格包含 5 段（场景、原理、适用条件、局限、验证办法），语言像有工程经验的老师；
 - 提供 8 组互不重复、可手算验证的 cases（含常规、零/边界、溢出或退化情况），并确保 reference 全通过而 starter 未全通过。`
