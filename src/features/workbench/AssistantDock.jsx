@@ -10,18 +10,25 @@ export default function AssistantDock(){
   const {assist,setAssist,view}=useNavigation()
   const {lesson:l}=useCatalog()
   const {work}=usePracticeState()
-  const [wide,expand]=useState(false),[seen,keep]=useState(false),back=useRef(null)
-  const open=!!assist,tab=assist?.tab
+  const [wide,expand]=useState(false),[seen,keep]=useState(false),back=useRef(null),dock=useRef(null)
+  const open=!!assist,tab=assist?.tab,activeTab=useRef(tab)
+  activeTab.current=tab
   useEffect(()=>{
-    if(open){keep(true);back.current=document.activeElement}
-    else{
+    if(open){
+      keep(true)
+      back.current=document.activeElement
+      requestAnimationFrame(()=>{
+        if(!dock.current||dock.current.contains(document.activeElement))return
+        dock.current.querySelector('[data-testid="assistant-'+(activeTab.current||'coach')+'"]')?.focus({preventScroll:true})
+      })
+    }else{
       expand(false)
       if(view==='learn')back.current?.focus?.({preventScroll:true})
       back.current=null
     }
   },[open])
   if(!seen&&!open)return null
-  return <aside className={cx('assistDock',wide&&'wide')} hidden={!open} aria-label="学习助手" data-testid="assistant">
+  return <aside ref={dock} className={cx('assistDock',wide&&'wide')} hidden={!open} aria-label="学习助手" data-testid="assistant">
     <div data-testid="tab-strip" className="tabRow" role="group" aria-label="辅助工具">
       {[[Sparkles,'coach','导师对话'],[BookA,'syntax','语法速查'],[FileCode2,'source','源码对照']].map(([Icon,id,label])=>
         <button data-testid={'assistant-'+id} title={id==='source'?'SENSORLAB 源码对照':id==='coach'?'Codex / Gemini 导师':label} className={cx(tab===id&&'active')} aria-pressed={tab===id} key={id}

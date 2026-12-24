@@ -56,6 +56,7 @@ try{
   await el('lesson-trace').click()
   await press('Control+i')
   await el('assistant').waitFor()
+  await p.waitForFunction(()=>globalThis.document.querySelector('[data-testid=assistant]')?.contains(globalThis.document.activeElement))
   await el('assistant-syntax').click()
   await el('syntax-help').waitFor()
   await el('assistant-source').click()
