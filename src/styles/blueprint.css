@@ -1,0 +1,350 @@
+/* ==========================================================================
+   Research Direction & Multi-Domain Engineering Blueprint Studio
+   ========================================================================== */
+.bpStudio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(350px, 0.96fr);
+  gap: 16px;
+  height: min(670px, 73dvh);
+  min-height: 460px;
+  margin: -6px -4px -8px;
+}
+.bpMobileTabs {
+  display: none;
+}
+
+.bpLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 8px;
+  min-height: 0;
+}
+.bpSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bpSecHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bpSecHead b {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.bpSecHead small {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.bpProgressBadge {
+  font: 600 11.5px var(--mono);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+.bpTemplates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bpTemplates button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+}
+.bpTemplates button:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.bpTemplates button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.bpFormGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 10px;
+  padding: 11px 12px;
+  background: var(--surface-rail);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+}
+.bpField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.bpField.span2 {
+  grid-column: 1 / -1;
+}
+.bpField > span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.bpField input,
+.bpField select,
+.bpField textarea {
+  width: 100%;
+  font-size: 12.5px;
+  padding: 6px 9px;
+  background: var(--surface-canvas);
+}
+.bpField textarea {
+  line-height: 1.55;
+  min-height: 48px;
+}
+
+.bpPasteBox {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--accent-line);
+  border-radius: 8px;
+}
+.bpPasteBox textarea {
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.bpPasteBox small {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+
+.bpPlanList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bpPlanItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+}
+.bpPlanItem.done {
+  opacity: 0.72;
+  background: var(--surface-rail);
+}
+.bpPlanItem.done .bpPlanMeta b {
+  text-decoration: line-through;
+  color: var(--dim);
+}
+.bpCheck {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  color: var(--accent-ink);
+  background: var(--surface-editor);
+}
+.bpCheck[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.bpPlanBody {
+  flex: 1;
+  min-width: 0;
+}
+.bpPlanMeta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bpPlanMeta em {
+  flex: none;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.bpPlanMeta b {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  font-weight: 550;
+}
+.bpPlanBody small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.bpDel {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--dim);
+  opacity: 0.55;
+}
+.bpPlanItem:hover .bpDel,
+.bpDel:focus-visible {
+  opacity: 1;
+}
+.bpDel:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.bpAddForm {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1.2fr) minmax(0, 0.9fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.bpAddForm input {
+  font-size: 12px;
+  padding: 6px 8px;
+  background: var(--surface-canvas);
+}
+
+/* Right pane: Local Codex / Gemini live builder */
+.bpRight {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-rail);
+}
+.bpLaunchBar {
+  flex: none;
+  padding: 10px 12px;
+  background: var(--surface-canvas);
+  border-bottom: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bpLaunchHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: var(--accent);
+}
+.bpLaunchHead b {
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.bpLaunchHead small {
+  font-size: 11px;
+  color: var(--dim);
+  margin-left: auto;
+}
+.bpTaskBtns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.bpTaskBtns button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  white-space: nowrap;
+}
+.bpTaskBtns button:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.bpCoachHost {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bpCoachHost .coach.mentor {
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .bpStudio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: min(640px, 76dvh);
+    gap: 10px;
+  }
+  .bpMobileTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    background: var(--surface-rail);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+  }
+  .bpMobileTabs button {
+    height: 30px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+  .bpMobileTabs button[aria-selected="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+    font-weight: 600;
+  }
+  .bpStudio.showSetup .bpRight,
+  .bpStudio.showMentor .bpLeft {
+    display: none;
+  }
+  .bpAddForm {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bpAddForm .bpTitleIn {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 560px) {
+  .bpFormGrid {
+    grid-template-columns: 1fr;
+  }
+  .bpTaskBtns {
+    grid-template-columns: 1fr;
+  }
+}

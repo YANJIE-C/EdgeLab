@@ -1,12 +1,14 @@
 import {useCatalog,useJournalState,usePracticeState,useNavigation} from './contexts'
 import {useEffect,useState} from 'react'
-import {AlertTriangle,Check,Cpu,History,Keyboard,Monitor,Play,RefreshCw,RotateCcw,Settings,ShieldCheck,Sparkles} from 'lucide-react'
+import {AlertTriangle,Check,Compass,Cpu,History,Keyboard,Monitor,Play,RefreshCw,RotateCcw,Settings,ShieldCheck,Sparkles,Type} from 'lucide-react'
 import {api,Btn,Busy,CopyButton,cx,dateLabel,display,Empty,Modal,Toggle} from './shared'
 import {CourseRail} from './features/workbench/CourseRail'
 import Coach from './Coach'
 import Workshop from './Workshop'
 import Hub from './Hub'
 import StartCpp from './StartCpp'
+import DomainBlueprint from './DomainBlueprint'
+import {TypographyControls} from './TypographyPopover'
 
 function GpuCheck({close}){
   const {data,lesson:l,onStats}=useCatalog()
@@ -77,7 +79,9 @@ export default function Dialogs(){
     }
     case 'search':case 'today':case 'skills':case 'growth':case 'notes':return <Hub key={modal} initial={modal} close={close}/>
     case 'start-cpp':return <StartCpp close={close}/>
+    case 'blueprint':return <DomainBlueprint close={close}/>
     case 'workshop':return <Workshop close={close}/>
+    case 'workshop-import':return <Workshop initialMode="import" close={close}/>
     case 'courses':return <Modal title="全部课程" width="340px" onClose={close}><CourseRail/></Modal>
     case 'ask':return <Modal title={target.title} onClose={close} icon={Sparkles}><div className="coachModal"><Coach key={target.scope} {...target} scope={target.scope||'general'}/></div></Modal>
     case 'gpu':return <GpuCheck close={close}/>
@@ -92,8 +96,11 @@ export default function Dialogs(){
       <div data-testid="settings-list" className="settingsRows">
         <div><span><b>帮助与快捷键</b></span><Btn icon={Keyboard} onClick={()=>openModal('help')}>查看说明</Btn></div>
         <div><span><b>浅色主题</b><small>白天白红 · 夜晚黑蓝，同步切换编辑器、推演图与图标</small></span><Toggle label="浅色主题" value={theme==='light'} onChange={switchTheme}/></div>
-        <div><span><b>学习工具</b><small>今日安排、加练和跨课程笔记</small></span><Btn onClick={()=>openModal('today')}>今日训练</Btn><Btn onClick={()=>openModal('workshop')}>加课</Btn></div>
-        <div><span><b>编辑器字号</b><small>Consolas · 与 VS Code 使用相同的等宽字体</small></span><input aria-label="字号" type="range" className="settingRange" min="12" max="24" value={settings.font||16} onChange={e=>changeSettings({font:+e.target.value})}/><b>{settings.font||16}</b></div>
+        <div className="typoSettingsBlock">
+          <div className="typoSettingsHead"><Type size={15}/><b>全局字体、字号与粗细</b><small>应用于全站阅读区、侧栏与代码</small></div>
+          <TypographyControls/>
+        </div>
+        <div><span><b>学习工具</b><small>今日安排、研究方向计划、加练和跨课程笔记</small></span><Btn icon={Compass} onClick={()=>openModal('blueprint')}>方向计划</Btn><Btn onClick={()=>openModal('today')}>今日训练</Btn><Btn onClick={()=>openModal('workshop')}>加课</Btn></div>
         <div><span><b>VS Code 工作区</b><small>{data.system.updatePending?'有待完成的更新。可在已打开的编辑器中选择「文件 → 从文件打开工作区」。':'点击「VS Code」会调用本机 VS Code 与已装插件；首次打开请先信任工作区，保存后自动同步回实训台。'}</small></span><CopyButton look="outline" label="复制路径" text={data.system.workspace}/></div>
         <div><span><b>代码自动换行</b></span><Toggle label="自动换行" value={settings.wrap!==false} onChange={wrap=>changeSettings({wrap})}/></div>
         <div><span><b>减少界面动效</b></span><Toggle label="减少动效" value={settings.reduce} onChange={reduce=>changeSettings({reduce})}/></div>

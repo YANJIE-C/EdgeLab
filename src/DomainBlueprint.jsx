@@ -1,0 +1,224 @@
+import {useMemo,useState} from 'react'
+import {Check,Compass,Download,FileCode2,ListPlus,Plus,RotateCcw,Sparkles,Trash2,Upload} from 'lucide-react'
+import {useNavigation} from './contexts'
+import {Btn,CopyButton,cx,Modal,saveDownload} from './shared'
+import Coach from './Coach'
+import {
+  BUILD_TASKS,DAILY_OPTIONS,DOMAIN_TEMPLATES,GOALS,WEEKS_OPTIONS,
+  buildBlueprintContext,buildBlueprintMarkdown,loadBlueprint,makeDefaultBlueprint,
+  parseChecklistLines,saveBlueprint
+} from './blueprintData'
+
+export default function DomainBlueprint({close}){
+  const {openModal,tell}=useNavigation()
+  const [bp,setBp]=useState(()=>loadBlueprint())
+  const [tab,setTab]=useState('setup') // mobile/narrow switcher: setup | mentor
+  const [newPhase,setNewPhase]=useState('阶段 1')
+  const [newTitle,setNewTitle]=useState('')
+  const [newDeliv,setNewDeliv]=useState('')
+  const [pasteOpen,setPasteOpen]=useState(false)
+  const [pasteText,setPasteText]=useState('')
+  const [preset,setPreset]=useState(null)
+
+  const commit=next=>{
+    setBp(next)
+    saveBlueprint(next)
+  }
+  const patch=part=>commit({...bp,...part})
+  const applyTemplate=id=>{
+    commit(makeDefaultBlueprint(id))
+    setPreset(null)
+    const t=DOMAIN_TEMPLATES.find(d=>d.id===id)
+    tell('已切换为「'+(t?.short||id)+'」工科模板，可按你的课题继续微调。')
+  }
+  const toggleTask=id=>patch({plan:bp.plan.map(item=>item.id===id?{...item,done:!item.done}:item)})
+  const removeTask=id=>patch({plan:bp.plan.filter(item=>item.id!==id)})
+  const addTask=e=>{
+    e.preventDefault()
+    if(!newTitle.trim())return
+    patch({
+      plan:[...bp.plan,{
+        id:'m_'+Date.now(),
+        phase:newPhase.trim()||'自定义',
+        title:newTitle.trim(),
+        deliverable:newDeliv.trim(),
+        done:false
+      }]
+    })
+    setNewTitle('')
+    setNewDeliv('')
+  }
+  const importTasks=()=>{
+    const parsed=parseChecklistLines(pasteText)
+    if(!parsed.length){
+      tell('未识别到 `- [ ] 任务` 或编号列表行，请先粘贴模型输出的计划清单。','warn')
+      return
+    }
+    patch({plan:[...bp.plan,...parsed]})
+    setPasteText('')
+    setPasteOpen(false)
+    tell('已导入 '+parsed.length+' 条阶段计划项。')
+  }
+
+  const context=useMemo(()=>buildBlueprintContext(bp),[bp])
+  const markdown=useMemo(()=>buildBlueprintMarkdown(bp),[bp])
+  const doneCount=bp.plan.filter(p=>p.done).length
+  const pct=bp.plan.length?Math.round(doneCount*100/bp.plan.length):0
+
+  const launchTask=task=>{
+    setPreset(p=>({seq:(p?.seq||0)+1,text:task.prompt(bp),attach:true}))
+    setTab('mentor')
+    tell('已载入「'+task.label+'」指令并附上当前蓝图，请在右侧核对后发送给 Codex 或 Gemini。')
+  }
+
+  return <Modal width="1040px" title="研究方向与构建计划 · 多工科适配" icon={Compass} onClose={close} foot={<>
+    <Btn icon={Download} look="outline" onClick={()=>{saveDownload('EdgeLab-研究蓝图-'+(bp.templateId||'custom')+'.md',markdown,'text/markdown');tell('已导出研究蓝图 Markdown，可直接发给任意 Codex / Gemini。')}}>导出蓝图 .md</Btn>
+    <CopyButton look="outline" text={markdown} label="复制完整蓝图"/>
+    <Btn icon={Upload} look="outline" onClick={()=>openModal('workshop-import')}>导入生成的题目 JSON</Btn>
+    <div className="push"/>
+    <Btn look="primary" onClick={close}>完成</Btn>
+  </>}>
+    <div data-testid="blueprint-studio" className={cx('bpStudio',tab==='mentor'?'showMentor':'showSetup')}>
+      <div className="bpMobileTabs" role="tablist" aria-label="视图切换">
+        <button type="button" role="tab" aria-selected={tab==='setup'} onClick={()=>setTab('setup')}>方向与阶段计划</button>
+        <button type="button" role="tab" aria-selected={tab==='mentor'} onClick={()=>setTab('mentor')}>本机 Codex / Gemini 构建</button>
+      </div>
+
+      <section className="bpLeft scroll">
+        <div className="bpSection">
+          <div className="bpSecHead">
+            <b>选择工科领域模板</b>
+            <small>支持任意工科方向二次定制，修改自动保存在本机</small>
+          </div>
+          <div className="bpTemplates" role="group" aria-label="工科方向模板">
+            {DOMAIN_TEMPLATES.map(t=><button key={t.id} type="button" data-testid={'bp-tpl-'+t.id}
+              className={cx(bp.templateId===t.id&&'active')} aria-pressed={bp.templateId===t.id}
+              onClick={()=>applyTemplate(t.id)}>{t.short}</button>)}
+          </div>
+        </div>
+
+        <div className="bpSection bpFormGrid">
+          <label className="bpField span2">
+            <span>研究方向名称</span>
+            <input data-testid="bp-name" type="text" placeholder="例如：云边协同与端侧推理加速 / 视觉 SLAM / 嵌入式 RTOS"
+              value={bp.name} onChange={e=>patch({name:e.target.value})}/>
+          </label>
+          <label className="bpField">
+            <span>所属工科领域</span>
+            <input type="text" placeholder="例如：控制工程 / 电子信息 / 计算机"
+              value={bp.field} onChange={e=>patch({field:e.target.value})}/>
+          </label>
+          <label className="bpField">
+            <span>目标导向</span>
+            <select aria-label="目标导向" value={bp.goal} onChange={e=>patch({goal:e.target.value})}>
+              {GOALS.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}
+            </select>
+          </label>
+          <label className="bpField span2">
+            <span>细分课题 / 论文或工程痛点</span>
+            <textarea rows={2} placeholder="写下你想攻克的算法、算子、系统瓶颈或论文复现点…"
+              value={bp.focus} onChange={e=>patch({focus:e.target.value})}/>
+          </label>
+          <label className="bpField">
+            <span>技术栈与工具链</span>
+            <input type="text" placeholder="C++17, CUDA, ROS2, MATLAB, FPGA..."
+              value={bp.stack} onChange={e=>patch({stack:e.target.value})}/>
+          </label>
+          <label className="bpField">
+            <span>可用硬件环境</span>
+            <input type="text" placeholder="RTX 4090 / Jetson / STM32 / 仅 CPU"
+              value={bp.hardware} onChange={e=>patch({hardware:e.target.value})}/>
+          </label>
+          <label className="bpField span2">
+            <span>当前基础与薄弱项</span>
+            <input type="text" placeholder="例如：C++ 模板和指针生疏、缺少实测性能分析经验"
+              value={bp.background} onChange={e=>patch({background:e.target.value})}/>
+          </label>
+          <div className="bpField">
+            <span>计划周期</span>
+            <select aria-label="计划周期" value={bp.weeks} onChange={e=>patch({weeks:+e.target.value})}>
+              {WEEKS_OPTIONS.map(w=><option key={w} value={w}>{w} 周计划</option>)}
+            </select>
+          </div>
+          <div className="bpField">
+            <span>每日投入时长</span>
+            <select aria-label="每日投入时长" value={bp.dailyMins} onChange={e=>patch({dailyMins:+e.target.value})}>
+              {DAILY_OPTIONS.map(m=><option key={m} value={m}>每天 {m} 分钟</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="bpSection">
+          <div className="bpSecHead">
+            <b>阶段构建计划</b>
+            <span className="bpProgressBadge">{doneCount} / {bp.plan.length} · {pct}%</span>
+            <div className="push"/>
+            <Btn icon={ListPlus} className="mini" onClick={()=>setPasteOpen(v=>!v)}>批量导入</Btn>
+            <Btn icon={RotateCcw} className="mini" title="恢复当前模板默认阶段" onClick={()=>applyTemplate(bp.templateId)}>重置阶段</Btn>
+          </div>
+          <div className="progress"><span style={{width:pct+'%'}}/></div>
+
+          {pasteOpen&&<div className="bpPasteBox">
+            <textarea rows={4} placeholder="粘贴 Codex / Gemini 回复中的 Markdown 列表，例如：\n- [ ] 实现定点数 Q15 乘加 | 交付：通过 8 组边界用例"
+              value={pasteText} onChange={e=>setPasteText(e.target.value)}/>
+            <div className="row">
+              <small>自动识别 `- [ ]` 与编号清单，追加到当前计划</small>
+              <div className="push"/>
+              <Btn className="mini" onClick={()=>setPasteOpen(false)}>取消</Btn>
+              <Btn className="mini" look="primary" onClick={importTasks}>导入清单</Btn>
+            </div>
+          </div>}
+
+          <div className="bpPlanList" data-testid="bp-plan-list">
+            {bp.plan.map(item=><div key={item.id} className={cx('bpPlanItem',item.done&&'done')}>
+              <button type="button" className="bpCheck" aria-pressed={item.done} aria-label={'切换完成状态：'+item.title} onClick={()=>toggleTask(item.id)}>
+                {item.done&&<Check size={12}/>}
+              </button>
+              <div className="bpPlanBody">
+                <div className="bpPlanMeta"><em>{item.phase}</em><b>{item.title}</b></div>
+                {item.deliverable&&<small>交付：{item.deliverable}</small>}
+              </div>
+              <button type="button" className="bpDel" title="删除此阶段项" aria-label={'删除 '+item.title} onClick={()=>removeTask(item.id)}>
+                <Trash2 size={13}/>
+              </button>
+            </div>)}
+          </div>
+
+          <form className="bpAddForm" onSubmit={addTask}>
+            <input className="bpPhaseIn" type="text" placeholder="阶段" aria-label="阶段名称" value={newPhase} onChange={e=>setNewPhase(e.target.value)}/>
+            <input className="bpTitleIn" type="text" placeholder="添加新任务，如：实现卡尔曼增益一维标量核验" aria-label="新增计划任务" value={newTitle} onChange={e=>setNewTitle(e.target.value)}/>
+            <input className="bpDelivIn" type="text" placeholder="可核验交付（选填）" aria-label="交付物" value={newDeliv} onChange={e=>setNewDeliv(e.target.value)}/>
+            <Btn type="submit" icon={Plus} look="outline" className="mini" disabled={!newTitle.trim()}>添加</Btn>
+          </form>
+        </div>
+      </section>
+
+      <section className="bpRight">
+        <div className="bpLaunchBar">
+          <div className="bpLaunchHead">
+            <Sparkles size={14}/>
+            <b>一键交给本机 Codex / Gemini 构建</b>
+            <small>自动填入提示词并附上左侧蓝图，预览确认后再发送</small>
+          </div>
+          <div className="bpTaskBtns">
+            {BUILD_TASKS.map(t=><button key={t.id} type="button" data-testid={'bp-task-'+t.id}
+              title={t.hint} onClick={()=>launchTask(t)}>
+              {t.id==='lesson'?<FileCode2 size={13}/>:<Sparkles size={13}/>}
+              <span>{t.label}</span>
+            </button>)}
+          </div>
+        </div>
+        <div className="bpCoachHost">
+          <Coach
+            scope={'blueprint-'+(bp.templateId||'custom')}
+            context={context}
+            defaultAttach
+            preset={preset}
+            lead="这里直接连接你本机的 Codex 与 Gemini。点上方按钮即可生成专属阶段计划、可导入 EdgeLab 的 C++17 实训题 JSON，或整套工科方向改造方案。"
+            suggestions={BUILD_TASKS.map(t=>t.label+'：按我左侧的「'+(bp.name||'当前方向')+'」蓝图开始')}
+          />
+        </div>
+      </section>
+    </div>
+  </Modal>
+}

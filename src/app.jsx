@@ -33,6 +33,9 @@ import './styles/growth.css'
 import './styles/engineering.css'
 import './styles/mentor.css'
 import './styles/responsive.css'
+import './styles/blueprint.css'
+import './styles/typography.css'
+import {applyTypography,loadTypography} from './typography'
 
 const Top=memo(Header)
 class Boundary extends Component{
@@ -82,6 +85,7 @@ function Application({initial}){
     document.documentElement.dataset.theme=theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='light'?'#ffffff':'#06080c')
   },[theme])
+  useLayoutEffect(()=>{applyTypography(loadTypography())},[])
   const pin=async key=>{
     try{setSaved((await api('pin',{key,value:!saved.includes(key)})).saved)}catch(e){tell(e.message,'warn')}
   }
@@ -201,6 +205,7 @@ function Application({initial}){
 }
 const root=createRoot(document.getElementById('root'))
 async function start(){
+  applyTypography(loadTypography())
   try{const d=joinTracks(await api('init'));root.render(<Boundary><Application initial={d}/></Boundary>)}
   catch(e){root.render(<Empty title="暂时无法连接实训台" action={<Btn look="primary" onClick={()=>location.reload()}>重新连接</Btn>}>{e.message}</Empty>)}
 }

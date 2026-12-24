@@ -49,11 +49,12 @@ function oldMessages(scope){
     return Array.isArray(v)?v.filter(m=>typeof m?.text==='string'):[]
   }catch{return []}
 }
-function Chat({book,provider,scope,lead,context,prompts,initial,account,openDetails,space}){
+function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,account,openDetails,space}){
   const {project,projectId,chat,newChat,run,index,show,changing,error,ready}=book
   const key=[space,provider,scope,projectId,chat?.id||'draft'].join('/')
-  const [input,write]=useState(()=>draft(key)||initial)
-  const [include,attach]=useState(false),[preview,inspect]=useState(false),[legacy,history]=useState(false)
+  const [input,write]=useState(()=>preset?.text||draft(key)||initial)
+  const [include,attach]=useState(()=>Boolean((defaultAttach||preset?.attach!==false&&preset?.text)&&context)),[preview,inspect]=useState(false),[legacy,history]=useState(false)
+  const appliedPreset=useRef(preset?.seq||0)
   const [before]=useState(()=>provider==='codex'?oldMessages(scope):[])
   const modelKey=base=>'preferred:'+base+':'+key
   const [chosen,pick]=useState(()=>getPref(modelKey('model'))||chat?.model||getPref(provider+':model'))
@@ -83,6 +84,14 @@ function Chat({book,provider,scope,lead,context,prompts,initial,account,openDeta
     }finally{sending.current=false}
   }
   useEffect(()=>{if(run?.done)write('')},[run?.done])
+  useEffect(()=>{
+    if(!preset?.seq||!preset.text||preset.seq===appliedPreset.current)return
+    appliedPreset.current=preset.seq
+    write(preset.text)
+    draft(key,preset.text)
+    if(preset.attach!==false&&context)attach(true)
+    requestAnimationFrame(()=>box.current?.focus())
+  },[preset?.seq])
   useEffect(()=>{
     if(!bottom.current)return
     if(preview||follow.current||!busy)bottom.current.scrollTop=bottom.current.scrollHeight
@@ -176,13 +185,13 @@ function MentorPane({provider,choose,visible,scope,space,...props}){
     </div>
   </div>
 }
-export default function Coach({scope='general',context,lead='先说你的判断，我会用一个小例子帮你验证，再说它在工程里什么时候适用。',suggestions,initial='',visible=true,compact=false}){
+export default function Coach({scope='general',context,lead='先说你的判断，我会用一个小例子帮你验证，再说它在工程里什么时候适用。',suggestions,initial='',defaultAttach=false,preset=null,visible=true,compact=false}){
   const {data}=useCatalog()
   const space=data.spaceId||'default'
   const [selected,set]=usePreference('provider:'+space,'codex')
   const provider=selected==='gemini'?'gemini':'codex'
   const prompts=suggestions||['带我手算一组输入','帮我定位第一个错误','问我一道相关面试题']
   return <div className={cx('coach mentor',compact&&'compact')} data-testid="mentor-panel">
-    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial}}/>
+    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial,defaultAttach,preset}}/>
   </div>
 }
