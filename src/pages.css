@@ -41,6 +41,8 @@
 .goLink{width:100%;text-align:left;padding:12px 14px;gap:12px;border:1px solid var(--border-strong);border-radius:7px;font-size:14px;color:var(--info)}
 .goLink span{flex:1}.goLink b{display:block;margin-top:4px}
 .goLink:hover{background:var(--surface-active)}
+.goLink.backLink{border-color:var(--accent-line);color:var(--accent);background:var(--accent-soft);margin-bottom:10px}
+.goLink.backLink:hover{background:var(--surface-active)}
 .askSrc{margin:14px 0 0 0;color:var(--teal)}
 /* Measurements */
 .pageScroll{height:100%;background:var(--surface-rail)}

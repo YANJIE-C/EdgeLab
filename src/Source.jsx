@@ -1,6 +1,6 @@
 import {useCatalog,usePracticeState,useJournalState,useNavigation} from './contexts'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Layers,Lightbulb,Maximize2,Minimize2,NotebookPen,Search,Sparkles,WrapText} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Layers,Lightbulb,Maximize2,Minimize2,NotebookPen,Search,Sparkles,WrapText} from 'lucide-react'
 import {Btn,clamp,CopyButton,CppIcon,cx,Drag,Inline,Label,Note,Switcher,two,useStored,Vs} from './shared'
 import Editor from './Editor'
 
@@ -21,10 +21,10 @@ export const guide=[
 const groups=[...new Set(guide.map(g=>g.group))]
 function findStep(start){return Math.max(0,guide.findIndex(s=>start>=s.a&&start<=s.b))}
 export default function Source(){
-  const {data}=useCatalog()
+  const {data,lesson:current}=useCatalog()
   const {work}=usePracticeState()
   const {settings}=useJournalState()
-  const {sourceRange,showRange,goLesson,ask,addFrom,view}=useNavigation()
+  const {sourceRange,showRange,goLesson,go:goView,ask,addFrom,view}=useNavigation()
   const [i,select]=useState(findStep(sourceRange[0])),[visible,show]=useState(false),[selected,choose]=useState(''),[full,expand]=useState(false)
   const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
   const [wide,adjust]=useStored('source-split',35),editor=useRef(null),host=useRef(null),active=useRef(null)
@@ -67,7 +67,7 @@ export default function Source(){
         </header>
         <div className="pathLabel"><span>SENSORLAB</span><ChevronRight size={13}/><span>edge</span><ChevronRight size={13}/><span>stream.cu</span><ChevronRight size={13}/><b>{s.kernel}</b><span className="push"/>{sourceRange[0]} – {sourceRange[1]}</div>
         <Editor filename="stream.cu" handle={editor} readOnly value={data.source.code} wrap={wrap} font={settings.font||15} highlight={sourceRange} onSelection={choose}/>
-        <footer><span>{selected?'已选 '+selected.length+' 个字符':'可选中一段代码交给导师解释'}</span><span className="push"/>{selected&&<Btn onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转成练习</Btn>}<CopyButton label="复制" text={selected||exact}/><Btn look="soft" icon={Sparkles} onClick={question}>问导师</Btn></footer>
+        <footer><span>{selected?'已选 '+selected.length+' 个字符':'可选中一段代码交给导师解释'}</span><span className="push"/>{selected&&<Btn onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转成练习</Btn>}{full&&current&&<Btn icon={ArrowLeft} data-testid="source-back-focus" onClick={()=>goView('learn')} title={'返回当前练习：'+current.title}>返回练习</Btn>}<CopyButton label="复制" text={selected||exact}/><Btn look="soft" icon={Sparkles} onClick={question}>问导师</Btn></footer>
       </div>
       {!full&&<>
         <Drag onMove={x=>{const r=host.current.getBoundingClientRect();adjust(clamp(100*(r.right-x)/r.width,26,54))}} reset={()=>adjust(35)}/>
@@ -85,7 +85,8 @@ export default function Source(){
               {notes.length>0&&<details className="generated"><summary>展开中文注释 · {notes.length} 条</summary>{notes.map((t,j)=><p key={j}>{t}</p>)}</details>}
               <div className="selfTest"><h4><Lightbulb size={16}/>想一想</h4><p>{s.q}</p>
                 {visible?<p className="answer">{s.answer}</p>:<Btn onClick={()=>show(true)} look="outline">核对理解</Btn>}</div>
-              {lesson&&<button className="goLink" onClick={()=>goLesson(s.lesson)}><Code2 size={18}/><span><small>关联练习</small><b>{lesson.title}</b></span><ArrowRight size={16}/></button>}
+              {current&&current.id!==s.lesson&&<button className="goLink backLink" data-testid="source-return" onClick={()=>goView('learn')}><ArrowLeft size={18}/><span><small>返回刚才的练习（保持原路线）</small><b>{current.title}</b></span><ArrowRight size={16}/></button>}
+              {lesson&&<button className="goLink" onClick={()=>goLesson(s.lesson)}><Code2 size={18}/><span><small>{current?.id===s.lesson?'返回当前练习':'本节对应端侧练习'}</small><b>{lesson.title}</b></span><ArrowRight size={16}/></button>}
               <Btn className="askSrc" icon={Sparkles} onClick={question}>请导师再展开讲讲</Btn>
             </>:<Note id={'source:'+s.a} placeholder={'用自己的话解释「'+s.title+'」…'}/>}
           </div>
