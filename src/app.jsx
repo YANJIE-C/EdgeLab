@@ -36,6 +36,7 @@ import './styles/responsive.css'
 import './styles/blueprint.css'
 import './styles/bench.css'
 import './styles/typography.css'
+import './styles/guide.css'
 import {applyTypography,loadTypography} from './typography'
 
 const Top=memo(Header)

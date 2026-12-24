@@ -8,6 +8,7 @@ import Workshop from './Workshop'
 import Hub from './Hub'
 import StartCpp from './StartCpp'
 import DomainBlueprint from './DomainBlueprint'
+import UserGuide from './UserGuide'
 import {TypographyControls} from './TypographyPopover'
 import AiRolesSettings from './AiRolesSettings'
 import VscodeExtensions from './VscodeExtensions'
@@ -96,7 +97,7 @@ export default function Dialogs(){
       <h3>实训台草稿 <CopyButton text={work.doc.code}/></h3><pre className="historyCode">{work.doc.code}</pre><h3>硬盘版本</h3><pre className="historyCode">{work.conflict?.code}</pre></Modal>
     case 'settings':return <Modal title="个性化设置" onClose={close} icon={Settings} foot={<><Btn icon={RotateCcw} onClick={()=>changeSettings({font:16,wrap:true,reduce:false,fold:false,split:46,bottom:43})}>恢复布局</Btn><div className="push"/><Btn onClick={close} look="primary">完成</Btn></>}>
       <div data-testid="settings-list" className="settingsRows">
-        <div><span><b>帮助与快捷键</b></span><Btn icon={Keyboard} onClick={()=>openModal('help')}>查看说明</Btn></div>
+        <div><span><b>使用教程与快捷键</b><small>各工作区与核心组件分步操作指南（也可按 F1 随时打开）</small></span><Btn icon={Keyboard} onClick={()=>openModal('help')}>打开使用教程</Btn></div>
         <div><span><b>浅色主题</b><small>白天白红 · 夜晚黑蓝，同步切换编辑器、推演图与图标</small></span><Toggle label="浅色主题" value={theme==='light'} onChange={switchTheme}/></div>
         <div className="typoSettingsBlock">
           <div className="typoSettingsHead"><Type size={15}/><b>全局字体、字号与粗细</b><small>应用于全站阅读区、侧栏与代码</small></div>
@@ -116,12 +117,7 @@ export default function Dialogs(){
       {data.catalog.errors.map(e=><p className="notice warn" key={e}>{e}</p>)}
       <p className="footSmall">进度、代码、笔记和新导师对话存放在本机。旧版浏览器对话仍可查阅。两位导师使用各自的登录与额度，原生会话由对应应用管理。</p>
     </Modal>
-    case 'help':return <Modal title="使用实训台" icon={Keyboard} onClose={close} foot={<Btn look="primary" onClick={close}>知道了</Btn>}>
-      <p className="introText">C++ 回炉从“传值与引用”开始。先原样运行，再看左侧谁被改动。在“原理与边界”比较写法，去“对照与判断”编译小实验。用“迁移与面试”回到源码或进行 90 秒口述。选中一段代码可打开语法速查，在“自测沙盒”里改输入、看手算。</p>
-      <div className="keyList">{[['Ctrl + Enter','在编辑器中运行，在导师输入框中发送'],['Ctrl + S','保存当前练习或代码库文件'],['Ctrl + K','搜索课程、源码、文件、面试、论文和笔记'],['Ctrl + B','展开或收起课程目录'],['Ctrl + I','展开或收起右侧学习助手'],['Ctrl + Space','在代码区触发补全'],['Ctrl + F','在代码中查找'],['Alt + 1 … 6','切换六个工作区'],['F1','打开帮助'],['Esc','关闭弹窗、退出专注或收起助手']].map(([k,v])=><div key={k}><span>{v}</span><kbd>{k}</kbd></div>)}</div>
-      <p>拖动分隔线改变面板大小，双击恢复。桌面 VS Code 打开练习后，用 <kbd>Ctrl + Shift + B</kbd> 运行本地检查。受限模式会禁用任务，请先核对工作区文件和来源。正式学习记录以实训台内提交为准。</p>
-      <p>代码在本地编译，分步提示可离线查看。打开导师面板可更新版本、模型和额度。发送问题前可选择是否附上当前材料并预览。切换导师会保留各自的草稿。</p>
-    </Modal>
+    case 'help':return <UserGuide close={close}/>
     case 'vscode-ext':return <VscodeExtensions onClose={close}/>
     default:return null
   }

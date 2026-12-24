@@ -235,6 +235,16 @@ try{
   await popup2.close()
   await popup.close()
 
+  // 10. Interactive Component-by-Component User Guide (search, chapter navigation, direct jump)
+  await el('open-guide').click()
+  await el('user-guide-modal').waitFor()
+  await el('guide-search').fill('免密')
+  await el('guide-tab-bench').click()
+  assert.match(await el('guide-content').innerText(),/一次性密码自动免密/)
+  await el('guide-jump-btn').click()
+  await el('user-guide-modal').waitFor({state:'hidden'})
+  await el('experiment-bench').waitFor()
+
   assert.deepEqual(block,[])
   assert.deepEqual(issues,[])
   console.log('Full-Bleed Experiment Bench | DesktopOps, folder/mkdir, 4-panel collapse, multi-window routing, streaming terminal & AI role OK')

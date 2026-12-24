@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {useCatalog,useJournalState,useNavigation} from '../contexts'
-import {BarChart3,CalendarCheck2,Columns2,Compass,CopyPlus,ExternalLink,Search,Server,CheckCheck,CircleAlert,HardDrive,Keyboard,Plus,LoaderCircle,Save,Settings,Sun,Moon,PanelLeft,ChevronRight,ChevronLeft,Sparkles,X} from 'lucide-react'
+import {BarChart3,BookOpen,CalendarCheck2,Columns2,Compass,CopyPlus,ExternalLink,Search,Server,CheckCheck,CircleAlert,HardDrive,Plus,LoaderCircle,Save,Settings,Sun,Moon,PanelLeft,ChevronRight,ChevronLeft,Sparkles,X} from 'lucide-react'
 import {WorkbenchIcon,KernelIcon,LabIcon,PapersIcon,InterviewIcon,FilesIcon} from './Icons'
 import {Btn,cx,Mark,two} from '../shared'
 import {trackId} from '../tracks'
@@ -182,7 +182,7 @@ export default function Top({syncState,conflict,flushCode,review}){
         <button className="growthTool" aria-label="学习进度" title="复习与错题" onClick={()=>openModal('growth')}><BarChart3 size={18}/>{due>0&&<i/>}</button>
         <button ref={typoBtn} data-testid="typography-toggle" className={cx('typoTool',typoOpen&&'active')} aria-label="全局字体与粗细" aria-expanded={typoOpen} title="全局字体、字号与粗细" onClick={()=>{setWinOpen(false);setTypoOpen(v=>!v)}}>Aa{isCustom&&<i/>}</button>
         <Btn icon={theme==='light'?Moon:Sun} title={theme==='light'?'切换深色模式':'切换浅色模式'} onClick={switchTheme} size={18}/>
-        <Btn icon={Keyboard} title="快捷键与使用说明" size={18} onClick={()=>openModal('help')}/>
+        <Btn data-testid="open-guide" icon={BookOpen} title="使用教程（各组件详解）与快捷键 (F1)" aria-label="使用教程与快捷键" size={18} onClick={()=>openModal('help')}/>
         <Btn data-testid="desktop-settings" icon={Settings} title="个性化设置" size={18} onClick={()=>openModal('settings')}/>
       </div>
     </div>
