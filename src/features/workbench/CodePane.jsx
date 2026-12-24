@@ -1,10 +1,11 @@
 import {usePracticeState,useCatalog,useJournalState,useNavigation} from '../../contexts'
-import {useEffect,useRef,useState} from 'react'
-import {ArrowDownToLine,BookA,ChevronDown,Cpu,Ellipsis,FileCode,History,Maximize2,Minimize2,Play,RotateCcw,Save,Sparkles,WrapText} from 'lucide-react'
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {ArrowDownToLine,BookA,ChevronDown,Cpu,Ellipsis,FileCode,History,Maximize2,Minimize2,Play,RotateCcw,Save,Sparkles,WrapText,X,Zap} from 'lucide-react'
 import {Btn,CppIcon,cx,Drag,clamp,saveDownload,Vs} from '../../shared'
 import Editor from '../../Editor'
 import {projectReport} from '../../report'
 import Output from './Output'
+import {fuzzyLookupSyntax,useCustomSyntax} from '../../syntaxCatalog'
 
 export default function CodePane({onJump}){
   const {work}=usePracticeState()
@@ -12,8 +13,11 @@ export default function CodePane({onJump}){
   const {settings,changeSettings}=useJournalState()
   const {openModal,goFile,showAssist}=useNavigation()
   const d=work.doc,free=l.id==='playground',p=stats.progress[l.id]||{}
-  const [pos,setPos]=useState(null),host=useRef(null),[menu,setMenu]=useState(false)
+  const [pos,setPos]=useState(null),host=useRef(null),[menu,setMenu]=useState(false),[dismissSel,setDismissSel]=useState(false)
+  const {items:customSyntax}=useCustomSyntax()
   const controls=useRef(null)
+  useEffect(()=>{setDismissSel(false)},[work.selection])
+  const instantHit=useMemo(()=>work.selection?.trim()?fuzzyLookupSyntax(work.selection,{langHint:'cpp',customEntries:customSyntax,limit:2}).best:null,[work.selection,customSyntax])
   useEffect(()=>{const hide=e=>{if(!controls.current?.contains(e.target))setMenu(false)};document.addEventListener('pointerdown',hide);return()=>document.removeEventListener('pointerdown',hide)},[])
   useEffect(()=>{
     if(!menu)return
@@ -46,6 +50,18 @@ export default function CodePane({onJump}){
     </div>
     <div className="editZone">
       <Editor handle={work.editor} value={d.code} filename={(d.review?'review/':'')+l.file} font={settings.font||(window.innerWidth<1360?15:16)} wrap={settings.wrap!==false} onChange={work.edit} onCursor={setPos} onSelection={work.setSelection} markers={!d.old?d.result?.markers:[]} run={work.run} save={()=>work.flush(true)}/>
+      {work.selection?.trim()&&!dismissSel&&instantHit&&<div className="codeInstantCard" data-testid="code-selection-instant">
+        <div className="row codeInstantHead">
+          <span className="syntaxLangTag"><Zap size={11}/>秒查 · {instantHit.langLabel}</span>
+          <b>{instantHit.symbol}</b>
+          <span className="push"/>
+          <button type="button" onClick={()=>showAssist('syntax',work.selection)}>完整语法表</button>
+          <button type="button" onClick={()=>showAssist()}>问导师</button>
+          <button type="button" className="srcQuickClose" aria-label="关闭速查" onClick={()=>setDismissSel(true)}><X size={12}/></button>
+        </div>
+        <code>{instantHit.signature}</code>
+        <p>{instantHit.meaning}</p>
+      </div>}
     </div>
     <div className="actionBar" data-testid="editor-actions">
       <Btn look="primary" data-testid="run-code" className="run" icon={Play} size={16} busy={work.running} disabled={work.pending} onClick={work.run} title="在本地运行 Ctrl+Enter">{work.running?'运行中':free?'运行程序':'运行测试'}<kbd>Ctrl ↵</kbd></Btn>

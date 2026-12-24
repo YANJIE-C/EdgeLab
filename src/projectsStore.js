@@ -18,6 +18,12 @@ const DEFAULT_RUNNER={
   relaxHostKey:false,
   runCmd:''
 }
+const DEFAULT_WORKSPACE={
+  codeDir:'',
+  envSpec:'',
+  dataDir:'',
+  reportDir:'reports'
+}
 
 function makeId(prefix='proj'){
   return prefix+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6)
@@ -40,7 +46,9 @@ export function makeProject(templateId='edge-ai',overrides={}){
     createdAt:Date.now(),
     updatedAt:Date.now(),
     runner:{...DEFAULT_RUNNER,...(overrides.runner||{})},
+    workspace:{...DEFAULT_WORKSPACE,...(overrides.workspace||{})},
     runs:[],
+    expReports:[],
     chart:null,
     reportMd:'',
     ...overrides
@@ -51,6 +59,7 @@ function normalizeProject(raw){
   if(!raw||typeof raw!=='object')return null
   const base=makeDefaultBlueprint(raw.templateId||'edge-ai')
   const runnerSrc=raw.runner&&typeof raw.runner==='object'?raw.runner:{}
+  const wsSrc=raw.workspace&&typeof raw.workspace==='object'?raw.workspace:{}
   const w=Number(raw.weeks),m=Number(raw.dailyMins)
   return {
     ...base,
@@ -76,7 +85,14 @@ function normalizeProject(raw){
       relaxHostKey:Boolean(runnerSrc.relaxHostKey),
       runCmd:typeof runnerSrc.runCmd==='string'?runnerSrc.runCmd.slice(0,600):''
     },
+    workspace:{
+      codeDir:typeof wsSrc.codeDir==='string'?wsSrc.codeDir.slice(0,260):'',
+      envSpec:typeof wsSrc.envSpec==='string'?wsSrc.envSpec.slice(0,240):'',
+      dataDir:typeof wsSrc.dataDir==='string'?wsSrc.dataDir.slice(0,260):'',
+      reportDir:typeof wsSrc.reportDir==='string'&&wsSrc.reportDir.trim()?wsSrc.reportDir.slice(0,260):'reports'
+    },
     runs:Array.isArray(raw.runs)?raw.runs.slice(0,15):[],
+    expReports:Array.isArray(raw.expReports)?raw.expReports.filter(r=>r&&typeof r.md==='string').slice(0,20):[],
     chart:raw.chart&&typeof raw.chart==='object'&&Array.isArray(raw.chart.labels)&&Array.isArray(raw.chart.series)?raw.chart:null,
     reportMd:typeof raw.reportMd==='string'?raw.reportMd.slice(0,48000):''
   }
@@ -272,7 +288,40 @@ export function parseChartFromText(text){
     }catch{/* continue */}
   }
 
-  // 3. CSV / TSV table (first column labels, numeric columns series)
+  // 3. Markdown table (| Method | NSE | RMSE |)
+  const mdLines=src.split(/\r?\n/).map(s=>s.trim())
+  for(let idx=0;idx<mdLines.length-2;idx++){
+    if(!mdLines[idx].includes('|')||!/^\|?\s*:?-{2,}:?\s*\|/.test(mdLines[idx+1]))continue
+    const splitRow=line=>line.replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim())
+    const header=splitRow(mdLines[idx])
+    if(header.length<2)continue
+    const body=[]
+    for(let j=idx+2;j<mdLines.length&&mdLines[j].includes('|');j++){
+      const cells=splitRow(mdLines[j])
+      if(cells.length>=2)body.push(cells)
+    }
+    if(body.length>=2){
+      const numericCols=[]
+      for(let c=1;c<header.length;c++){
+        const vals=body.map(r=>{
+          const m=String(r[c]||'').replace(/,/g,'').match(/-?\d+(?:\.\d+)?/)
+          return m?Number(m[0]):NaN
+        })
+        if(vals.every(Number.isFinite))numericCols.push({name:header[c].replace(/\*\*/g,'')||'指标 '+c,values:vals})
+      }
+      if(numericCols.length){
+        return normalizeChartSpec({
+          title:'实验报告指标对比',
+          kind:body.length>5?'line':'bar',
+          xLabel:header[0].replace(/\*\*/g,''),
+          labels:body.map(r=>r[0].replace(/\*\*/g,'')),
+          series:numericCols
+        })
+      }
+    }
+  }
+
+  // 4. CSV / TSV table (first column labels, numeric columns series)
   const lines=src.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
   if(lines.length>=2){
     const sep=lines[0].includes('\t')?'\t':lines[0].includes(',')?',':null
@@ -320,6 +369,113 @@ export function parseChartFromText(text){
     })
   }
   return null
+}
+
+export function buildProjectMemoryMarkdown(proj){
+  if(!proj)return ''
+  const ws=proj.workspace||{}
+  const rn=proj.runner||{}
+  const lines=[
+    `# 项目记忆：${proj.name||'当前研究项目'}`,
+    '',
+    '## 1. 研究目标与方向',
+    `- **研究领域**：${proj.field||'未设定'}`,
+    `- **核心聚焦**：${proj.focus||'未设定'}`,
+    `- **目标导向**：${proj.goal||'科研与工程实践'}（${proj.weeks||8} 周，每日 ${proj.dailyMins||90} 分钟）`,
+    `- **技术栈与库**：${proj.stack||'待补充'}`,
+    `- **算力与硬件**：${proj.hardware||'本机 / 远程 GPU'}`,
+    '',
+    '## 2. 实验环境与目录约定',
+    `- **运行位置**：${rn.mode==='ssh'?'远程 SSH '+(rn.sshHost||'未指定')+' ('+(rn.remoteRoot||'~')+')':'本机 ('+(rn.localRoot||'默认目录')+')'}`,
+    `- **代码目录 (codeDir)**：${ws.codeDir||rn.localRoot||rn.remoteRoot||'当前工作目录'}`,
+    `- **运行环境 (envSpec)**：${ws.envSpec||'默认系统/当前激活环境'}`,
+    `- **数据目录 (dataDir)**：${ws.dataDir||'./data'}`,
+    `- **报告目录 (reportDir)**：${ws.reportDir||'reports'}`
+  ]
+  if((proj.sources||[]).length){
+    lines.push('','## 3. 项目核心源码全局架构')
+    for(const doc of proj.sources.slice(0,12)){
+      const secs=(doc.sections||[]).map(s=>`${s.title}(L${s.a}-${s.b})`).join(' → ')
+      lines.push(`- **${doc.filename}**（${doc.title}）：${doc.summary||''}${secs?' ｜ 模块流程：'+secs:''}`)
+    }
+  }
+  if((proj.experiments||[]).length){
+    lines.push('','## 4. 实验设计与消融清单')
+    for(const e of proj.experiments.slice(0,10)){
+      lines.push(`- [${e.status==='done'?'x':' '}] **${e.name}**${e.metrics?'（指标：'+e.metrics+'）':''}${e.cmd?' · 命令：`'+e.cmd+'`':''}`)
+    }
+  }
+  if(proj.chart?.labels?.length){
+    const s0=proj.chart.series?.[0]
+    lines.push('','## 5. 最新可视化结论',`- 图表「${proj.chart.title}」：${proj.chart.labels.map((lb,idx)=>`${lb}=${s0?.values?.[idx]??'—'}${proj.chart.unit||''}`).join('，')}`)
+  }
+  if(proj.reportMd){
+    lines.push('','## 6. 最近实验报告摘要',proj.reportMd.slice(0,700).trim())
+  }
+  return lines.join('\n')
+}
+
+export function parseExperimentKit(text){
+  const src=String(text||'').trim()
+  if(!src)return null
+  const fences=[...src.matchAll(/```(?:edgelab-exp-kit|edgelab-experiment|json)\s*([\s\S]*?)```/gi)]
+  for(const m of fences){
+    try{
+      const obj=JSON.parse(m[1].trim())
+      if(!obj||typeof obj!=='object')continue
+      const files=Array.isArray(obj.files)?obj.files.filter(f=>f&&typeof f.path==='string'&&f.path.trim()&&typeof f.content==='string').map(f=>({
+        path:f.path.trim().replace(/^[/\\]+/,'').slice(0,180),
+        desc:String(f.desc||f.summary||'').slice(0,140),
+        content:f.content
+      })).slice(0,12):[]
+      const experiments=Array.isArray(obj.experiments)?obj.experiments.filter(e=>e&&typeof e.name==='string'&&e.name.trim()).slice(0,12):[]
+      const setupCmd=typeof obj.setupCmd==='string'?obj.setupCmd.trim().slice(0,500):''
+      const runCmd=typeof obj.runCmd==='string'?obj.runCmd.trim().slice(0,500):''
+      const idea=typeof obj.idea==='string'?obj.idea.trim().slice(0,2000):''
+      if(files.length||setupCmd||runCmd||experiments.length){
+        return {idea,setupCmd,runCmd,files,experiments}
+      }
+    }catch{/* continue */}
+  }
+  return null
+}
+
+export function buildExperimentDesignPrompt(proj,ws,connRoot,openFile){
+  const codeDir=ws?.codeDir||connRoot||'.'
+  const envSpec=ws?.envSpec||'当前默认 Python/CUDA 环境'
+  const dataDir=ws?.dataDir||'./data'
+  const reportDir=ws?.reportDir||'reports'
+  return `请作为资深科研实验架构师，结合项目记忆与我的当前实验环境，为「${proj.name}」设计一轮可落地复现的实验方案、核心代码脚本与运行命令。
+
+我的环境落位约定：
+- 代码写入目录：\`${codeDir}\`
+- 运行环境：\`${envSpec}\`
+- 数据存放目录：\`${dataDir}\`
+- 实验报告与指标输出目录：\`${reportDir}\`${openFile?`\n- 当前打开参考文件：\`${openFile}\``:''}
+
+请先用简短要点说明实验假设、对照/消融设计和评价指标，然后在末尾**必须**输出一个可直接自动写入环境的 \`\`\`edgelab-exp-kit JSON 代码块（代码中使用上述数据目录和报告目录，并在 stdout 打印清晰的可解析指标行如 \`MetricName: 0.85\` 或输出 CSV）：
+\`\`\`edgelab-exp-kit
+{
+  "idea": "一句话概括本轮实验核心假设与验证目标",
+  "setupCmd": "可选环境依赖安装命令（如无需安装留空字符串）",
+  "runCmd": "一键运行实验并输出指标的终端命令",
+  "files": [
+    {
+      "path": "run_exp.py",
+      "desc": "主实验与消融评测脚本（自动保存指标到 reports/）",
+      "content": "# 完整可直接运行的代码\\n"
+    }
+  ],
+  "experiments": [
+    {
+      "name": "Baseline vs Ours 消融对比",
+      "hypothesis": "核心改进预期带来的收益",
+      "metrics": "核心指标（如 NSE / RMSE / P50_ms）",
+      "cmd": "python run_exp.py --mode ablation"
+    }
+  ]
+}
+\`\`\``
 }
 
 export function buildExperimentReportPrompt(proj,selectedRun,kind='report'){

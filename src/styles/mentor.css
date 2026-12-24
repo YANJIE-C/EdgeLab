@@ -23,8 +23,20 @@
 .mentorPath b{max-width:46%;color:var(--text-primary);font-weight:550;flex:0 1 auto}
 .mentorPath em{flex:1 0 28%;font-style:normal}
 .mentorTrail>.btn{color:var(--guide)}
-.mentorSub{justify-content:space-between;padding:0 12px 6px 16px;color:var(--text-secondary);border-bottom:1px solid var(--border-subtle)}
-.mentorSub>button:first-child{font-size:11px;white-space:nowrap}
+.mentorSub{justify-content:space-between;padding:0 12px 6px 16px;color:var(--text-secondary);border-bottom:1px solid var(--border-subtle);gap:6px}
+.mentorSub>button:first-child{font-size:11px;white-space:nowrap;flex:1 1 auto;min-width:0;overflow:hidden}
+.mentorMemBtn{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:5px;font-size:11px;color:var(--text-secondary);background:var(--surface-canvas);border:1px solid var(--border-subtle);white-space:nowrap;flex:none}
+.mentorMemBtn:hover,.mentorMemBtn.active{color:var(--guide);border-color:var(--guide-line);background:var(--guide-bg)}
+.mentorMemBtn em{width:5px;height:5px;border-radius:50%;background:var(--success);flex:none}
+.memPinBtn{display:inline-flex;align-items:center;gap:3px;height:21px;padding:0 6px;border-radius:5px;font-size:11px;color:var(--text-secondary);white-space:nowrap}
+.memPinBtn:hover{background:var(--surface-hover);color:var(--guide)}
+.memoryDrawer{position:absolute;inset:0;z-index:4;background:var(--surface-rail);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.memoryHead{gap:6px;flex-wrap:wrap;color:var(--guide)}
+.memoryHead b{font-size:13px;color:var(--text-primary)}
+.memoryHint{margin:0;font-size:11.5px;line-height:1.55;color:var(--text-secondary)}
+.memoryHint code{font-family:var(--mono);font-size:11px}
+.memoryEditor{flex:1;min-height:180px;width:100%;resize:none;padding:10px 11px;font:12.5px/1.65 var(--mono);background:var(--surface-editor);color:var(--text-body);border:1px solid var(--border-default);border-radius:8px}
+.mentorWorkspace:has(.memoryDrawer)>.mentorContent{visibility:hidden}
 .mentorSub i,.mentor .chatLine i{height:6px;width:6px;background:var(--text-muted);border-radius:50%}
 .mentorSub i.connected,.mentor .chatLine i{background:var(--success)}
 .mentorSub span{border-left:1px solid var(--border-default);line-height:1;padding-left:7px}
@@ -158,7 +170,7 @@
   .mentor .mentorSwitch button{padding-inline:4.5px;font-size:10.5px;height:24px}
   .mentor .accountInfo svg:first-child{display:none}
   .mentor .accountInfo span{max-width:68px}
-  .mentor .attachLine .mini svg,.mentorSub span{display:none}
+  .mentor .attachLine .mini svg,.mentorSub span,.mentorMemBtn span{display:none}
   .mentor .attachLine .attach{padding-inline:3px}
   .mentor .composerBox{padding:6px}
   .mentor .mentorModels select{font-size:11px}

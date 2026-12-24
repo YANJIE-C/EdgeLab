@@ -1295,6 +1295,109 @@
   }
 }
 
+.benchWsCfg {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: none;
+}
+.benchWsHead b { font-size: 12px; color: var(--text-primary); }
+.benchWsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.benchWsGrid label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.benchWsGrid span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.benchWsGrid input {
+  font: 11.5px var(--mono);
+  padding: 4px 7px;
+  background: var(--surface-editor);
+  width: 100%;
+}
+.benchWsActions { gap: 6px; flex-wrap: wrap; }
+.benchWsActions small { font-size: 11px; color: var(--dim); }
+.benchKitCard {
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.benchKitCard > .row { gap: 6px; color: var(--accent); }
+.benchKitCard > .row b { font-size: 12px; color: var(--text-primary); }
+.benchKitIdea { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-body); }
+.benchKitFiles { display: flex; flex-direction: column; gap: 4px; }
+.benchKitRow { display: flex; align-items: center; gap: 6px; }
+.benchKitRow input { flex: 1; min-width: 0; font: 11.5px var(--mono); padding: 4px 7px; background: var(--surface-canvas); }
+.benchKitRow small { font: 11px var(--mono); color: var(--dim); white-space: nowrap; }
+.benchKitBtns { gap: 6px; flex-wrap: wrap; }
+.benchAutoRepBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--success-soft);
+  border: 1px solid var(--success-line);
+  color: var(--success);
+  font-size: 11.5px;
+}
+.benchAutoRepBar button {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+}
+.benchAutoRepBar button:hover { border-color: var(--accent-line); color: var(--accent); }
+.benchReportHist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+}
+.benchReportHist b { font-size: 12px; color: var(--text-primary); }
+.benchReportHist small { font-size: 11px; color: var(--dim); }
+.benchRepList { display: flex; flex-direction: column; gap: 4px; }
+.benchRepChip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--surface-rail);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-body);
+  text-align: left;
+}
+.benchRepChip:hover { border-color: var(--accent-line); color: var(--accent); }
+.benchRepChip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.benchRepChip em { font-style: normal; font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); }
+
 @media (max-width: 960px) {
   .benchBody {
     position: relative;

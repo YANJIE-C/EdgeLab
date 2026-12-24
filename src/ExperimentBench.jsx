@@ -9,8 +9,8 @@ import {useJournalState,useNavigation} from './contexts'
 import {api,Btn,cx,dateLabel,Drag,Modal,saveDownload,token,useStored} from './shared'
 import Editor from './Editor'
 import Coach from './Coach'
-import {DOMAIN_TEMPLATES} from './blueprintData'
-import {buildExperimentReportPrompt,parseChartFromText,useProjects,useServers} from './projectsStore'
+import {DOMAIN_TEMPLATES,normalizeExperiment} from './blueprintData'
+import {buildExperimentDesignPrompt,buildExperimentReportPrompt,buildProjectMemoryMarkdown,parseChartFromText,parseExperimentKit,useProjects,useServers} from './projectsStore'
 
 const CHART_COLORS=['var(--accent)','var(--info)','var(--success)','var(--warning)','#a78bfa','#f472b6']
 
@@ -424,14 +424,34 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
   const abortRef=useRef(null)
   const termRef=useRef(null)
 
-  // Right analyst drawer (Charts & AI Report)
+  // Right analyst drawer (Charts / AI Experiment Design / AI Report)
   const [rightTab,setRightTab]=useState('viz')
   const [pasteChart,setPasteChart]=useState('')
   const [preset,setPreset]=useState(null)
   const [lastAiReply,setLastAiReply]=useState('')
+  const [aiKit,setAiKit]=useState(null)
+  const [kitPaths,setKitPaths]=useState({})
+  const [writingKit,setWritingKit]=useState(false)
+  const [autoReportNotice,setAutoReportNotice]=useState(null)
 
   const runner=proj.runner||{mode:'local',localRoot:'',opsStationId:'',serverId:'',sshHost:'',sshUser:'',sshPort:'',remoteRoot:'~',relaxHostKey:false,runCmd:''}
+  const ws=proj.workspace||{codeDir:'',envSpec:'',dataDir:'',reportDir:'reports'}
   const setRunner=part=>updateActive({runner:{...runner,...part}})
+  const setWs=part=>updateActive({workspace:{...ws,...part}})
+  const withEnvCmd=raw=>{
+    const c=String(raw||'').trim()
+    if(!c)return ''
+    const env=(ws.envSpec||'').trim()
+    if(!env||c.includes(env))return c
+    return env+' && '+c
+  }
+  const joinRel=(base,rel)=>{
+    const cleanRel=String(rel||'').trim().replace(/^[/\\]+/,'')
+    const cleanBase=String(base||'').trim().replace(/^[/\\]+|[/\\]+$/g,'')
+    if(!cleanBase||cleanBase==='.'||cleanBase==='~'||/^[A-Za-z]:|^[/~]/.test(cleanBase))return cleanRel
+    if(cleanRel.startsWith(cleanBase+'/'))return cleanRel
+    return cleanBase+'/'+cleanRel
+  }
   const desktopOps=hostInfo.desktopOps||{available:false,stations:[]}
   const activeOps=useMemo(()=>
     desktopOps.available&&runner.opsStationId?desktopOps.stations.find(s=>s.id===runner.opsStationId)||null:null
@@ -712,7 +732,8 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
       `项目名称：${proj.name}`,
       `研究方向：${proj.field} · ${proj.focus}`,
       `技术栈：${proj.stack} ｜ 硬件：${proj.hardware}`,
-      `执行环境：${runner.mode==='ssh'?'远程 SSH '+runner.sshHost+' ('+runner.remoteRoot+')':'本机 ('+(runner.localRoot||hostInfo.defaultLocalRoot||'默认目录')+')'}`
+      `执行环境：${runner.mode==='ssh'?'远程 SSH '+runner.sshHost+' ('+runner.remoteRoot+')':'本机 ('+(runner.localRoot||hostInfo.defaultLocalRoot||'默认目录')+')'}`,
+      `环境落位约定：代码目录=${ws.codeDir||connRoot||'.'} ｜ 运行环境=${ws.envSpec||'默认'} ｜ 数据目录=${ws.dataDir||'./data'} ｜ 报告目录=${ws.reportDir||'reports'}`
     ]
     if(doc?.path)parts.push(`当前打开文件：${doc.path}\n${doc.code.slice(0,2200)}`)
     if(selectedRun){
@@ -726,10 +747,16 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
     }
     if(proj.chart)parts.push('当前已有图表 JSON：\n'+JSON.stringify(proj.chart))
     return parts.join('\n\n')
-  },[proj,runner,hostInfo.defaultLocalRoot,doc,selectedRun])
+  },[proj,runner,ws,connRoot,hostInfo.defaultLocalRoot,doc,selectedRun])
 
   const launchAi=kind=>{
     setShowAnalyst(true)
+    if(kind==='design'){
+      setRightTab('design')
+      setPreset(p=>({seq:(p?.seq||0)+1,text:buildExperimentDesignPrompt(proj,ws,connRoot,doc?.path),attach:true}))
+      tell('已装填「AI 实验思路与可执行代码」提示词，发送后可一键写入当前环境！')
+      return
+    }
     setRightTab('report')
     setPreset(p=>({seq:(p?.seq||0)+1,text:buildExperimentReportPrompt(proj,selectedRun,kind),attach:true}))
     tell('已装填「'+(kind==='chart'?'生成可视化图表':'生成实验报告')+'」提示词并附上实验日志，请核对后发送。')
@@ -737,11 +764,89 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
 
   const handleAiReply=text=>{
     setLastAiReply(text)
-    const chart=parseChartFromText(text)
-    if(chart){
-      updateActive({chart})
-      tell('已自动从回复中提取图表数据并更新可视化面板！')
+    const kit=parseExperimentKit(text)
+    if(kit){
+      setAiKit(kit)
+      const map={}
+      kit.files.forEach((f,idx)=>{map[idx]=joinRel(ws.codeDir,f.path)})
+      setKitPaths(map)
+      tell(`AI 已生成实验方案（含 ${kit.files.length} 个代码文件），确认落位路径后可一键写入当前环境！`)
     }
+    const chart=parseChartFromText(text)
+    const isReportLike=rightTab==='report'||/实验报告|核心指标|消融|实验目的/.test(text)
+    if(chart||isReportLike){
+      const patch={}
+      if(chart)patch.chart=chart
+      if(isReportLike){
+        const entry={
+          id:'rep_'+Date.now().toString(36),
+          at:Date.now(),
+          title:(chart?.title||proj.name+' 实验报告')+' · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),
+          md:text.slice(0,48000),
+          chart:chart||null
+        }
+        patch.reportMd=text.slice(0,48000)
+        patch.expReports=[entry,...(proj.expReports||[])].slice(0,20)
+        setAutoReportNotice({title:entry.title,hasChart:Boolean(chart),md:entry.md})
+      }
+      if(Object.keys(patch).length)updateActive(patch)
+      if(chart&&isReportLike)tell('已自动记录实验报告，并从报告指标自动生成可视化图表！')
+      else if(chart)tell('已自动从回复中提取图表数据并更新可视化面板！')
+    }
+  }
+
+  const writeKitToEnv=async()=>{
+    if(!aiKit?.files?.length||writingKit)return
+    setWritingKit(true)
+    try{
+      let firstWritten=''
+      for(let idx=0;idx<aiKit.files.length;idx++){
+        const f=aiKit.files[idx]
+        const targetPath=(kitPaths[idx]||f.path).trim().replace(/^[/\\]+/,'')
+        if(!targetPath)continue
+        await api('exp-write',{...reqParams(runner),path:targetPath,code:f.content})
+        if(!firstWritten)firstWritten=targetPath
+      }
+      if(aiKit.experiments?.length){
+        const added=aiKit.experiments.map(normalizeExperiment).filter(Boolean)
+        if(added.length)updateActive({experiments:[...(proj.experiments||[]),...added].slice(0,24)})
+      }
+      if(connState==='connected'){
+        const refreshed=await api('exp-tree',{...reqParams(runner),dir:''}).catch(()=>null)
+        if(refreshed)setDirMap(m=>({...m,'':refreshed.entries||[]}))
+        if(firstWritten)await openFile(firstWritten)
+      }
+      if(aiKit.runCmd)setCmd(withEnvCmd(aiKit.runCmd))
+      tell(`已将 ${aiKit.files.length} 个实验代码文件写入当前${runner.mode==='ssh'?'远程 SSH':'本机'}环境！`)
+    }catch(e){
+      tell('写入环境失败：'+e.message,'warn')
+    }finally{setWritingKit(false)}
+  }
+
+  const saveReportToEnv=async(mdText='')=>{
+    const content=mdText||lastAiReply||proj.reportMd
+    if(!content)return
+    const stamp=new Date().toISOString().replace(/[:T]/g,'-').slice(0,16)
+    const dir=(ws.reportDir||'reports').trim().replace(/^[/\\]+|[/\\]+$/g,'')||'reports'
+    const relPath=dir+'/exp_report_'+stamp+'.md'
+    try{
+      await api('exp-write',{...reqParams(runner),path:relPath,code:content})
+      if(connState==='connected'){
+        const refreshed=await api('exp-tree',{...reqParams(runner),dir:''}).catch(()=>null)
+        if(refreshed)setDirMap(m=>({...m,'':refreshed.entries||[]}))
+      }
+      tell('已将实验报告写入当前环境：'+relPath)
+    }catch(e){
+      tell('写入报告文件失败：'+e.message,'warn')
+    }
+  }
+
+  const syncWsToMemory=async()=>{
+    const seed=buildProjectMemoryMarkdown(proj)
+    try{
+      await api('project-memory',{op:'write',projectId:proj.id,content:seed})
+      tell('已将当前项目的目录、环境配置与最新结论同步至项目记忆 (MEMORY.md)！')
+    }catch(e){tell(e.message,'warn')}
   }
 
   const applyPastedChart=()=>{
@@ -1235,14 +1340,17 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
         </div>}
       </section>
 
-      {/* Collapsible Right Drawer: Data Visualization & AI Experiment Report */}
+      {/* Collapsible Right Drawer: Data Visualization / AI Experiment Design / AI Experiment Report */}
       {showAnalyst&&<aside className="benchAnalyst" data-testid="bench-analyst">
-        <div className="benchAnalystTabs" role="tablist" aria-label="分析与报告">
+        <div className="benchAnalystTabs" role="tablist" aria-label="实验助手与可视化">
           <button type="button" role="tab" data-testid="bench-tab-viz" aria-selected={rightTab==='viz'} onClick={()=>setRightTab('viz')}>
-            <BarChart3 size={13}/>数据可视化
+            <BarChart3 size={13}/>可视化
+          </button>
+          <button type="button" role="tab" data-testid="bench-tab-design" aria-selected={rightTab==='design'} onClick={()=>setRightTab('design')}>
+            <FlaskConical size={13}/>AI 实验设计
           </button>
           <button type="button" role="tab" data-testid="bench-tab-report" aria-selected={rightTab==='report'} onClick={()=>setRightTab('report')}>
-            <Sparkles size={13}/>AI 实验报告
+            <Sparkles size={13}/>AI 报告
           </button>
           <Btn size={13} className="square mini benchCloseDrawer" icon={X} title="收起分析面板" onClick={()=>setShowAnalyst(false)}/>
         </div>
@@ -1252,17 +1360,18 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
             <div className="benchVizEmpty">
               <BarChart3 size={24}/>
               <b>尚无可视化图表</b>
-              <p>打开 CSV 文件点「可视化」、运行实验后由 AI 提取指标，或在下方粘贴数据即可出图。</p>
+              <p>运行实验并生成 AI 报告会自动解析表格/指标并渲染图表；也可直接打开 CSV 文件或粘贴数据出图。</p>
             </div>}
 
           <div className="benchVizActions">
-            <Btn icon={Sparkles} look="primary" className="mini" onClick={()=>launchAi('chart')}>让 AI 生成图表</Btn>
-            <Btn icon={FileText} look="outline" className="mini" onClick={()=>launchAi('report')}>生成实验报告</Btn>
+            <Btn icon={FlaskConical} look="soft" className="mini" onClick={()=>launchAi('design')}>AI 设计实验</Btn>
+            <Btn icon={Sparkles} look="primary" className="mini" onClick={()=>launchAi('chart')}>AI 生成图表</Btn>
+            <Btn icon={FileText} look="outline" className="mini" onClick={()=>launchAi('report')}>生成报告</Btn>
           </div>
 
           <div className="benchPasteChart">
             <label>
-              <b>粘贴实验数据（CSV / JSON / `指标: 数值`）</b>
+              <b>粘贴实验数据（CSV / Markdown 表格 / JSON / `指标: 数值`）</b>
               <textarea rows={4} placeholder={'method,P50_ms,P95_ms\nBaseline,12.4,18.9\nOurs,6.2,9.1'}
                 value={pasteChart} onChange={e=>setPasteChart(e.target.value)}/>
             </label>
@@ -1273,35 +1382,99 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
             </div>
           </div>
 
+          {(proj.expReports||[]).length>0&&<div className="benchReportHist">
+            <div className="row"><b>历史实验报告（{proj.expReports.length}）</b><span className="push"/><small>点击切换图表与全文</small></div>
+            <div className="benchRepList">
+              {proj.expReports.slice(0,6).map(rep=><button key={rep.id} type="button" className="benchRepChip" onClick={()=>{
+                updateActive({reportMd:rep.md,...(rep.chart?{chart:rep.chart}:{})})
+                tell('已载入历史报告：'+rep.title)
+              }}>
+                <FileText size={12}/><span>{rep.title}</span>{rep.chart&&<em>有图</em>}
+              </button>)}
+            </div>
+          </div>}
+
           {proj.reportMd&&<div className="benchSavedReport">
             <div className="row">
-              <b>已保存的项目实验报告</b>
+              <b>已记录的项目实验报告</b>
               <div className="push"/>
+              <Btn size={12} className="mini" look="outline" icon={Save} onClick={()=>saveReportToEnv(proj.reportMd)}>写入环境</Btn>
               <Btn size={12} className="mini" icon={Download} onClick={()=>saveDownload(proj.name+'-实验报告.md',proj.reportMd,'text/markdown')}>导出 .md</Btn>
             </div>
             <pre className="scroll">{proj.reportMd}</pre>
           </div>}
         </div>:<div className="benchReportPane">
-          <div className="benchAiBar">
+          {rightTab==='design'?<>
+            <div className="benchWsCfg" data-testid="bench-workspace-cfg">
+              <div className="row benchWsHead">
+                <b>环境落位配置（代码 / 环境 / 数据 / 报告）</b>
+                <div className="push"/>
+                <Btn size={12} className="mini" look="outline" onClick={syncWsToMemory} title="同步目录与环境到项目 MEMORY.md">同步记忆</Btn>
+              </div>
+              <div className="benchWsGrid">
+                <label><span>代码写在哪里</span><input data-testid="ws-code-dir" placeholder="如 src 或留空用当前根目录" value={ws.codeDir} onChange={e=>setWs({codeDir:e.target.value})}/></label>
+                <label><span>环境搭在哪里</span><input data-testid="ws-env-spec" placeholder="如 conda activate torch24" value={ws.envSpec} onChange={e=>setWs({envSpec:e.target.value})}/></label>
+                <label><span>数据存在哪里</span><input data-testid="ws-data-dir" placeholder="如 ./data 或 /data/camels" value={ws.dataDir} onChange={e=>setWs({dataDir:e.target.value})}/></label>
+                <label><span>报告存在哪里</span><input data-testid="ws-report-dir" placeholder="如 reports" value={ws.reportDir} onChange={e=>setWs({reportDir:e.target.value})}/></label>
+              </div>
+              <div className="row benchWsActions">
+                <Btn data-testid="bench-ai-design" icon={FlaskConical} look="primary" className="mini" onClick={()=>launchAi('design')}>生成实验思路与代码</Btn>
+                {connRoot&&<Btn size={12} className="mini" look="outline" onClick={()=>setWs({codeDir:connRoot})}>代码设为当前目录</Btn>}
+                <div className="push"/>
+                <small>{runner.mode==='ssh'?'目标：远程 SSH':'目标：本机目录'}</small>
+              </div>
+            </div>
+
+            {aiKit&&<div className="benchKitCard" data-testid="bench-kit-bar">
+              <div className="row">
+                <Sparkles size={13}/>
+                <b>已解析 AI 实验代码包（{aiKit.files.length} 个文件）</b>
+                <div className="push"/>
+                <Btn size={12} className="mini square" icon={X} title="收起代码包" onClick={()=>setAiKit(null)}/>
+              </div>
+              {aiKit.idea&&<p className="benchKitIdea">{aiKit.idea}</p>}
+              {aiKit.files.length>0&&<div className="benchKitFiles">
+                {aiKit.files.map((f,idx)=><div key={idx} className="benchKitRow">
+                  <input aria-label={'文件落位路径 '+(idx+1)} value={kitPaths[idx]??f.path} onChange={e=>setKitPaths(m=>({...m,[idx]:e.target.value}))}/>
+                  <small>{f.content.split('\n').length} 行</small>
+                </div>)}
+              </div>}
+              <div className="row benchKitBtns">
+                {aiKit.files.length>0&&<Btn data-testid="bench-write-kit" size={12} className="mini" look="primary" icon={Save} busy={writingKit} onClick={writeKitToEnv}>一键写入当前环境</Btn>}
+                {aiKit.setupCmd&&<Btn size={12} className="mini" look="outline" icon={Terminal} onClick={()=>{setCmd(withEnvCmd(aiKit.setupCmd));setShowTerminal(true);tell('已将环境搭建命令载入终端，可确认后点运行。')}}>载入搭环境命令</Btn>}
+                {aiKit.runCmd&&<Btn size={12} className="mini" look="soft" icon={Play} onClick={()=>{setCmd(withEnvCmd(aiKit.runCmd));setShowTerminal(true);tell('已将运行命令载入终端！')}}>载入运行命令</Btn>}
+              </div>
+            </div>}
+          </>:<div className="benchAiBar">
             <div className="row">
               <Btn data-testid="bench-gen-report" icon={FileText} look="soft" className="mini" onClick={()=>launchAi('report')}>生成实验报告</Btn>
               <Btn data-testid="bench-gen-chart" icon={BarChart3} look="soft" className="mini" onClick={()=>launchAi('chart')}>生成图表数据</Btn>
               <div className="push"/>
-              {lastAiReply&&<Btn size={12} className="mini" look="outline" icon={Save} onClick={()=>{updateActive({reportMd:lastAiReply});tell('已保存最新回复为本项目实验报告。')}}>存为报告</Btn>}
+              {lastAiReply&&<Btn size={12} className="mini" look="outline" icon={Save} onClick={()=>{updateActive({reportMd:lastAiReply});saveReportToEnv(lastAiReply)}}>写入环境报告</Btn>}
               {(proj.reportMd||lastAiReply)&&<Btn size={12} className="mini" icon={Download} onClick={()=>saveDownload(proj.name+'-实验报告.md',lastAiReply||proj.reportMd,'text/markdown')}>导出</Btn>}
             </div>
-            <small>默认使用设置中的「实验报告与可视化」模型，也可在下方随时切换 Codex / Gemini 及具体模型。</small>
-          </div>
+            {autoReportNotice&&<div className="benchAutoRepBar">
+              <Check size={13}/>
+              <span>{autoReportNotice.hasChart?'已自动记录报告并生成可视化图表':'已自动记录本次实验报告'}</span>
+              <div className="push"/>
+              {autoReportNotice.hasChart&&<button type="button" onClick={()=>setRightTab('viz')}>看图表</button>}
+              <button type="button" onClick={()=>saveReportToEnv(autoReportNotice.md)}>写入 {ws.reportDir||'reports'}/</button>
+              <button type="button" onClick={syncWsToMemory}>记入项目记忆</button>
+            </div>}
+            <small>自动解析回复中的 JSON / Markdown 表格并实时可视化；支持 ChatGPT / Codex / Gemini 自由切换。</small>
+          </div>}
           <div className="benchCoachHost">
             <Coach
-              role="report"
-              scope={'exp-report-'+proj.id}
+              role={rightTab==='design'?'refactor':'report'}
+              scope={(rightTab==='design'?'exp-design-':'exp-report-')+proj.id}
               context={aiContext}
               defaultAttach
               preset={preset}
               onReply={handleAiReply}
-              lead="运行完本机或远程服务器实验后，点上方「生成实验报告」或「生成图表数据」，自动附上当前命令、输出日志与打开的代码。"
-              suggestions={['生成结构化实验报告并指出瓶颈','把本次日志中的指标提取为可视化图表','帮我检查刚才报错的原因并给出修复命令']}
+              lead={rightTab==='design'?'设定上方代码/环境/数据目录后，点「生成实验思路与代码」，AI 将输出可直接一键写入当前本机或远程 SSH 环境的代码与运行命令。':'运行完本机或远程服务器实验后，点上方「生成实验报告」或「生成图表数据」，回复后会自动记录报告并将指标渲染为图表。'}
+              suggestions={rightTab==='design'
+                ?['结合项目记忆设计一轮消融实验并生成可直接写入环境的 Python 脚本','帮我写一个带计时与 CSV 指标记录的统一评测脚本','帮我设计环境依赖与数据预处理流水线']
+                :['生成结构化实验报告并自动输出可对比表格与图表','把本次日志中的指标提取为可视化图表','帮我检查刚才报错的原因并给出修复命令']}
             />
           </div>
         </div>}

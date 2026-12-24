@@ -1,7 +1,8 @@
 import {useCatalog,useNavigation} from './contexts'
 import {useState,useEffect,useRef} from 'react'
-import {ArrowRight,Search} from 'lucide-react'
-import {Btn,Inline} from './shared'
+import {ArrowRight,Plus,Search,Trash2,Zap} from 'lucide-react'
+import {Btn,cx,Inline} from './shared'
+import {fuzzyLookupSyntax,SYNTAX_CATEGORIES,useCustomSyntax} from './syntaxCatalog'
 
 export const special=[
  ['&','int& r = n;','声明中的 & 让 r 成为 n 的别名。写 r 就会写到 n。','cpp_ref'],
@@ -40,32 +41,82 @@ const norm=s=>s.toLowerCase().replace(/\s/g,'')
 export default function SyntaxHelp({request}){
   const {lesson:l,data}=useCatalog()
   const {goLesson,setAssist}=useNavigation()
-  const [query,edit]=useState(''),field=useRef()
+  const {items:customItems,addEntry,removeEntry}=useCustomSyntax()
+  const [query,edit]=useState(''),[cat,setCat]=useState('all'),[adding,setAdding]=useState(false)
+  const [form,setForm]=useState({langLabel:'PyTorch',symbol:'',signature:'',meaning:'',syntax:'',example:'',pitfall:''})
+  const field=useRef()
   useEffect(()=>{
     if(request?.tab!=='syntax')return
     if(typeof request.query==='string')edit(request.query.trim().slice(0,120))
     field.current?.focus()
   },[request])
   const basic=special.map(([tag,code,why,id])=>({tag,code,why,id}))
-  const all=[...basic,...data.cpp.flatMap(c=>c.terms.map(([code,why])=>({id:c.id,code,why,tag:c.title})))]
+  const allCpp=[...basic,...data.cpp.flatMap(c=>c.terms.map(([code,why])=>({id:c.id,code,why,tag:c.title})))]
   const key=norm(query)
-  const scored=all.map((v,index)=>{
+  const scoredCpp=(cat==='all'||cat==='cpp')?allCpp.map((v,index)=>{
     const tag=norm(v.tag),code=norm(v.code),terms=norm(v.why)
     const score=!key?(v.id===l.id?20:1):key===tag||key===code?40:code.startsWith(key)?32:code.includes(key)?24:tag.includes(key)?20:terms.includes(key)?15:0
     return {...v,index,score}
-  }).filter(e=>e.score).sort((a,b)=>b.score-a.score)
-  const tokens=Array.from(new Set(query.match(/std::\w+|const\s+int\s*\*\s*&?|int\s*\*\s*const|[a-zA-Z_]\w{2,}|&&|\|\||::|->|[&*~]/g)||[]))
-  const chips=[...new Set([...tokens.filter(t=>norm(t)!==key),...['&','*','const int*','int* const','&&','auto','::','->','std::move']])].slice(0,10)
+  }).filter(e=>e.score).sort((a,b)=>b.score-a.score):[]
+
+  const libMatch=fuzzyLookupSyntax(query,{category:cat,customEntries:customItems,limit:key?16:28})
+  const libHits=libMatch.hits
+
+  const tokens=Array.from(new Set(query.match(/(?:nn|torch|F|np|std)(?:\.|::)\w+|const\s+int\s*\*\s*&?|int\s*\*\s*const|[a-zA-Z_]\w{2,}|&&|\|\||::|->|[&*~]/g)||[]))
+  const chips=[...new Set([...tokens.filter(t=>norm(t)!==key),...['nn.Softplus','torch.clamp','nn.LSTM','__shfl_down_sync','&','const int*','std::move','np.where']])].slice(0,10)
+  const totalCount=scoredCpp.length+libHits.length
+
+  const saveCustom=e=>{
+    e.preventDefault()
+    const created=addEntry(form)
+    if(!created)return
+    setForm({langLabel:form.langLabel,symbol:'',signature:'',meaning:'',syntax:'',example:'',pitfall:''})
+    setAdding(false)
+    setCat('custom')
+  }
+
   return (
     <div data-testid="syntax-help" className="syntaxHelp">
-      <label><Search size={16}/><input ref={field} value={query} maxLength={120} onChange={e=>edit(e.target.value)} placeholder="输入符号、代码或中文关键词" aria-label="查找 C++ 语法"/>{query&&<Btn onClick={()=>edit('')}>清空</Btn>}</label>
+      <label><Search size={16}/><input ref={field} value={query} maxLength={120} onChange={e=>edit(e.target.value)} placeholder="模糊搜索 C++ / Python / PyTorch / CUDA / NumPy…" aria-label="查找 C++ 语法"/>{query&&<Btn onClick={()=>edit('')}>清空</Btn>}</label>
+      <div className="syntaxCats" role="group" aria-label="语言与库分类">
+        {SYNTAX_CATEGORIES.map(c=><button key={c.id} type="button" className={cx(cat===c.id&&'active')} aria-pressed={cat===c.id} onClick={()=>setCat(c.id)}>{c.label}{c.id==='custom'&&customItems.length?` (${customItems.length})`:''}</button>)}
+        <button type="button" className="syntaxAddBtn" onClick={()=>setAdding(v=>!v)}><Plus size={12}/>自建词条</button>
+      </div>
+      {adding&&<form className="syntaxAddForm" onSubmit={saveCustom}>
+        <div className="row">
+          <input placeholder="语言/库（如 PyTorch / Eigen）" value={form.langLabel} onChange={e=>setForm(f=>({...f,langLabel:e.target.value}))}/>
+          <input placeholder="函数或语法名 *（如 nn.Conv1d）" value={form.symbol} onChange={e=>setForm(f=>({...f,symbol:e.target.value}))}/>
+        </div>
+        <input placeholder="基本签名（如 nn.Conv1d(in_ch, out_ch, kernel_size)）" value={form.signature} onChange={e=>setForm(f=>({...f,signature:e.target.value}))}/>
+        <input placeholder="一句话含义 *" value={form.meaning} onChange={e=>setForm(f=>({...f,meaning:e.target.value}))}/>
+        <textarea rows={2} placeholder="最小使用示例（2-3 行，可选）" value={form.example} onChange={e=>setForm(f=>({...f,example:e.target.value}))}/>
+        <div className="row">
+          <input placeholder="易错点（可选）" value={form.pitfall} onChange={e=>setForm(f=>({...f,pitfall:e.target.value}))}/>
+          <Btn type="submit" size={12} className="mini" look="primary" disabled={!form.symbol.trim()||!form.meaning.trim()}>保存</Btn>
+        </div>
+      </form>}
       <div className="labChoices">{chips.map(x=><button key={x} aria-pressed={norm(x)===key} onClick={()=>edit(x)}>{x}</button>)}</div>
-      <small>{key?(scored.length?'找到 '+scored.length+' 条匹配。先看符号在声明里，还是在表达式里。':'整句没有匹配。点上面的单个符号或类型名试试。'):'本课优先 · 在编辑器选中一段代码再打开这里，也可以直接查词。'}</small>
-      <div className="syntaxResults scroll" key={key}>{scored.map(({id,code,why,index})=><section key={index}>
-        <code>{code}</code>
-        <p><Inline>{why}</Inline></p>
-        {l.id!==id&&<button onClick={async()=>{if(await goLesson(id,false,'why'))setAssist(null)}}>{data.lessons.find(v=>v.id===id)?.title}<ArrowRight size={13}/></button>}
-      </section>)}</div>
+      <small>{key?(totalCount?'命中 '+totalCount+' 条（支持模糊搜索；读源码或写题划选代码也会自动秒查此表）。':'本地语法表暂未收录该片段，可直接转交右侧项目导师解读。'):'默认内置 PyTorch / Python / C++17 / CUDA / NumPy / 端侧部署速查表，也可随时自建词条。'}</small>
+      <div className="syntaxResults scroll" key={cat+':'+key}>
+        {scoredCpp.map(({id,code,why,index})=><section key={'cpp-'+index}>
+          <code>{code}</code>
+          <p><Inline>{why}</Inline></p>
+          {l.id!==id&&<button onClick={async()=>{if(await goLesson(id,false,'why'))setAssist(null)}}>{data.lessons.find(v=>v.id===id)?.title}<ArrowRight size={13}/></button>}
+        </section>)}
+        {libHits.map(item=><section key={item.id} className="syntaxLibItem">
+          <div className="row syntaxLibHead">
+            <span className="syntaxLangTag"><Zap size={11}/>{item.langLabel}</span>
+            <b>{item.symbol}</b>
+            <span className="push"/>
+            {item.category==='custom'&&<button type="button" className="syntaxDelBtn" title="删除自定义词条" onClick={()=>removeEntry(item.id)}><Trash2 size={12}/></button>}
+          </div>
+          <code>{item.signature}</code>
+          <p>{item.meaning}</p>
+          {item.syntax&&<p className="syntaxSub">{item.syntax}</p>}
+          {item.example&&<pre className="syntaxEx">{item.example}</pre>}
+          {item.pitfall&&<small className="syntaxPitfall">避坑：{item.pitfall}</small>}
+        </section>)}
+      </div>
     </div>
   )
 }

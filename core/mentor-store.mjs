@@ -6,11 +6,12 @@ import {atomic} from './store.mjs'
 import {requireProvider,getSession,mentorStatus} from './mentor-status.mjs'
 import {uuid,createDedicated,deskBinding,deskName} from './mentor-projects.mjs'
 import {askMentor} from './mentor-native.mjs'
+import {readProjectMemory,validMemoryKey} from './project-memory.mjs'
 
 const dbPath=join(home,'mentor-library.json')
 const must=(v,msg='请检查项目、对话和输入。')=>{if(!v)throw Error(msg)}
 const now=()=>Date.now()
-const projectRecord=(provider,name)=>({id:randomUUID(),provider,name,updated:now()})
+const projectRecord=(provider,name,workspaceKey='')=>({id:randomUUID(),provider,name,...(workspaceKey?{workspaceKey}:{}),updated:now()})
 const chatRecord=(projectId,scope,title)=>({
   id:randomUUID(),projectId,scope,title:title||'新对话',auto:!title,updated:now(),version:0,messages:[]
 })
@@ -40,7 +41,7 @@ function load(file){
   }catch{throw Error('导师记录暂时无法读取，已保留原文件和备份。')}
 }
 const keys=(p,fields)=>fields.reduce((out,key)=>({...out,[key]:p[key]}),{})
-const describe=p=>({...keys(p,['id','name','provider','updated','deleted']),dedicated:!!p.nativeId})
+const describe=p=>({...keys(p,['id','name','provider','updated','deleted','workspaceKey']),dedicated:!!p.nativeId})
 const card=c=>({...keys(c,['id','projectId','title','scope','updated','version','deleted','interrupted','model','effort']),count:c.messages.length,linked:!!c.nativeId})
 const detail=c=>({...card(c),messages:c.messages,session:c.nativeId||null})
 const badVersion='对话已在其他窗口更新。请刷新列表后重试。'
@@ -88,6 +89,31 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
     requireProvider(p.provider)
     if(p.op==='list')return list(p)
     if(p.op==='open')return detail(findChat(read(),p))
+    if(p.op==='ensure-project'){
+      const name=short(p.name,48)
+      const wk=validMemoryKey(p.workspaceKey)?p.workspaceKey:''
+      const existing=read().projects.find(v=>v.provider===p.provider&&!v.deleted&&((wk&&v.workspaceKey===wk)||v.name.toLocaleLowerCase()===name.toLocaleLowerCase()))
+      if(existing){
+        if((wk&&!existing.workspaceKey)||existing.name!==name){
+          write(d=>{
+            const row=d.projects.find(v=>v.id===existing.id)
+            if(row){
+              if(wk&&!row.workspaceKey)row.workspaceKey=wk
+              if(wk&&row.workspaceKey===wk&&row.name!==name&&!d.projects.some(o=>o!==row&&o.provider===p.provider&&!o.deleted&&o.name.toLocaleLowerCase()===name.toLocaleLowerCase()))row.name=name
+              row.updated=now()
+            }
+          })
+        }
+        return {...list(p,existing.id),ensuredId:existing.id}
+      }
+      const created=projectRecord(p.provider,name,wk)
+      write(d=>{
+        const dup=d.projects.find(v=>v.provider===p.provider&&!v.deleted&&((wk&&v.workspaceKey===wk)||v.name.toLocaleLowerCase()===name.toLocaleLowerCase()))
+        if(!dup)d.projects.push(created)
+      })
+      const target=read().projects.find(v=>v.provider===p.provider&&!v.deleted&&((wk&&v.workspaceKey===wk)||v.name.toLocaleLowerCase()===name.toLocaleLowerCase()))||created
+      return {...list(p,target.id),ensuredId:target.id}
+    }
     if(p.op==='create-project'){
       const name=short(p.name,48)
       const unique=v=>v.provider===p.provider&&!v.deleted&&v.name.toLocaleLowerCase()===name.toLocaleLowerCase()
@@ -153,6 +179,8 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
     const material=p.material?.trim()||'',text=raw.trim()
     const prompt=[material?'【本次材料】\n'+material:'','【我的问题】\n'+text].filter(Boolean).join('\n\n')
     const d=read(),chat=findChat(d,p),project=findProject(d,p,chat.projectId)
+    const memKey=validMemoryKey(p.workspaceKey)?p.workspaceKey:(validMemoryKey(project.workspaceKey)?project.workspaceKey:'')
+    const memory=memKey?readProjectMemory(memKey):''
     must(chat.version===p.version,badVersion)
     must(!busy.has(chat.id),'正在回答这条对话，请勿重复发送。')
     must(typeof p.model==='string'&&typeof (p.effort??'')==='string')
@@ -171,7 +199,7 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
         })
         started=true
       }
-      const result=await talk({project:{...project},chat:cardWithId(chat),model:p.model,effort:p.effort,prompt,
+      const result=await talk({project:{...project},chat:cardWithId(chat),model:p.model,effort:p.effort,prompt,memory,
         title:project.name===deskName?title:project.name+' · '+title},
         {signal,onStarted,onText:value=>{
           if(!signal?.aborted&&now()-lastWrite>=65){emit({text:value});lastWrite=now()}

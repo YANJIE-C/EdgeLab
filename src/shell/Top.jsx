@@ -6,6 +6,7 @@ import {Btn,cx,Mark,two} from '../shared'
 import {trackId} from '../tracks'
 import TypographyPopover from '../TypographyPopover'
 import {useTypography} from '../typography'
+import {isBuiltinProject,useProjects} from '../projectsStore'
 
 // Preserve the original Alt+1…6 order, including Interview on 5 and Files on 6.
 export const views=[['learn','实训台',WorkbenchIcon],['source','源码精读',KernelIcon],['lab','实验室',LabIcon],['papers','论文库',PapersIcon],['interview','面试训练',InterviewIcon],['files','代码库',FilesIcon]]
@@ -138,15 +139,24 @@ export function Stepper(){
 }
 
 function ContextPath({review}){
-  const {view,toggleCourses}=useNavigation()
+  const {view,toggleCourses,openModal}=useNavigation()
   const {data,lesson:l}=useCatalog()
-  if(view!=='learn')return <div data-testid="lesson-location" className="contextPath"><strong>Edge<span>Lab</span></strong><ChevronRight size={13}/><b>{views.find(v=>v[0]===view)[1]}</b></div>
+  const {projects,active:proj,selectProject}=useProjects()
+  const isBuiltin=isBuiltinProject(proj)
+  const projPicker=<div className="topProjGroup" data-testid="top-project-picker">
+    {projects.length>1?<select className="topProjSelect" aria-label="切换研究项目" value={proj.id} onChange={e=>selectProject(e.target.value)}>
+      {projects.map(p=><option key={p.id} value={p.id}>{p.name||'未命名项目'}</option>)}
+    </select>:<button type="button" className="topProjBadge" title="管理研究项目与方向" onClick={()=>openModal('blueprint')}>
+      <Compass size={13}/><span>{proj.name||'当前项目'}</span>
+    </button>}
+  </div>
+  if(view!=='learn')return <div data-testid="lesson-location" className="contextPath"><strong>Edge<span>Lab</span></strong><ChevronRight size={13}/>{(!isBuiltin||projects.length>1)&&<>{projPicker}<ChevronRight size={13}/></>}<b>{views.find(v=>v[0]===view)[1]}</b></div>
   return <div data-testid="lesson-location" className="contextPath learnPath">
     <Btn className="railToggle" icon={PanelLeft} title="切换课程目录 (Ctrl+B)" onClick={toggleCourses}/>
-    <RoutePicker/>
-    {l.id!=='playground'&&<span className="pathUnit">第 {two((l.stage??l.unit)+1)} 章 · {data.units[l.unit]}</span>}
+    {isBuiltin?<RoutePicker/>:projPicker}
+    {isBuiltin&&l.id!=='playground'&&<span className="pathUnit">第 {two((l.stage??l.unit)+1)} 章 · {data.units[l.unit]}</span>}
     <b className="pathLesson" title={l.title}>{l.title}{review?' · 默写':''}</b>
-    <Stepper/>
+    {isBuiltin&&<Stepper/>}
   </div>
 }
 

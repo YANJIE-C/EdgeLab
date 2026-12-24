@@ -1,12 +1,13 @@
 import {useCatalog} from './contexts'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowUp,Check,ChevronDown,ExternalLink,FolderOpen,History,MessageSquarePlus,Paperclip,RefreshCw,Square,X} from 'lucide-react'
-import {Btn,Busy,callText,CopyButton,cx,dateLabel,display,saveDownload} from './shared'
+import {ArrowUp,BookmarkPlus,Brain,Check,ChevronDown,ExternalLink,FolderOpen,History,MessageSquarePlus,Paperclip,RefreshCw,Save,Square,X} from 'lucide-react'
+import {api,Btn,Busy,callText,CopyButton,cx,dateLabel,display,saveDownload} from './shared'
 import {Account,AccountDetails,ModelPicker} from './features/mentor/Account'
 import Conversations from './features/mentor/Conversations'
 import {useLibrary} from './features/mentor/useLibrary'
 import {clearRun,draft,getPref,promptWith,setPref,startRun,stopRun,sync,titles,useAccount,usePreference} from './features/mentor/session'
 import {useRoleConfig} from './aiRoles'
+import {buildProjectMemoryMarkdown,isBuiltinProject,useProjects} from './projectsStore'
 function Rich({text}){
   return <div className="rich">{String(text).split(/(\x60{3}[\s\S]*?\x60{3})/g).map((part,i)=>i%2?
     <div key={i} className="coachCode"><CopyButton text={part.slice(3,-3).replace(/^[^\n]*\n/,'')} label=""/><pre>{part.slice(3,-3).replace(/^[^\n]*\n/,'')}</pre></div>:
@@ -19,17 +20,36 @@ export function lessonContext(l,work){
   return [l.title,l.request,l.cpp&&('测试观察方式\n'+l.observe+'\n'+l.harness),work.selection?'我选中的代码\n'+work.selection:'我的代码\n'+(d?.code||'').slice(0,5500),feedback].filter(Boolean).join('\n')
 }
 
-function Message({m,provider}){
+function Message({m,provider,onRemember}){
+  const [saved,setSaved]=useState(false)
   return <div className={cx('mentorMessage',m.me&&'mine')}>
     <div className="messageMeta">
       <span>{m.me?'你':titles[provider]}</span>
       {!m.me&&m.model&&<small title={m.model}>{m.model}</small>}
       {m.me&&!!m.attached&&<small><Paperclip size={11}/>{m.attached} 字</small>}
       <span className="push"/>
+      {!m.me&&onRemember&&<button type="button" className="memPinBtn" title="把这条要点追加存入本项目 MEMORY.md" onClick={async()=>{await onRemember(m.text);setSaved(true);setTimeout(()=>setSaved(false),1800)}}>
+        {saved?<Check size={11}/>:<BookmarkPlus size={11}/>}<span>{saved?'已存记忆':'记入记忆'}</span>
+      </button>}
       <CopyButton text={m.text} size={12} label=""/>
     </div>
     <div className={cx('bubble',m.me&&'mine')}><Rich text={m.text}/></div>
   </div>
+}
+function MemoryDrawer({proj,memory,setMemory,saving,onSave,onSyncProj,onClose}){
+  return <section className="memoryDrawer scroll" data-testid="mentor-memory-drawer" aria-label="项目记忆文档">
+    <div className="row memoryHead">
+      <Brain size={15}/>
+      <b>项目记忆 · {proj?.name||'当前项目'}</b>
+      <span className="push"/>
+      <Btn size={12} className="mini" look="outline" icon={RefreshCw} title="从当前项目的源码结构、实验路径和计划重新生成全局背景" onClick={onSyncProj}>同步项目全局</Btn>
+      <Btn size={12} className="mini" look="primary" icon={Save} busy={saving} onClick={onSave}>保存记忆</Btn>
+      <Btn size={13} className="square mini" icon={X} title="关闭项目记忆" onClick={onClose}/>
+    </div>
+    <p className="memoryHint">该文档永久保存在本机 <code>.local/project-memory/{proj?.id||'project'}.md</code>，会在 <b>ChatGPT / Codex / Gemini</b> 对话时作为系统级全局背景自动生效（不占用输入框文字），让导师始终知道你的项目目标、源码架构和实验环境。</p>
+    <textarea className="memoryEditor scroll" data-testid="mentor-memory-editor" value={memory} onChange={e=>setMemory(e.target.value)}
+      placeholder="# 项目记忆&#10;写下你的研究目标、核心模块结构、数据路径、已验证结论和约束…"/>
+  </section>
 }
 function TranscriptTools({chat,provider}){
   if(!chat?.session&&!chat?.messages?.length)return null
@@ -50,7 +70,7 @@ function oldMessages(scope){
     return Array.isArray(v)?v.filter(m=>typeof m?.text==='string'):[]
   }catch{return []}
 }
-function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,autoSentSeq,roleCfg,onReply,onLatestReply,account,openDetails,space}){
+function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,autoSentSeq,roleCfg,onReply,onLatestReply,account,openDetails,space,workspaceKey,onRemember}){
   const {project,projectId,chat,newChat,run,index,show,changing,error,ready}=book
   const key=[space,provider,scope,projectId,chat?.id||'draft'].join('/')
   const [input,write]=useState(()=>preset?.text||draft(key)||initial)
@@ -83,7 +103,7 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
       inspect(false);follow.current=true
       const destination=[space,provider,scope,projectId,target.id].join('/')
       draft(destination,input)
-      await startRun({provider,projectId,chatId:target.id,version:target.version,text:input.trim(),material,model,effort},[key,destination])
+      await startRun({provider,projectId,chatId:target.id,version:target.version,text:input.trim(),material,model,effort,...(workspaceKey?{workspaceKey}:{})},[key,destination])
     }finally{sending.current=false}
   }
   useEffect(()=>{
@@ -149,7 +169,7 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
         </div>:null}
       {!legacy&&!!before.length&&<button className="archiveButton" onClick={()=>history(true)}><History size={13}/>查看本主题旧版记录</button>}
       {!legacy&&chat?.scope&&chat.scope!==scope&&<div className="archiveNote">这条对话来自其他页面。附件取自你现在打开的页面。</div>}
-      {messages.map((m,i)=><Message key={i} m={m} provider={provider}/>)}
+      {messages.map((m,i)=><Message key={i} m={m} provider={provider} onRemember={onRemember}/>)}
       {!legacy&&busy&&<>
         <Message m={{me:true,text:run.question}} provider={provider}/>
         {run.text?<Message m={{text:run.text,model}} provider={provider}/>:<Busy>{titles[provider]} 正在回答…</Busy>}
@@ -188,23 +208,69 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
   </section>
 }
 
-function MentorPane({provider,choose,visible,scope,space,...props}){
+function MentorPane({provider,choose,visible,scope,space,activeProj,autoBind,...props}){
   const account=useAccount(provider,visible)
-  const book=useLibrary({provider,visible,scope,space})
+  const workspaceKey=activeProj?.id||''
+  const workspaceName=activeProj?.name||''
+  const book=useLibrary({provider,visible,scope,space,workspaceKey,workspaceName,autoBind})
   const [details,showDetails]=useState(false)
+  const [memOpen,setMemOpen]=useState(false)
+  const [memory,setMemory]=useState('')
+  const [memReady,setMemReady]=useState(false)
+  const [memSaving,setMemSaving]=useState(false)
   const {index,project,projectId,chat,select,newChat,query,search,change,changing,error,reload,shelf,show}=book
   const close=()=>show(false)
-  const openDetails=v=>{showDetails(v);if(v)show(false)}
+  const openDetails=v=>{showDetails(v);if(v){show(false);setMemOpen(false)}}
+  const openMemory=v=>{setMemOpen(v);if(v){show(false);showDetails(false)}}
+
+  useEffect(()=>{
+    if(!visible||!workspaceKey)return
+    let alive=true
+    api('project-memory',{op:'read',projectId:workspaceKey}).then(async r=>{
+      if(!alive)return
+      if(r.exists&&r.content){
+        setMemory(r.content);setMemReady(true)
+      }else if(autoBind&&activeProj){
+        const seed=buildProjectMemoryMarkdown(activeProj)
+        setMemory(seed);setMemReady(true)
+        await api('project-memory',{op:'write',projectId:workspaceKey,content:seed}).catch(()=>{})
+      }else{
+        setMemory(r.content||'');setMemReady(true)
+      }
+    }).catch(()=>{if(alive)setMemReady(true)})
+    return()=>{alive=false}
+  },[visible,workspaceKey,autoBind])
+
+  const saveMemory=async()=>{
+    if(!workspaceKey||memSaving)return
+    setMemSaving(true)
+    try{
+      await api('project-memory',{op:'write',projectId:workspaceKey,content:memory})
+    }finally{setMemSaving(false)}
+  }
+  const syncProjMemory=async()=>{
+    if(!activeProj)return
+    const next=buildProjectMemoryMarkdown(activeProj)
+    setMemory(next)
+    if(workspaceKey)await api('project-memory',{op:'write',projectId:workspaceKey,content:next}).catch(()=>{})
+  }
+  const rememberReply=async text=>{
+    if(!workspaceKey||!text)return
+    const snippet=String(text).trim().slice(0,520)
+    const r=await api('project-memory',{op:'append',projectId:workspaceKey,heading:titles[provider]+' 导师要点',note:snippet}).catch(()=>null)
+    if(r?.content)setMemory(r.content)
+  }
+
   const base=[space,provider,scope,projectId,chat?.id||'draft'].join('/')
   const {data:d}=account
   return <div className={cx('mentorInner',provider,shelf&&'showShelf')}>
     <Account {...{provider,account,choose,show:details,open:openDetails}}/>
     <div className="mentorTrail">
       <button className="mentorPath" title={(project?.name||'导师项目')+' / '+(chat?.title||'新对话')} aria-label="项目和对话" aria-expanded={shelf}
-        onClick={()=>{showDetails(false);show(!shelf);if(!shelf)reload()}}>
+        onClick={()=>{showDetails(false);setMemOpen(false);show(!shelf);if(!shelf)reload()}}>
         <FolderOpen size={15}/><b>{project?.name||'导师项目'}</b><span>/</span><em>{chat?.title||'新对话'}</em><ChevronDown size={13}/>
       </button>
-      <Btn icon={MessageSquarePlus} title="新建对话" disabled={changing||!project} onClick={()=>{showDetails(false);newChat()}}/>
+      <Btn icon={MessageSquarePlus} title="新建对话" disabled={changing||!project} onClick={()=>{showDetails(false);setMemOpen(false);newChat()}}/>
     </div>
     <div className="mentorSub">
       <button onClick={()=>openDetails(!details)} title="查看版本和额度重置时间">
@@ -212,18 +278,24 @@ function MentorPane({provider,choose,visible,scope,space,...props}){
         {!!d?.models?.length&&<span>{d.models.length} 个模型</span>}
         {(d?.pending||account.change)&&<strong>{d?.pending?'待更新':'已更新'}</strong>}
       </button>
+      {workspaceKey&&<button type="button" data-testid="mentor-memory-btn" className={cx('mentorMemBtn',memOpen&&'active',memory.trim()&&'hasMem')} title="查看或编辑本项目的持久记忆文档 (MEMORY.md)" onClick={()=>openMemory(!memOpen)}>
+        <Brain size={12}/><span>项目记忆</span>{memReady&&memory.trim()&&<em/>}
+      </button>}
       <Btn size={13} icon={RefreshCw} title="同步导师状态" disabled={account.loading} onClick={()=>sync(provider,true)}/>
     </div>
     <div className="mentorWorkspace">
       {shelf&&<Conversations {...{provider,index,active:projectId,chatId:chat?.id,select,newChat,query,search,change,close,busy:changing,error,reload}}/>}
-      {book.ready||error?<Chat key={base} {...props} {...{space,scope,book,provider,account,openDetails}}/>:
+      {book.ready||error?<Chat key={base} {...props} {...{space,scope,book,provider,account,openDetails,workspaceKey:memory.trim()?workspaceKey:'',onRemember:workspaceKey?rememberReply:null}}/>:
         <Busy>正在读取本机对话…</Busy>}
       {details&&<AccountDetails account={account} provider={provider} close={()=>showDetails(false)}/>}
+      {memOpen&&<MemoryDrawer proj={activeProj} memory={memory} setMemory={setMemory} saving={memSaving} onSave={saveMemory} onSyncProj={syncProjMemory} onClose={()=>setMemOpen(false)}/>}
     </div>
   </div>
 }
 export default function Coach({scope='general',role='mentor',context,lead='先说你的判断，我会用一个小例子帮你验证，再说它在工程里什么时候适用。',suggestions,initial='',defaultAttach=false,preset=null,onReply=null,onLatestReply=null,visible=true,compact=false}){
   const {data}=useCatalog()
+  const {active:activeProj}=useProjects()
+  const autoBind=Boolean(activeProj&&!isBuiltinProject(activeProj))
   const space=data.spaceId||'default'
   const [roleCfg]=useRoleConfig(role)
   const prefKey=role==='mentor'?'provider:'+space:'provider:'+space+':'+role
@@ -244,6 +316,6 @@ export default function Coach({scope='general',role='mentor',context,lead='先�
   const provider=['chatgpt','codex','gemini'].includes(selected)?selected:'codex'
   const prompts=suggestions||['带我手算一组输入','帮我定位第一个错误','问我一道相关面试题']
   return <div className={cx('coach mentor',compact&&'compact')} data-testid="mentor-panel">
-    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial,defaultAttach,preset,autoSentSeq,roleCfg,onReply,onLatestReply}}/>
+    <MentorPane key={provider+':'+scope+':'+(autoBind?activeProj.id:'default')} {...{provider,choose:set,visible,scope,space,activeProj,autoBind,context,lead,prompts,initial,defaultAttach,preset,autoSentSeq,roleCfg,onReply,onLatestReply}}/>
   </div>
 }

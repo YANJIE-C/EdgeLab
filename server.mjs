@@ -30,6 +30,7 @@ import {mentorStatus} from './core/mentor-status.mjs'
 import {mentorStore} from './core/mentor-store.mjs'
 import {draft,accept} from './core/author.mjs'
 import {createDesktopShortcut} from './core/shortcut.mjs'
+import {handleProjectMemory} from './core/project-memory.mjs'
 
 const port=Number(process.env.EDGELAB_PORT||17640)
 
@@ -78,6 +79,7 @@ async function api(action,p,signal,emit) {
     case 'mentor-status':return mentorStatus(p)
     case 'mentor-library':return mentorStore.library(p,signal)
     case 'mentor-send':return mentorStore.send(p,signal,emit)
+    case 'project-memory':return handleProjectMemory(p)
     case 'create-shortcut':return createDesktopShortcut()
     case 'shutdown':{
       requireIt(p.stop===true)

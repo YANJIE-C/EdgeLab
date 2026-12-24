@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {clearRun,emptyIndex,getPref,library,setPref,useRun} from './session'
 
-export function useLibrary({provider,scope,visible,space}){
-  const key='last:'+space+':'+provider+':'+scope
+export function useLibrary({provider,scope,visible,space,workspaceKey='',workspaceName='',autoBind=false}){
+  const key='last:'+space+':'+provider+':'+(workspaceKey?workspaceKey+':':'')+scope
   const [index,replace]=useState(emptyIndex),[projectId,pick]=useState(''),[chat,read]=useState(null)
   const [ready,init]=useState(false),[changing,lock]=useState(false),[error,fail]=useState('')
   const [query,search]=useState(''),[shelf,toggle]=useState(false)
@@ -25,21 +25,37 @@ export function useLibrary({provider,scope,visible,space}){
     if(mutating.current)return
     const ticket=++epoch.current
     try{
-      const data=await library(provider,{query:term.current})
+      let data=await library(provider,{query:term.current})
       if(ticket!==epoch.current)return
+      let boundId=''
+      if(autoBind&&workspaceKey&&workspaceName){
+        const matched=data.projects.find(t=>!t.deleted&&(t.workspaceKey===workspaceKey||t.name.toLowerCase()===workspaceName.trim().toLowerCase()))
+        if(matched){
+          boundId=matched.id
+        }else{
+          const ensured=await library(provider,{op:'ensure-project',name:workspaceName.trim().slice(0,48),workspaceKey,query:term.current})
+          if(ticket!==epoch.current)return
+          data=ensured
+          boundId=ensured.ensuredId||''
+        }
+      }
       const all=data.projects.filter(t=>!t.deleted)
       const rows=data.chats.filter(t=>!t.deleted&&all.some(p=>p.id===t.projectId))
       let saved
       try{saved=JSON.parse(getPref(key,'null'))}catch{}
       const last=ready?[projectId,chat?.id]:saved
-      const selected=rows.find(c=>c.id===last?.[1]&&c.projectId===last?.[0])||(!last&&rows.find(c=>c.scope===scope))
-      const pid=selected?.projectId||all.find(g=>g.id===last?.[0])?.id||all[0]?.id||''
+      const targetPid=boundId||(all.find(g=>g.id===last?.[0])?.id)||all[0]?.id||''
+      const selected=rows.find(c=>c.id===last?.[1]&&c.projectId===targetPid)||
+        rows.find(c=>c.projectId===targetPid&&c.scope===scope)||
+        (!boundId&&rows.find(c=>c.id===last?.[1]&&c.projectId===last?.[0]))||
+        (!last&&!boundId&&rows.find(c=>c.scope===scope))
+      const pid=boundId||selected?.projectId||targetPid
       const value=selected?await library(provider,{op:'open',projectId:pid,chatId:selected.id}):null
       if(ticket!==epoch.current)return
       replace(data);pick(pid);read(value);init(true);fail('')
     }catch(e){if(ticket===epoch.current)fail(e.message)}
   }
-  useEffect(()=>{if(visible)reload()},[visible])
+  useEffect(()=>{if(visible)reload()},[visible,workspaceKey,autoBind])
   useEffect(()=>{
     if(!visible)return
     const refresh=()=>{if(!run?.busy)reload()}

@@ -139,10 +139,15 @@ try{
   await p.locator('[data-testid=workspace-nav]').getByText('源码精读',{exact:true}).click()
   await el('source-rail').waitFor()
   assert.match(await el('source-editor-header').innerText(),/tactile_ctrl\.hpp/)
-  // Source mentor opens in right side panel (NOT a blocking modal) with ChatGPT/Codex/Gemini switcher
+  // Source mentor opens in right side panel (NOT a blocking modal) with ChatGPT/Codex/Gemini switcher + Project Memory
   await el('source-ask-btn').click()
   await el('source-mentor-panel').waitFor()
   assert.equal(await p.locator('[data-testid=dialog]').count(),0)
+  // Verify Project Memory drawer opens, has seeded project context, and saves cleanly to disk
+  await el('source-mentor-panel').getByTestId('mentor-memory-btn').click()
+  await el('source-mentor-panel').getByTestId('mentor-memory-drawer').waitFor()
+  assert.match(await el('source-mentor-panel').getByTestId('mentor-memory-editor').inputValue(),/具身智能灵巧手抓取/)
+  await el('source-mentor-panel').getByRole('button',{name:'关闭项目记忆',exact:true}).click()
   await el('source-mentor-panel').getByRole('button',{name:'ChatGPT',exact:true}).click()
   assert.equal(await el('source-mentor-panel').getByRole('button',{name:'ChatGPT',exact:true}).getAttribute('aria-pressed'),'true')
   // Selecting code in Source Monaco editor opens floating quick-ask bar & fills concise prompt in side panel
@@ -163,6 +168,9 @@ try{
   await p.locator('[data-testid=workspace-nav]').getByText('实训台',{exact:true}).click()
   await el('project-course-section').waitFor()
   assert.match(await el('project-course-section').innerText(),/具身智能灵巧手抓取/)
+  // Custom project top bar hides hardcoded C++ 回炉 / 端侧实战 and displays Top Project Picker instead
+  await el('top-project-picker').waitFor()
+  assert.equal(await p.locator('[data-testid=studio-header] .routeSelect').count(),0)
   // Return to Lab -> Experiment Bench and switch back to 视觉 SLAM 实时里程计
   await p.locator('[data-testid=workspace-nav]').getByText('实验室',{exact:true}).click()
   await el('experiment-bench').waitFor()
@@ -217,7 +225,18 @@ try{
   await el('bench-terminal').locator('.benchExitTag.ok').waitFor({timeout:20000})
   await el('bench-terminal').getByRole('button',{name:'记入本次实验',exact:true}).click()
 
-  // 7. Verify AI Report tab uses report role (Gemini)
+  // 7. Verify AI Experiment Design workspace layout & AI Report tab (Gemini)
+  await el('bench-tab-design').click()
+  await el('bench-workspace-cfg').waitFor()
+  await el('ws-code-dir').fill('src/slam')
+  await el('ws-env-spec').fill('conda activate torch24')
+  await el('ws-data-dir').fill('./data/kitti')
+  await el('bench-ai-design').click()
+  const designComposer=el('experiment-bench').locator('textarea[aria-label^="向 "]')
+  await designComposer.waitFor()
+  assert.match(await designComposer.inputValue(),/src\/slam/)
+  assert.match(await designComposer.inputValue(),/conda activate torch24/)
+  assert.match(await designComposer.inputValue(),/\.\/data\/kitti/)
   await el('bench-tab-report').click()
   await el('bench-gen-report').click()
   const composer=el('experiment-bench').locator('textarea[aria-label^="向 "]')

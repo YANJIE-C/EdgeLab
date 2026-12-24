@@ -33,6 +33,10 @@
 .studio .contextPath .routeSelect{display:grid;grid-template-columns:1fr 1fr;gap:2px;min-width:148px;margin:0;padding:2px;border:1px solid var(--border);background:var(--surface-editor);border-radius:7px}
 .studio .contextPath .routeSelect button{font-size:12px;padding:3px 6px;font-weight:500}
 .studio .routeSelect button[aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line);color:var(--accent);font-weight:600}
+.topProjGroup{display:inline-flex;align-items:center;min-width:0;max-width:clamp(112px,17vw,220px)}
+.topProjSelect{height:27px;padding:0 22px 0 8px;border-radius:7px;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-line);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.topProjBadge{display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-line);max-width:100%;min-width:0}
+.topProjBadge span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top .contextPath .btn.square{height:27px;width:27px}
 .contextPath .railToggle{background:var(--surface-hover)}
 .studio .top .quickFind{width:clamp(225px,24vw,425px);flex:none;gap:7px;justify-content:flex-start;background:var(--surface-canvas);border:1px solid var(--border-default);color:var(--dim);text-align:left}

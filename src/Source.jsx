@@ -6,6 +6,7 @@ import Editor from './Editor'
 import Coach from './Coach'
 import {isBuiltinProject,useProjects} from './projectsStore'
 import {normalizeSourceDoc} from './blueprintData'
+import {fuzzyLookupSyntax,useCustomSyntax} from './syntaxCatalog'
 
 const CONCISE_EXPLAIN_PROMPT='请用简短精炼的中文直接解释我选中的代码（总字数控制在 120–180 字，不要长篇铺垫）：\n1. 是什么意思（一句话核心作用）；\n2. 基本语法与关键参数；\n3. 怎么用（给 1 个 2–3 行的最小使用示例）。'
 const CONCISE_SYNTAX_PROMPT='请精炼拆解选中代码的基本语法与用法要点（控制在 150 字以内）：\n1. 关键语法结构与参数；\n2. 适用场景；\n3. 初学者最易踩的 1–2 个坑。'
@@ -49,12 +50,14 @@ export default function Source(){
   const [i,select]=useState(findStep(sourceRange[0])),[visible,show]=useState(false),[selected,choose]=useState(''),[selInfo,setSelInfo]=useState(null),[selDismissed,setSelDismissed]=useState(false),[full,expand]=useState(false)
   const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
   const [wide,adjust]=useStored('source-split',35),[quickProv,setQuickProv]=useStored('source-quick-provider','chatgpt')
-  const [mentorPreset,setMentorPreset]=useState(null),[pinnedSnippet,setPinnedSnippet]=useState(null)
+  const [mentorPreset,setMentorPreset]=useState(null),[pinnedSnippet,setPinnedSnippet]=useState(null),[pickedHitIdx,setPickedHitIdx]=useState(0)
+  const {items:customSyntax}=useCustomSyntax()
   const editor=useRef(null),host=useRef(null),active=useRef(null),codeWrap=useRef(null)
   const handleSelect=(text,info)=>{
     choose(text)
     setSelInfo(text.trim()?info||null:null)
     setSelDismissed(false)
+    setPickedHitIdx(0)
   }
 
   // Sync automatically whenever active project changes: custom projects stay isolated even when empty!
@@ -164,6 +167,12 @@ export default function Source(){
 
   const activeFile=isProj?activeDoc.filename:'stream.cu'
   const activeLang=isProj?(activeDoc.language||'cpp'):'cpp'
+  const syntaxMatch=useMemo(()=>selected.trim()?fuzzyLookupSyntax(selected,{langHint:activeLang,customEntries:customSyntax,limit:4}):{best:null,hits:[]},[selected,activeLang,customSyntax])
+  const instantEntry=syntaxMatch.best?(syntaxMatch.hits[pickedHitIdx]||syntaxMatch.best):null
+  const projectMapSummary=useMemo(()=>{
+    if(!isProj)return `当前源码：stream.cu（共 ${guide.length} 节：${guide.map(g=>`${g.title}[L${g.a}-${g.b}]`).join(' → ')}）`
+    return `本项目源码全局（共 ${projSources.length} 个文件）：`+projSources.map(d=>`${d.filename}（${d.title}：${(d.sections||[]).map(x=>`${x.title}[L${x.a}-${x.b}]`).join('→')}）`).join('；')
+  },[isProj,projSources])
   const activeSnippet=selected.trim()?{
     text:selected.trim(),
     startLine:selInfo?.startLine||s.a,
@@ -173,12 +182,13 @@ export default function Source(){
     if(activeSnippet){
       const rangeLabel=activeSnippet.startLine===activeSnippet.endLine?'第 '+activeSnippet.startLine+' 行':'第 '+activeSnippet.startLine+'–'+activeSnippet.endLine+' 行'
       return [
-        `${isProj?proj.name:'SENSORLAB'} · ${activeFile}（${rangeLabel} · ${s.title}）`,
+        `${isProj?proj.name:'SENSORLAB'} · ${activeFile}（${rangeLabel} · 当前小节：${s.title}）`,
+        projectMapSummary,
         '选中的代码：\n```'+activeLang+'\n'+activeSnippet.text.slice(0,2600)+'\n```'
       ].join('\n')
     }
-    return [`${isProj?proj.name:'SENSORLAB'} · ${activeFile} 行 ${s.a}–${s.b}`,s.title,'当前小节代码：\n```'+activeLang+'\n'+exact.slice(0,3200)+'\n```',s.detail].filter(Boolean).join('\n')
-  },[activeSnippet,isProj,proj.name,activeFile,activeLang,s.a,s.b,s.title,s.detail,exact])
+    return [`${isProj?proj.name:'SENSORLAB'} · ${activeFile} 行 ${s.a}–${s.b}`,projectMapSummary,s.title,'当前小节代码：\n```'+activeLang+'\n'+exact.slice(0,3200)+'\n```',s.detail].filter(Boolean).join('\n')
+  },[activeSnippet,isProj,proj.name,activeFile,activeLang,s.a,s.b,s.title,s.detail,exact,projectMapSummary])
   const mentorScope='source-'+(isProj?activeDoc.id.replace(/[^a-zA-Z0-9_-]/g,'').slice(0,28)+'-'+s.a:s.a)
 
   const openSideMentor=({prompt='',autoSend=false,provider='',pinSelection=true}={})=>{
@@ -285,18 +295,33 @@ export default function Source(){
         <div className="pathLabel"><span>{isProj?proj.name:'SENSORLAB'}</span><ChevronRight size={13}/><span>{isProj?'project':'edge'}</span><ChevronRight size={13}/><span>{isProj?activeDoc.filename:'stream.cu'}</span><ChevronRight size={13}/><b>{s.title}</b><span className="push"/>{curRange[0]} – {curRange[1]}</div>
         <div className="sourceEditorWrap" ref={codeWrap}>
           <Editor filename={isProj?('proj-'+activeDoc.id+'-'+activeDoc.filename):'stream.cu'} language={activeLang} handle={editor} readOnly value={codeText} wrap={wrap} font={settings.font||15} highlight={curRange} onSelection={handleSelect}/>
-          {selected.trim()&&!selDismissed&&<div className="srcQuickPop" data-testid="source-selection-popover" style={{top:popoverTop+'px'}}>
-            <span className="srcQuickMeta">{selInfo?(selInfo.startLine===selInfo.endLine?'L'+selInfo.startLine:'L'+selInfo.startLine+'–'+selInfo.endLine):'已选'} · {selected.trim().length} 字</span>
-            <select className="srcQuickEngine" aria-label="选择解读模型引擎" value={quickProv} onChange={e=>setQuickProv(e.target.value)}>
-              <option value="chatgpt">ChatGPT 聊天</option>
-              <option value="gemini">Gemini 反重力</option>
-              <option value="codex">Codex 工程</option>
-            </select>
-            <button type="button" className="srcQuickPrimary" data-testid="src-quick-explain" onClick={()=>quickAsk(CONCISE_EXPLAIN_PROMPT,true)}><Zap size={13}/>什么意思 / 怎么用</button>
-            <button type="button" className="srcQuickBtn" data-testid="src-quick-syntax" onClick={()=>quickAsk(CONCISE_SYNTAX_PROMPT,true)}>基本语法</button>
-            <button type="button" className="srcQuickBtn" data-testid="src-quick-draft" onClick={()=>quickAsk('',false)}><MessageSquareText size={13}/>侧栏问</button>
-            <button type="button" className="srcQuickBtn" onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转练习</button>
-            <button type="button" className="srcQuickClose" aria-label="关闭划选菜单" onClick={()=>setSelDismissed(true)}><X size={13}/></button>
+          {selected.trim()&&!selDismissed&&<div className={cx('srcQuickPop',instantEntry&&'hasInstant')} data-testid="source-selection-popover" style={{top:popoverTop+'px'}}>
+            {instantEntry&&<div className="srcInstantCard" data-testid="syntax-instant-card">
+              <div className="row srcInstantHead">
+                <span className="syntaxLangTag"><Zap size={11}/>语法表秒答 · {instantEntry.langLabel}</span>
+                <b>{instantEntry.symbol}</b>
+                {syntaxMatch.hits.length>1&&<div className="srcInstantAlts">{syntaxMatch.hits.slice(0,3).map((h,hi)=><button key={h.id} type="button" className={cx(hi===pickedHitIdx&&'active')} onClick={()=>setPickedHitIdx(hi)}>{h.symbol}</button>)}</div>}
+                <span className="push"/>
+                <button type="button" className="srcQuickClose" aria-label="关闭划选菜单" onClick={()=>setSelDismissed(true)}><X size={13}/></button>
+              </div>
+              <code className="srcInstantSig">{instantEntry.signature}</code>
+              <p className="srcInstantMeaning">{instantEntry.meaning}</p>
+              {instantEntry.example&&<pre className="srcInstantEx">{instantEntry.example}</pre>}
+              {instantEntry.pitfall&&<small className="srcInstantPit">避坑：{instantEntry.pitfall}</small>}
+            </div>}
+            <div className="srcQuickBar">
+              <span className="srcQuickMeta">{selInfo?(selInfo.startLine===selInfo.endLine?'L'+selInfo.startLine:'L'+selInfo.startLine+'–'+selInfo.endLine):'已选'} · {instantEntry?'已秒答，也可追问项目全局':'未命中本地语法表'}</span>
+              <select className="srcQuickEngine" aria-label="选择解读模型引擎" value={quickProv} onChange={e=>setQuickProv(e.target.value)}>
+                <option value="chatgpt">ChatGPT 聊天</option>
+                <option value="gemini">Gemini 反重力</option>
+                <option value="codex">Codex 工程</option>
+              </select>
+              <button type="button" className="srcQuickPrimary" data-testid="src-quick-explain" onClick={()=>quickAsk(CONCISE_EXPLAIN_PROMPT,true)}><Zap size={13}/>{instantEntry?'结合项目问导师':'什么意思 / 怎么用'}</button>
+              <button type="button" className="srcQuickBtn" data-testid="src-quick-syntax" onClick={()=>quickAsk(CONCISE_SYNTAX_PROMPT,true)}>基本语法</button>
+              <button type="button" className="srcQuickBtn" data-testid="src-quick-draft" onClick={()=>quickAsk('',false)}><MessageSquareText size={13}/>侧栏问</button>
+              <button type="button" className="srcQuickBtn" onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转练习</button>
+              {!instantEntry&&<button type="button" className="srcQuickClose" aria-label="关闭划选菜单" onClick={()=>setSelDismissed(true)}><X size={13}/></button>}
+            </div>
           </div>}
         </div>
         <footer><span>{selected?'已选 '+selected.length+' 个字符 · 可直接点击上方划选条精炼解读':'划选任意代码即可在侧栏精炼解释含义、基本语法与用法'}</span><span className="push"/>{selected&&<Btn onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转成练习</Btn>}{full&&current&&<Btn icon={ArrowLeft} data-testid="source-back-focus" onClick={()=>goView('learn')} title={'返回当前练习：'+current.title}>返回练习</Btn>}<CopyButton label="复制" text={selected||exact}/><Btn look="soft" icon={Sparkles} data-testid="source-ask-btn" onClick={question}>侧栏问导师</Btn></footer>
