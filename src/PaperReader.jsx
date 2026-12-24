@@ -1,6 +1,6 @@
 import {useNavigation,useJournalState} from './contexts'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowDownToLine,ArrowLeft,ArrowUpRight,Bookmark,BookmarkCheck,Check,Code2,Languages,LoaderCircle,NotebookPen,PanelRightClose,PanelRightOpen,Plus,Quote,Sparkles,X,Zap} from 'lucide-react'
+import {ArrowDownToLine,ArrowLeft,ArrowUpRight,Bookmark,BookmarkCheck,Check,Code2,GripVertical,Languages,LoaderCircle,NotebookPen,PanelRightClose,PanelRightOpen,Plus,Quote,Sparkles,X,Zap} from 'lucide-react'
 import {Btn,clamp,CopyButton,cx,Drag,Label,Note,saveDownload,two,useStored} from './shared'
 import PdfView from './PdfView'
 import {AnnotationPanel,annotationQuote,useAnnotations} from './Annotations'
@@ -13,12 +13,42 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
   const {saved,pin,notes,saveNote,pages,rememberPage,settings,changeSettings}=useJournalState()
   const [page,goPage]=useState(start||pages[pdf.key]||1),[count,setCount]=useState(null)
   const [selection,select]=useState(''),[tab,setTab]=useState('notes'),[full,focus]=useState(false)
-  const host=useRef(null),indexed=useRef(null),[font,scale]=useState(16)
+  const host=useRef(null),indexed=useRef(null),canvasRef=useRef(null),floatRef=useRef(null),[font,scale]=useState(16)
   const [split,allowSplit]=useStored('paper-split',true)
   const [autoTrans,setAutoTrans]=useStored('paper-auto-translate',false)
+  const [floatPos,setFloatPos]=useStored('paper-float-pos',null)
   const [liveTrans,setLiveTrans]=useState(null),[floatOpen,setFloatOpen]=useState(true)
   const [wide,setWide]=useState(()=>matchMedia('(min-width: 1200px) and (min-height: 720px)').matches)
   useEffect(()=>{if(selection)setFloatOpen(true)},[selection])
+  useEffect(()=>{
+    if(!floatPos)return
+    const keepInBounds=()=>{
+      const c=canvasRef.current?.getBoundingClientRect(),b=floatRef.current?.getBoundingClientRect()
+      if(!c||!b)return
+      const x=clamp(floatPos.x,8,Math.max(8,c.width-b.width-8)),y=clamp(floatPos.y,8,Math.max(8,c.height-b.height-8))
+      if(x!==floatPos.x||y!==floatPos.y)setFloatPos({x,y})
+    }
+    window.addEventListener('resize',keepInBounds)
+    return()=>window.removeEventListener('resize',keepInBounds)
+  },[floatPos,setFloatPos])
+  function dragFloat(e){
+    if(e.button!==0||e.target.closest('button'))return
+    const hostRect=canvasRef.current?.getBoundingClientRect(),boxRect=floatRef.current?.getBoundingClientRect()
+    if(!hostRect||!boxRect)return
+    e.preventDefault()
+    const ox=e.clientX-boxRect.left,oy=e.clientY-boxRect.top,el=e.currentTarget
+    el.setPointerCapture?.(e.pointerId)
+    const move=ev=>{
+      const c=canvasRef.current?.getBoundingClientRect(),b=floatRef.current?.getBoundingClientRect()
+      if(!c||!b)return
+      setFloatPos({
+        x:clamp(Math.round(ev.clientX-c.left-ox),8,Math.max(8,c.width-b.width-8)),
+        y:clamp(Math.round(ev.clientY-c.top-oy),8,Math.max(8,c.height-b.height-8))
+      })
+    }
+    const stop=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',stop);el.removeEventListener('pointercancel',stop)}
+    el.addEventListener('pointermove',move);el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop)
+  }
   useEffect(()=>{
     const query=matchMedia('(min-width: 1200px) and (min-height: 720px)')
     const resized=()=>setWide(query.matches)
@@ -81,7 +111,7 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
       <Btn icon={full?PanelRightOpen:PanelRightClose} title={full?'展开阅读笔记':'收起阅读笔记'} onClick={()=>focus(!full)}/>
     </header>
     <section className={cx('readingSpace',full&&'readingFull')} ref={host} style={{'--paperRail':(settings.paperWidth||32)+'%'}}>
-      <div className="readerCanvas">
+      <div className="readerCanvas" ref={canvasRef}>
         {isText?<div className="textView">
           <div className="pdfToolbar"><Label color="gold">全文索引</Label><span>已索引 {opened.indexedPages||'—'} / {opened.totalPages||'—'} 页</span>
             <Btn title="减小文字" onClick={()=>scale(Math.max(13,font-1))}>A−</Btn><Btn title="增大文字" onClick={()=>scale(Math.min(24,font+1))}>A+</Btn></div>
@@ -92,9 +122,9 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
             </article>
           </div>
         </div>:<PdfView opened={opened} annotations={marks.visible?marks.data:null} spot={marks.spot} page={page} jump={jump} onSelect={select} count={count} onCount={setCount}/>}
-        {selection&&floatOpen&&autoTrans&&<div className="floatTrans" data-testid="float-translation">
-          <div className="row floatTransHead">
-            <Languages size={14}/><b>{liveTrans?.local?'本机译文':'Zotero 译文'}</b>
+        {selection&&floatOpen&&autoTrans&&<div ref={floatRef} className={cx('floatTrans',floatPos&&'dragged')} style={floatPos?{left:floatPos.x,top:floatPos.y}:undefined} data-testid="float-translation">
+          <div className="row floatTransHead" data-testid="float-translation-handle" title="按住拖动位置，双击恢复右下角" onPointerDown={dragFloat} onDoubleClick={()=>setFloatPos(null)}>
+            <GripVertical size={13} className="floatGrip"/><Languages size={14}/><b>{liveTrans?.local?'本机译文':'Zotero 译文'}</b>
             {liveTrans?.loading&&<span className="floatBusy"><LoaderCircle size={13} className="spin"/>正在翻译…</span>}
             <span className="push"/>
             {liveTrans?.reply&&<CopyButton label="" text={liveTrans.reply.text}/>}
