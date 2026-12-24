@@ -239,6 +239,77 @@
 }
 .benchMiniTask.done i { background: var(--accent); border-color: var(--accent); }
 .benchMiniTask.done span { text-decoration: line-through; color: var(--dim); }
+.benchRailTabs {
+  gap: 4px;
+}
+.benchRailTabs > button {
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--dim);
+  font-weight: 500;
+}
+.benchRailTabs > button:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.benchRailTabs > button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.benchExpMini {
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+}
+.benchExpMini .benchMiniTask {
+  flex: 1;
+  min-width: 0;
+}
+.benchExpMini .benchMiniTask span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.benchExpMini .benchMiniTask b {
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+.benchExpMini .benchMiniTask small {
+  font: 10px var(--font-mono);
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.benchExpMini.done .benchMiniTask b {
+  text-decoration: line-through;
+  color: var(--dim);
+}
+.benchExpRun {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.benchExpRun:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.benchNoExp {
+  font-size: 11.5px;
+  color: var(--dim);
+  line-height: 1.5;
+  padding: 4px 2px;
+}
 
 /* Center Column: Explorer + Monaco Editor + Resizable Terminal */
 .benchCenter {

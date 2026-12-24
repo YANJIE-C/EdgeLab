@@ -62,7 +62,7 @@ try{
   assert.match(await el('server-manager-modal').innerText(),/实验室 4070Ti/)
   await p.keyboard.press('Escape')
 
-  // 4b. Test custom goal, custom weeks & custom daily minutes in Blueprint Studio
+  // 4b. Test custom goal/weeks/dailyMins, manual experiment add, and direct JSON project creation in Blueprint Studio
   await el('open-blueprint').click()
   await el('blueprint-studio').waitFor()
   await el('bp-goal').fill('TMC 期刊投稿 + 研一下大厂实习')
@@ -71,7 +71,30 @@ try{
   assert.equal(await el('bp-goal').inputValue(),'TMC 期刊投稿 + 研一下大厂实习')
   assert.equal(await el('bp-weeks').inputValue(),'10')
   assert.equal(await el('bp-daily-mins').inputValue(),'150')
+  // Add a custom experiment directly on the page
+  await el('bp-exp-name').fill('CUDA Graph 延迟消融')
+  await el('bp-exp-metrics').fill('P50_ms, launch_us')
+  await el('bp-exp-cmd').fill('python eval.py --graph 1')
+  await el('bp-exp-add').click()
+  assert.match(await el('bp-exp-list').innerText(),/CUDA Graph 延迟消融/)
+  // Direct creation of a brand-new research direction + complete experiment plan from structured AI JSON
+  assert.equal(await el('bp-auto-apply').isChecked(),true)
+  await el('bp-task-new-project').click()
+  const bpComposer=el('blueprint-studio').locator('textarea[aria-label^="向 "]')
+  await bpComposer.waitFor()
+  assert.match(await bpComposer.inputValue(),/edgelab-project/)
+  await el('blueprint-studio').getByRole('button',{name:'导入 JSON / 清单',exact:true}).click()
+  await el('bp-paste-input').fill('```edgelab-project\n{"name":"具身智能灵巧手抓取","field":"机器人控制","focus":"触觉反馈闭环控制","weeks":6,"dailyMins":90,"plan":[{"phase":"阶段 1","title":"建立触觉力控基线","deliverable":"仿真抓取成功率记录"}],"experiments":[{"name":"触觉闭环消融实验","objective":"对比开环与触觉闭环抓取成功率","cmd":"python eval_grasp.py --tactile 1","metrics":"success_rate, force_err"}]}\n```')
+  await el('bp-import-new').click()
+  await el('bp-applied-banner').waitFor()
+  assert.equal(await el('bp-name').inputValue(),'具身智能灵巧手抓取')
+  assert.match(await el('bp-exp-list').innerText(),/触觉闭环消融实验/)
   await p.keyboard.press('Escape')
+  // Verify the newly created project & experiment plan synced immediately to Experiment Bench rail
+  assert.match(await el('bench-project-rail').innerText(),/具身智能灵巧手抓取/)
+  assert.match(await el('bench-exp-plan').innerText(),/触觉闭环消融实验/)
+  // Switch back to 视觉 SLAM 实时里程计 for the rest of the bench flow
+  await el('bench-project-rail').getByText('视觉 SLAM 实时里程计',{exact:true}).click()
 
   // 5. Switch to Local, connect, verify folder picker button, new folder, lazy expansion & hidden-file toggle
   await el('bench-mode-local').click()

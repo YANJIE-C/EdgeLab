@@ -50,7 +50,7 @@ function oldMessages(scope){
     return Array.isArray(v)?v.filter(m=>typeof m?.text==='string'):[]
   }catch{return []}
 }
-function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,roleCfg,onReply,account,openDetails,space}){
+function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,roleCfg,onReply,onLatestReply,account,openDetails,space}){
   const {project,projectId,chat,newChat,run,index,show,changing,error,ready}=book
   const key=[space,provider,scope,projectId,chat?.id||'draft'].join('/')
   const [input,write]=useState(()=>preset?.text||draft(key)||initial)
@@ -92,6 +92,11 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
     const last=[...(run.done.messages||[])].reverse().find(m=>!m.me&&m.text)
     if(last?.text)onReply?.(last.text,run.done)
   },[run?.done])
+  useEffect(()=>{
+    if(!onLatestReply)return
+    const last=[...messages].reverse().find(m=>!m.me&&m.text)
+    if(last?.text)onLatestReply(last.text)
+  },[messages])
   useEffect(()=>{
     if(roleModel&&!getPref(modelKey('model')))pick(roleModel)
     if(roleEffort&&!getPref(modelKey('effort')))reason(roleEffort)
@@ -197,7 +202,7 @@ function MentorPane({provider,choose,visible,scope,space,...props}){
     </div>
   </div>
 }
-export default function Coach({scope='general',role='mentor',context,lead='先说你的判断，我会用一个小例子帮你验证，再说它在工程里什么时候适用。',suggestions,initial='',defaultAttach=false,preset=null,onReply=null,visible=true,compact=false}){
+export default function Coach({scope='general',role='mentor',context,lead='先说你的判断，我会用一个小例子帮你验证，再说它在工程里什么时候适用。',suggestions,initial='',defaultAttach=false,preset=null,onReply=null,onLatestReply=null,visible=true,compact=false}){
   const {data}=useCatalog()
   const space=data.spaceId||'default'
   const [roleCfg]=useRoleConfig(role)
@@ -213,6 +218,6 @@ export default function Coach({scope='general',role='mentor',context,lead='先�
   const provider=selected==='gemini'?'gemini':'codex'
   const prompts=suggestions||['带我手算一组输入','帮我定位第一个错误','问我一道相关面试题']
   return <div className={cx('coach mentor',compact&&'compact')} data-testid="mentor-panel">
-    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial,defaultAttach,preset,roleCfg,onReply}}/>
+    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial,defaultAttach,preset,roleCfg,onReply,onLatestReply}}/>
   </div>
 }

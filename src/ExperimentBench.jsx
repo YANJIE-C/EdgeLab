@@ -380,10 +380,11 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
   const centerRef=useRef(null)
   const workRef=useRef(null)
 
-  // New project inline form
+  // New project inline form & rail bottom tab (plan | experiments)
   const [creating,setCreating]=useState(false)
-  const [newTpl,setNewTpl]=useState('robotics-slam')
+  const [newTpl,setNewTpl]=useState('custom')
   const [newName,setNewName]=useState('')
+  const [railTab,setRailTab]=useState('exp') // 'exp' | 'plan'
 
   // Server manager modal & in-memory-only session password (NEVER stored on disk!)
   const [srvModal,setSrvModal]=useState(false)
@@ -474,6 +475,10 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
     setRunning(false)
   },[])
 
+  // Keep terminal command synced when a planned experiment launches into Bench
+  useEffect(()=>{
+    if(proj.runner?.runCmd)setCmd(proj.runner.runCmd)
+  },[proj.runner?.runCmd])
   // Disconnect cleanly on project switch so files from server A never leak into project B
   useEffect(()=>{
     clearConnectionState()
@@ -984,14 +989,15 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
           e.preventDefault()
           const p=createProject(newTpl,newName)
           setNewName('');setCreating(false)
-          tell('已新建项目「'+p.name+'」。')
+          tell('已新建并切换到项目「'+p.name+'」。')
         }}>
           <select aria-label="选择新项目方向模板" value={newTpl} onChange={e=>setNewTpl(e.target.value)}>
-            {DOMAIN_TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.short} · {t.field||'自定义'}</option>)}
+            <option value="custom">空白自定义方向</option>
+            {DOMAIN_TEMPLATES.filter(t=>t.id!=='custom').map(t=><option key={t.id} value={t.id}>{t.short} · {t.field}</option>)}
           </select>
           <input data-testid="bench-new-name" type="text" placeholder="新项目名称（可选）" value={newName} onChange={e=>setNewName(e.target.value)}/>
           <div className="row">
-            <Btn className="mini" onClick={()=>setCreating(false)}>取消</Btn>
+            <Btn className="mini" onClick={()=>{setCreating(false);openModal('blueprint')}}>AI 规划新建</Btn>
             <div className="push"/>
             <Btn type="submit" className="mini" look="primary">创建</Btn>
           </div>
@@ -1014,18 +1020,36 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
         </div>
 
         <div className="benchRailPlan">
-          <div className="row">
-            <small>当前阶段任务</small>
+          <div className="row benchRailTabs">
+            <button type="button" data-testid="bench-rail-exp-tab" className={cx(railTab==='exp'&&'active')} onClick={()=>setRailTab('exp')}>
+              实验计划 ({(proj.experiments||[]).length})
+            </button>
+            <button type="button" className={cx(railTab==='plan'&&'active')} onClick={()=>setRailTab('plan')}>
+              阶段任务
+            </button>
             <div className="push"/>
-            <Btn size={12} className="mini" icon={Compass} onClick={()=>openModal('blueprint')}>重构计划</Btn>
+            <Btn size={12} className="mini" icon={Compass} title="规划新项目或完整实验计划" onClick={()=>openModal('blueprint')}>规划</Btn>
           </div>
-          <div className="benchMiniPlan scroll">
-            {proj.plan.slice(0,5).map(item=><button key={item.id} type="button" className={cx('benchMiniTask',item.done&&'done')}
+          {railTab==='exp'?<div className="benchMiniPlan scroll" data-testid="bench-exp-plan">
+            {(proj.experiments||[]).length?(proj.experiments||[]).map(exp=><div key={exp.id} className={cx('benchExpMini',exp.status==='done'&&'done')}>
+              <button type="button" className="benchMiniTask" onClick={()=>updateActive({
+                experiments:(proj.experiments||[]).map(x=>x.id===exp.id?{...x,status:x.status==='done'?'todo':'done'}:x)
+              })}>
+                <i>{exp.status==='done'&&<Check size={10}/>}</i>
+                <span><b>{exp.name}</b>{exp.metrics&&<small>{exp.metrics}</small>}</span>
+              </button>
+              {exp.cmd&&<button type="button" className="benchExpRun" title={'在终端运行：'+exp.cmd} aria-label={'运行 '+exp.name}
+                disabled={running} onClick={()=>{setCmd(exp.cmd);setShowTerminal(true);runCommand(exp.cmd)}}>
+                <Play size={11}/>
+              </button>}
+            </div>):<small className="benchNoExp">点右上「规划」设计或让 AI 生成完整实验计划</small>}
+          </div>:<div className="benchMiniPlan scroll">
+            {proj.plan.slice(0,6).map(item=><button key={item.id} type="button" className={cx('benchMiniTask',item.done&&'done')}
               onClick={()=>updateActive({plan:proj.plan.map(x=>x.id===item.id?{...x,done:!x.done}:x)})}>
               <i>{item.done&&<Check size={10}/>}</i>
               <span>{item.title}</span>
             </button>)}
-          </div>
+          </div>}
         </div>
       </aside>}
 

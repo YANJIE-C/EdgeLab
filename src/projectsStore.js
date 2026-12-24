@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {BLUEPRINT_KEY,DOMAIN_TEMPLATES,makeDefaultBlueprint} from './blueprintData'
+import {BLUEPRINT_KEY,DOMAIN_TEMPLATES,makeDefaultBlueprint,normalizeExperiment} from './blueprintData'
 
 export const PROJECTS_KEY='edge:projects:v2'
 export const PROJECTS_EVENT='edgelab:projects'
@@ -53,6 +53,7 @@ function normalizeProject(raw){
     weeks:Number.isFinite(w)&&w>=1&&w<=200?Math.round(w):base.weeks,
     dailyMins:Number.isFinite(m)&&m>=5&&m<=960?Math.round(m):base.dailyMins,
     plan:Array.isArray(raw.plan)?raw.plan.filter(x=>x&&typeof x.title==='string'&&x.title.trim()).slice(0,40):base.plan,
+    experiments:Array.isArray(raw.experiments)?raw.experiments.map(normalizeExperiment).filter(Boolean).slice(0,24):base.experiments,
     runner:{
       mode:runnerSrc.mode==='ssh'?'ssh':'local',
       localRoot:typeof runnerSrc.localRoot==='string'?runnerSrc.localRoot.slice(0,260):'',
@@ -122,10 +123,10 @@ export function useProjects(){
   const selectProject=id=>{
     if(state.projects.some(p=>p.id===id))commit({...state,activeId:id})
   }
-  const createProject=(templateId='edge-ai',customName='')=>{
+  const createProject=(templateId='edge-ai',customName='',extra={})=>{
     const tpl=DOMAIN_TEMPLATES.find(d=>d.id===templateId)
-    const name=customName.trim()||(tpl?.name||'新工科方向项目')
-    const proj=makeProject(templateId,{name})
+    const name=(customName||extra?.name||'').trim()||(tpl?.name||'新工科方向项目')
+    const proj=makeProject(templateId,{...extra,name})
     commit({projects:[proj,...state.projects],activeId:proj.id})
     return proj
   }
