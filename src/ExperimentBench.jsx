@@ -53,7 +53,7 @@ function parentPath(raw,isPosix){
   return clean.slice(0,i)
 }
 
-function ChartView({chart,onKindChange}){
+export function ChartView({chart,onKindChange}){
   const svgRef=useRef(null)
   const [hoverIdx,setHover]=useState(0)
   if(!chart)return null

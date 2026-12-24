@@ -1112,6 +1112,189 @@
 .labBenchBanner b { color: var(--text-primary); }
 .labBenchBanner > svg { color: var(--accent); }
 
+/* Project-Aware Experiment Analysis & AI Designer inside Lab */
+.labTitleRow {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.labProjSelect {
+  height: 30px;
+  padding: 2px 26px 2px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  background: var(--surface-canvas);
+  border: 1px solid var(--accent-line);
+  color: var(--text-primary);
+  max-width: 240px;
+}
+.projLabGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.9fr);
+  gap: 14px;
+  align-items: start;
+}
+.projLabLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.projLabCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.projLabCard > .row h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.projLabCard > .row > svg {
+  color: var(--accent);
+}
+.projAnalysisEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 26px 18px;
+  border-radius: 10px;
+  background: var(--surface-canvas);
+  border: 1px dashed var(--border-default);
+  color: var(--accent);
+}
+.projAnalysisEmpty b {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.projAnalysisEmpty p {
+  margin: 0;
+  max-width: 440px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--dim);
+}
+.projRunList {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.projRunItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+}
+.projRunItem.picked {
+  border-color: var(--accent-line);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-canvas));
+}
+.projRunBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.projRunBody > .row {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.projRunBody b {
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.projRunBody small {
+  font-size: 11px;
+  color: var(--dim);
+}
+.projRunPre {
+  margin: 0;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: var(--surface-base);
+  border: 1px solid var(--border-hair);
+  font: 11.5px/1.45 var(--font-mono);
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 76px;
+  overflow: hidden;
+}
+.projDiskBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-hair);
+}
+.projDiskBox > .row small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.projDiskList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.projDiskChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-canvas);
+  color: var(--text-primary);
+  font-size: 11.5px;
+}
+.projDiskChip:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.projDiskChip small {
+  color: var(--dim);
+  font-size: 10.5px;
+}
+.projLabAi {
+  padding: 0 !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: min(760px, calc(100vh - 150px));
+  position: sticky;
+  top: 12px;
+}
+.projLabSaveRow {
+  margin-top: 6px;
+  gap: 6px;
+}
+.projLabCoach {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.projLabCoach .coach.mentor {
+  height: 100%;
+}
+@media (max-width: 1080px) {
+  .projLabGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .projLabAi {
+    position: static;
+    height: 540px;
+  }
+}
+
 @media (max-width: 960px) {
   .benchBody {
     position: relative;

@@ -3,6 +3,7 @@ import {useState,useRef,useEffect,useMemo} from 'react'
 import {Activity,ArrowDownToLine,ArrowRight,Bookmark,FlaskConical,FolderOpen,RefreshCw,Sparkles,Upload} from 'lucide-react'
 import {api,Btn,cx,dateLabel,Label,Modal,range,saveDownload,Switcher,useStored} from './shared'
 import {blank,checkedForm,evaluate,changeUnit,fromFile,methods,platforms,csvTemplate,toJSON,toReport,teachingForm} from '../content/measure.mjs'
+import {normalizeChartSpec,useProjects} from './projectsStore'
 
 const num=n=>n==null?'—':String(+n.toPrecision(7))
 const delta=n=>n===0?'持平':n==null?'—':(n<0?'上升 ':'降低 ')+Math.abs(n).toFixed(2)+'%'
@@ -55,8 +56,9 @@ const legacyRecords=()=>{try{
   const items=JSON.parse(localStorage.getItem('edge:records-v1')||'[]')
   return Array.isArray(items)?items.filter(v=>v?.form&&v.at).slice(0,20):[]
 }catch{return []}}
-export default function Recorder(){
+export default function Recorder({onGoAnalysis=null}){
   const {tell,ask}=useNavigation()
+  const {active:proj,recordRun}=useProjects()
   const [form,write]=useStored('meter-v1',blank)
   const [past,setPast]=useState({items:[]}),[pending,busy]=useState(false)
   const [preview,confirm]=useState(null),[error,warn]=useState(''),upload=useRef(null)
@@ -137,6 +139,26 @@ export default function Recorder(){
         <label className="recFld"><span>同批次总时长 s</span><input aria-label="测量时长" type="number" min="0" value={form.seconds} placeholder="可选" onChange={e=>change('seconds',e.target.value)}/></label></div>
       <label className="recFld"><span>实验条件与发现</span><textarea aria-label="实验条件与发现" maxLength={1600} rows={3} value={form.memo} placeholder="记录权重、掩码、Batch、精度、预热次数、设备功耗模式和输出误差…" onChange={e=>change('memo',e.target.value)}/></label>
       <div className="row recActions"><Btn icon={Bookmark} look="primary" busy={pending} disabled={!ok} onClick={record}>保存实验</Btn>
+        <Btn data-testid="rec-send-to-project" icon={FlaskConical} look="soft" disabled={!ok} onClick={()=>{
+          const chart=normalizeChartSpec({
+            title:`${proj.name||'当前项目'} · ${form.platform} (${form.method})`,
+            kind:'bar',
+            unit:form.unit,
+            labels:['P50','P95','P99'],
+            series:[
+              {name:'基线组',values:[a.p50,a.p95,a.p99]},
+              {name:'优化组',values:[b.p50,b.p95,b.p99]}
+            ]
+          })
+          recordRun({
+            at:Date.now(),mode:'record',target:form.platform,name:`${form.platform} · ${form.method}`,
+            cmd:`measure:${form.method}`,code:0,durationMs:0,
+            stdout:`P50_base: ${a.p50}\nP50_opt: ${b.p50}\nP95_base: ${a.p95}\nP95_opt: ${b.p95}\nP99_base: ${a.p99}\nP99_opt: ${b.p99}${form.memo?'\n'+form.memo:''}`,
+            stderr:''
+          },chart)
+          tell(`已将本组实测写入项目「${proj.name}」并生成对比图！`)
+          onGoAnalysis?.()
+        }}>写入当前项目</Btn>
         <Btn icon={ArrowDownToLine} look="outline" disabled={!ok} onClick={()=>saveDownload('EdgeLab-benchmark.json',toJSON(form),'application/json')}>导出 JSON</Btn>
         <Btn icon={ArrowDownToLine} look="outline" disabled={!ok} onClick={()=>saveDownload('EdgeLab-延迟对照.md',toReport(form),'text/markdown')}>导出报告</Btn>
         <Btn icon={Sparkles} disabled={!ok} onClick={()=>ask('检查实验条件',report,{scope:'review-measurement'})}>问导师</Btn></div>

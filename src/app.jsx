@@ -39,7 +39,7 @@ import './styles/typography.css'
 import {applyTypography,loadTypography} from './typography'
 
 const Top=memo(Header)
-const LAB_TABS=new Set(['bench','cache','compare','devices','record'])
+const LAB_TABS=new Set(['bench','analysis','cache','compare','devices','record'])
 function parseHashRoute(){
   const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''))
   if(!raw)return {view:'learn',labTab:'cache'}

@@ -2,8 +2,9 @@ import {useCatalog,useNavigation,useJournalState} from './contexts'
 import {useEffect,useRef,useState} from 'react'
 import Recorder from './Recorder'
 import ExperimentBench from './ExperimentBench'
+import ProjectAnalysis from './ProjectAnalysis'
 import {isBuiltinProject,useProjects} from './projectsStore'
-import {Code2,ArrowDownToLine,Binary,Compass,Cpu,FileCode2,FlaskConical,GitCompareArrows,Info,Layers,LineChart,MemoryStick,NotebookPen,Play,RefreshCw,Server,Sparkles,Terminal} from 'lucide-react'
+import {BarChart3,Code2,ArrowDownToLine,Binary,Compass,Cpu,FileCode2,FlaskConical,GitCompareArrows,Info,Layers,LineChart,MemoryStick,NotebookPen,Play,RefreshCw,Server,Sparkles,Terminal} from 'lucide-react'
 import {api,Btn,cx,dateLabel,Label,Note,range,saveDownload,Switcher,two} from './shared'
 
 const metrics={cpu:'CPU 墙钟',events:'CUDA 事件',gpu:'GPU 墙钟'}
@@ -165,44 +166,64 @@ function Devices(){
 export default function Lab(){
   const {labTab:tab,setLabTab:set,labNote,openModal}=useNavigation()
   const {lesson,data}=useCatalog()
-  const {active:proj}=useProjects()
+  const {projects,active:proj,selectProject}=useProjects()
   const linked=data.lessons.find(x=>x.id===labNote?.id)||lesson
   const note=useRef(null)
   const [topCollapsed,setTopCollapsed]=useState(false)
+  const [showRefDemos,setShowRefDemos]=useState(false)
+  const isBuiltin=isBuiltinProject(proj)
   const bench=tab==='bench'
   const prevProjId=useRef(proj.id)
   useEffect(()=>{
     if(proj.id!==prevProjId.current){
       prevProjId.current=proj.id
-      if(!isBuiltinProject(proj))set('bench')
+      setShowRefDemos(false)
+      if(!isBuiltinProject(proj)&&(tab==='cache'||tab==='compare'))set('analysis')
     }
-  },[proj,set])
+  },[proj,tab,set])
   useEffect(()=>{
     if(!labNote||!note.current)return
     note.current.open=true
     note.current.scrollIntoView({block:'nearest'})
   },[labNote])
+
+  const effectiveTab=!isBuiltin&&!showRefDemos&&(tab==='cache'||tab==='compare')?'analysis':tab
+  const labTabs=isBuiltin||showRefDemos
+    ?[['bench','实验台',Server],['analysis','项目分析',BarChart3],['cache','缓存推演',LineChart],['compare','性能对照',GitCompareArrows],['devices','GPU 设备',Cpu],['record','记录实验',NotebookPen]]
+    :[['bench','实验台',Server],['analysis','实验分析与对比',BarChart3],['devices','GPU 设备',Cpu],['record','记录实验',NotebookPen]]
+
   return <div data-testid="lab-page" className={cx('labPage pageScroll scroll',bench&&'benchFullPage')}>
     <div data-testid="page-wrap" className={cx('pageWrap',bench&&'benchFullWrap')}>
       {!(bench&&topCollapsed)&&<header data-testid="page-title" className={cx('pageTitle',bench&&'benchCompactHeader')}>
         <div>
-          {!bench&&<span className="kicker"><FlaskConical size={15}/>EDGELAB / WORKBENCH &amp; PERFORMANCE</span>}
-          <h1>{bench?`${proj.name||'多项目'} · 实验台`:'多项目实验台与性能分析'}</h1>
+          {!bench&&<span className="kicker"><FlaskConical size={15}/>{isBuiltin?'EDGELAB / WORKBENCH & PERFORMANCE':`${proj.field||'RESEARCH LAB'} / ${proj.name||'PROJECT'}`}</span>}
+          <div className="row labTitleRow">
+            <h1>{bench?`${proj.name||'多项目'} · 实验台`:(isBuiltin?'多项目实验台与性能分析':`${proj.name||'项目'} · 实验分析与记录`)}</h1>
+            {projects.length>1&&<select data-testid="lab-project-select" className="labProjSelect" aria-label="切换实验室当前项目" value={proj.id} onChange={e=>selectProject(e.target.value)}>
+              {projects.map(p=><option key={p.id} value={p.id}>{p.name||'未命名项目'}</option>)}
+            </select>}
+          </div>
         </div>
-        <div data-testid="page-tabs" className="pageTabs">{[['bench','实验台',Server],['cache','缓存推演',LineChart],['compare','性能对照',GitCompareArrows],['devices','GPU 设备',Cpu],['record','记录实验',NotebookPen]].map(([id,t,I])=><button key={id} className={cx(tab===id&&'active')} onClick={()=>set(id)}><I size={16}/>{t}</button>)}</div>
+        <div data-testid="page-tabs" className="pageTabs">{labTabs.map(([id,t,I])=><button key={id} className={cx(effectiveTab===id&&'active')} onClick={()=>set(id)}><I size={16}/>{t}</button>)}</div>
       </header>}
-      {!bench&&<div className="labBenchBanner">
+      {!bench&&effectiveTab!=='analysis'&&<div className="labBenchBanner">
         <Server size={16}/>
-        <span><b>多项目实验台：</b>全屏类 VS Code 工作台，支持添加任意 SSH 服务器（密钥/密码）、完整懒加载文件树、在线编辑、终端跑实验与 Codex / Gemini 报告可视化。</span>
+        <span><b>多项目实验台：</b>全屏类 VS Code 工作台，支持本机/远程 SSH、在线编辑、实时终端、选择实验记录与 AI 重构设计。</span>
         <div className="push"/>
+        <Btn size={12} className="mini" icon={BarChart3} look="outline" onClick={()=>set('analysis')}>项目实验分析</Btn>
         <Btn size={12} className="mini" icon={Compass} look="outline" onClick={()=>openModal('blueprint')}>新建方向 / 计划</Btn>
         <Btn size={12} className="mini" icon={Server} look="primary" onClick={()=>set('bench')}>进入实验台</Btn>
       </div>}
-      {!bench&&<details className="labNote" data-testid="lab-note" key={linked.id} ref={note}>
+      {!bench&&isBuiltin&&<details className="labNote" data-testid="lab-note" key={linked.id} ref={note}>
         <summary>实验笔记 · {linked.title}</summary>
         <Note label="实验笔记" id={'lab:'+linked.id} meta={{title:linked.title}} placeholder="写下实验条件、观察和仍待验证的猜测。本课笔记会同步关联。"/>
       </details>}
-      {bench?<ExperimentBench topCollapsed={topCollapsed} onToggleTop={()=>setTopCollapsed(v=>!v)}/>:tab==='cache'?<CacheLab/>:tab==='compare'?<CompareLab/>:tab==='devices'?<Devices/>:<Recorder/>}
+      {bench?<ExperimentBench topCollapsed={topCollapsed} onToggleTop={()=>setTopCollapsed(v=>!v)}/>
+        :effectiveTab==='analysis'?<ProjectAnalysis onGoBench={()=>set('bench')} onOpenRef={!isBuiltin?()=>{setShowRefDemos(true);set('cache')}:null}/>
+        :effectiveTab==='cache'?<CacheLab/>
+        :effectiveTab==='compare'?<CompareLab/>
+        :effectiveTab==='devices'?<Devices/>
+        :<Recorder onGoAnalysis={()=>set('analysis')}/>}
     </div>
   </div>
 }
