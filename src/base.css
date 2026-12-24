@@ -85,7 +85,7 @@ main,.view{width:100%;height:100%;min-height:0;min-width:0;overflow:hidden;posit
 .modalBody{padding:21px 24px 23px}
 .modalBody>p{font-size:14px}
 .modalBody>p+p{margin-top:14px}
-.toast{position:fixed;z-index:8000;display:flex;align-items:center;gap:10px;max-width:min(470px,96vw);bottom:27px;left:50%;translate:-50%;padding:10px 16px;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:8px;color:var(--accent);box-shadow:0 9px 28px #06090f44;animation:rise .18s ease;font-size:13px;line-height:1.5;cursor:pointer}
+.toast{position:fixed;z-index:8000;display:flex;align-items:center;gap:10px;max-width:min(470px,96vw);bottom:27px;left:50%;translate:-50%;padding:10px 16px;background:color-mix(in srgb,var(--accent) 12%,var(--surface-elevated));border:1px solid var(--accent-line);border-radius:8px;color:var(--accent);box-shadow:var(--shadow-md);animation:rise .18s ease;font-size:13px;line-height:1.5;cursor:pointer}
 .toast.warn{color:var(--warning);background:var(--surface-hover);border-color:var(--warning-line)}
 .toast svg:last-child{margin-left:8px;color:var(--dim)}
 .toggle{flex:none;display:flex;width:36px;height:21px;border-radius:12px;background:var(--border-strong);padding:3px}

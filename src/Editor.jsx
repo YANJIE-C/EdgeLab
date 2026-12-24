@@ -10,6 +10,7 @@ import 'monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js'
 import 'monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution.js'
 import {useEffect,useLayoutEffect,useRef} from 'react'
 import {useLatest} from './shared'
+import {loadTypography,resolveStacks,TYPO_EVENT} from './typography'
 
 self.MonacoEnvironment={getWorker:()=>new Worker('/editor.worker.js')}
 // Monaco themes are global. Read the same palette as the trace and switch it
@@ -51,8 +52,11 @@ export default function Editor(props){
   const {value,filename,font=15,wrap=true,readOnly=false,markers=[],highlight,handle,language='cpp',ariaLabel}=props
   useLayoutEffect(()=>{
     const model=m.editor.createModel(value,language,m.Uri.file('/edgelab/'+(++index)+'/'+filename))
+    const typo=loadTypography()
+    const {codeStack}=resolveStacks(typo)
     const e=m.editor.create(container.current,{
-      model,theme:applyPalette(),fontFamily:getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim(),
+      model,theme:applyPalette(),fontFamily:codeStack||getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim(),
+      fontWeight:String(typo.codeWeight||400),
       fontSize:font,lineHeight:Math.round(font*1.74),fontLigatures:false,tabSize:4,insertSpaces:true,
       // Disposing Monaco 0.52 while its 50 ms word scan is pending can reject an orphaned promise.
       // Keep selected-text highlighting and skip this background scan for fast-changing files.
@@ -94,6 +98,15 @@ export default function Editor(props){
     }
   },[value])
   useEffect(()=>editor.current?.updateOptions({fontSize:font,lineHeight:Math.round(font*1.74),wordWrap:wrap?'on':'off'}),[font,wrap])
+  useEffect(()=>{
+    const onTypo=ev=>{
+      const cfg=ev.detail||loadTypography()
+      const {codeStack}=resolveStacks(cfg)
+      editor.current?.updateOptions({fontFamily:codeStack,fontWeight:String(cfg.codeWeight||400)})
+    }
+    window.addEventListener(TYPO_EVENT,onTypo)
+    return()=>window.removeEventListener(TYPO_EVENT,onTypo)
+  },[])
   useEffect(()=>{
     const model=editor.current?.getModel()
     if(!model)return

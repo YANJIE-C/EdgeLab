@@ -1,0 +1,470 @@
+/* ==========================================================================
+   Global Typography System (Font Family, Scale, Weight)
+   Default settings keep 100% pixel-identical layout dimensions.
+   Customizations propagate cleanly across all six workspaces, modals, and code.
+   ========================================================================== */
+
+:root {
+  --text-scale: 1;
+  --ui-weight: 400;
+  --ui-strong-weight: 600;
+  --code-weight: 400;
+  --trans-font: var(--font-song);
+}
+
+/* Paper translation surfaces stay in Songti by default unless user opts in */
+.translationResult p,
+.floatTransBody,
+.transRecent > button span {
+  font-family: var(--trans-font);
+}
+
+/* Allow synthetic weight rendering for legacy single-weight Windows CJK fonts */
+:root[data-typo-synth="1"] {
+  font-synthesis: weight;
+}
+
+/* Apply chosen font family to surfaces that previously hardcoded system fonts */
+:root[data-typo-custom="1"] {
+  font-family: var(--font-sans);
+}
+:root[data-typo-custom="1"] .indexedWrap article,
+:root[data-typo-custom="1"] .brand {
+  font-family: var(--font-sans);
+}
+
+/* Global UI & reading font weight */
+:root[data-typo-weight] {
+  font-weight: var(--ui-weight);
+}
+:root[data-typo-weight] :is(
+  body, p, li, dd, td,
+  .theory .task p, .theory .guideIntro p, .engineering p, .transferPage p, .rationale p,
+  .concept, .freeTheory p,
+  .choiceTable td, .choiceTable caption, .engineering .choiceTable tbody th,
+  .courseRail .unitName, .courseRail .courseItem, .phaseList button,
+  .theory .cppTabs button:not([aria-pressed="true"]),
+  .sourceCompare p, .walkBody p, .readNotes p, .interviewContent p, .labPanel p,
+  .whyLine p, .labExplain p, .benchmark p, .scopeFootnote,
+  .libraryDesk .paperRow h4, .paperRow h4, .inspectorBlock > p, .inspectAbstract,
+  .annotationQuote, .annotationCard p, .translationResult p, .floatTransBody, .transRecent > button span,
+  .mentor .rich, .coach p, .hintList p, .terminal p, .verdict p, .detailCase,
+  .rubricItem, .roleInfo p, .checkRubric p, .dailySteps button em, .hubResults small,
+  .fileIntro > p, .fileStartLower p, .consoleContent p, .indexedWrap article,
+  .settingsRows > div, .keyList > div, .modalBody > p, .notice,
+  .smartViews > button, .folderTarget, .sourceRail button, .questionList button
+) {
+  font-weight: var(--ui-weight);
+}
+
+/* Maintain clear visual hierarchy between body text and headings/bold emphasis */
+:root[data-typo-weight] :is(
+  h1, h2, h3, h4, b, strong,
+  .unit.open .unitName,
+  .theory .cppTabs button[aria-pressed="true"],
+  .choiceTable th,
+  .output .tabRow .active,
+  .assistDock .tabRow .active,
+  .task .briefToggle,
+  .dailySteps button b
+) {
+  font-weight: var(--ui-strong-weight);
+}
+
+/* Smooth optical thickening for 450/500 on single-weight Windows CJK fonts (SimSun/YaHei/KaiTi/FangSong) */
+:root[data-typo-synth-mid="450"] :is(
+  .theory p, .theory li, .theory td, .theory th, .courseRail .courseItem, .courseRail .unitName,
+  .walkBody p, .labPanel p, .whyLine p, .inspectorBlock > p, .inspectAbstract,
+  .translationResult p, .floatTransBody, .mentor .rich, .interviewContent p, .rubricItem,
+  .libraryDesk .paperRow h4, .indexedWrap article
+) {
+  text-shadow: 0 0 0.22px currentColor;
+}
+:root[data-typo-synth-mid="500"] :is(
+  .theory p, .theory li, .theory td, .theory th, .courseRail .courseItem, .courseRail .unitName,
+  .walkBody p, .labPanel p, .whyLine p, .inspectorBlock > p, .inspectAbstract,
+  .translationResult p, .floatTransBody, .mentor .rich, .interviewContent p, .rubricItem,
+  .libraryDesk .paperRow h4, .indexedWrap article
+) {
+  text-shadow: 0 0 0.34px currentColor;
+}
+
+/* Code & monospace weight across inline code, traces, tables, and output logs */
+:root[data-typo-code-weight] :is(
+  pre, code, .mono,
+  .caseTable td, .sourceLine code, .traceCode code,
+  .diagnosticList button span, .benchmark td, .metricsTable td,
+  .consoleContent pre, .choiceTable td:first-child code
+) {
+  font-weight: var(--code-weight);
+}
+
+/* Global reading & content scale (only active when user scales away from 100%)
+   Preserves fixed shell chrome (48px rail, 40px topbar, 38px editor head, 40px action bar, 36px tab strip). */
+:root[data-typo-scaled="1"] .theory .lessonTitle h1 {
+  font-size: calc(clamp(19px, 4.25cqw, 23px) * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .theory .task p, .theory .guideIntro p, .engineering p, .transferPage p, .rationale p,
+  .concept, .freeTheory p, .guideExperiment legend,
+  .walkBody p, .readNotes p, .interviewContent p, .labPanel p,
+  .fileIntro > p, .fileQuick > button, .modalBody > p
+) {
+  font-size: calc(14px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .guideIntro h3, .engineering .guideIntro h3
+) {
+  font-size: calc(16px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .engineering .guideTopic h3, .task .briefHead h3, .task .briefToggle,
+  .whyLine h4, .selfTest h4, .goLink, .dailySteps button b, .hubResults b
+) {
+  font-size: calc(14px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .guideExperiment h3, .sourceCompare h3, .verdictTitle, .assistDock .syntaxResults section > code
+) {
+  font-size: calc(15px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .choiceTable, .choiceTable td, .choiceTable th, .choiceTable td:first-child code,
+  .engineering .choiceTable caption, .commonTrap b, .guideCheck b, .guideOutcome,
+  .transferPage ol, .theory .guideExperiment pre, .predictOptions button code, .guideOutcome code,
+  .caseTable, .caseTable td, .verdict, .verdict p, .hintList p, .hintList > div b,
+  .terminal, .terminal p, .detailCase, .detailCase .codeMeaning, .diagnosticList button span,
+  .sourceCompare p, .relatedEntry p, .assistDock .syntaxResults section,
+  .coach p, .mentor .rich, .mentor .suggestions button, .mentor .composerBox textarea:not(.monaco-editor *),
+  .noteBox textarea:not(.monaco-editor *), .shapeBlock, .selfTest .answer,
+  .whyLine p, .labExplain p, .benchmark p, .benchmark td, .benchmark th, .benchmark th button,
+  .byteEstimate, .scopeFootnote, .metricsTable th, .metricsTable td, .savedRun,
+  .libraryDesk .paperRow h4, .paperRow h4, .inspectorBlock, .inspectorBlock > p, .inspectAbstract,
+  .annotationQuote, .annotationCard p, .quoteText p, .inspectNotes p, .transSource textarea:not(.monaco-editor *),
+  .roleInfo p, .checkRubric p, .rubricItem, .guideTip,
+  .fileStartLower p, .consoleContent p, .consoleContent pre,
+  .settingsRows > div, .keyList > div, .dailySteps button em, .notice
+) {
+  font-size: calc(13.5px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .translationResult p, .floatTransBody, .questionCard .noteBox textarea:not(.monaco-editor *)
+) {
+  font-size: calc(15px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] .indexedWrap article {
+  font-size: calc(14.5px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .engineering .tableNote, .memoryLegend, .authorColumn, .yearColumn,
+  .infoTable, .infoTable > *, .settingsRows small, .footSmall, .hubResults small,
+  .transRecent > button span, .caseTable th, .output .testInfo, .phaseList h3, .phaseList button
+) {
+  font-size: calc(12.5px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .courseRail .unitName, .courseRail .courseItem, .sourceRail button,
+  .questionList button, .smartViews > button, .vaultTrash, .treeSection > button:first-child,
+  .folderTarget, .fileTree .codeRoot, .nodeKey .folderIcon + span, .nodeKey span:nth-child(3)
+) {
+  font-size: calc(13px * var(--text-scale));
+}
+:root[data-typo-scaled="1"] :is(
+  .courseRail .unitName, .courseRail .courseItem, .sourceRail button,
+  .questionList button, .smartViews > button, .vaultTrash, .folderLine, .caseTable td
+) {
+  height: auto;
+  min-height: 34px;
+  padding-block: 5px;
+}
+:root[data-typo-scaled="1"] .theory .cppTabs button {
+  font-size: calc(13px * min(var(--text-scale), 1.12));
+}
+:root[data-typo-scaled="1"] :is(.pageTitle h1, .labPanel h2, .walkTitle h2, .inspectPage h2, .questionCard h1) {
+  font-size: calc(21px * min(var(--text-scale), 1.16));
+}
+
+/* ==========================================================================
+   Activity Bar Aa Trigger & Non-Blocking Live Typography Popover
+   ========================================================================== */
+.typoTool {
+  position: relative;
+  font: 600 13.5px/1 var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.typoTool.active,
+.typoTool[aria-expanded="true"] {
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.typoTool i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  right: 4px;
+  top: 5px;
+}
+
+.typoPopover {
+  position: fixed;
+  left: calc(var(--activity-w) + 10px);
+  bottom: 14px;
+  width: 344px;
+  max-width: calc(100vw - var(--activity-w) - 22px);
+  max-height: min(640px, calc(100vh - var(--topbar-h) - 24px));
+  z-index: 4200;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: rise 0.15s ease-out;
+}
+.typoPopHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-rail);
+  color: var(--accent);
+  flex: none;
+}
+.typoPopHead b {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.typoPopHead .btn.square {
+  width: 26px;
+  height: 26px;
+  color: var(--dim);
+}
+.typoPopBody {
+  padding: 12px 14px 13px;
+}
+
+/* Shared TypographyControls inside both Popover and Settings Modal */
+.typoControls {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.typoPresets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.typoPresets button {
+  height: 29px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-canvas);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.typoPresets button:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.typoPresets button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.typoPreview {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+}
+.typoPreviewTitle {
+  font-size: calc(13.5px * min(var(--text-scale), 1.15));
+  font-weight: var(--ui-strong-weight);
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+.typoPreview p {
+  font-size: calc(13px * min(var(--text-scale), 1.15));
+  font-weight: var(--ui-weight);
+  line-height: 1.68;
+  color: var(--text-body);
+}
+
+.typoGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-hair);
+}
+.typoField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.typoLabel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.typoLabel b {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.typoLabel small {
+  font-size: 11px;
+  color: var(--dim);
+}
+.typoReadout {
+  font: 500 11.5px var(--mono);
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.typoField select,
+.typoField input[type="text"] {
+  width: 100%;
+  font-size: 12.5px;
+  padding: 6px 9px;
+  background: var(--surface-canvas);
+}
+
+.typoRangeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.typoRangeRow input[type="range"] {
+  flex: 1;
+}
+
+.typoSeg {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  background: var(--surface-rail);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+}
+.typoSeg.cols3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.typoSeg button {
+  height: 26px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.typoSeg button:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+.typoSeg button.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  font-weight: 600;
+}
+
+.typoSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 10px;
+  align-items: end;
+}
+.typoSplit input[type="range"] {
+  width: 100%;
+  margin: 5px 0 3px;
+}
+
+.typoSwitchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-hair);
+}
+.typoSwitchRow > span {
+  flex: 1;
+  min-width: 0;
+}
+.typoSwitchRow b {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.typoSwitchRow small {
+  display: block;
+  font-size: 11px;
+  color: var(--dim);
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+.typoFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hair);
+}
+.typoFoot small {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+/* Embedded typography block inside Settings Modal */
+.settingsRows > .typoSettingsBlock {
+  display: block;
+  padding: 14px 0;
+}
+.typoSettingsHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  color: var(--accent);
+}
+.typoSettingsHead b {
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+.typoSettingsHead small {
+  margin: 0 0 0 auto;
+  display: inline;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+
+@media (max-width: 819px) {
+  .typoPopover {
+    left: 10px;
+    right: 10px;
+    bottom: 58px;
+    width: auto;
+    max-width: none;
+  }
+}

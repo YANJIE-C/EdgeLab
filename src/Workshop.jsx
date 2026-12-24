@@ -1,15 +1,15 @@
 import {useCatalog,useNavigation,usePracticeState,useJournalState} from './contexts'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,Check,FlaskConical,GraduationCap,Plus,RefreshCw,ShieldCheck,Sparkles,Upload} from 'lucide-react'
+import {ArrowLeft,Check,Compass,FlaskConical,GraduationCap,Plus,RefreshCw,ShieldCheck,Sparkles,Upload} from 'lucide-react'
 import {api,Btn,Busy,CopyButton,cx,fmt,Label,Modal,Switcher,two} from './shared'
 import {jobs} from './interviewBank'
 
-export default function Workshop({close,initialProject}){
+export default function Workshop({close,initialProject,initialMode}){
   const {data,stats,lesson,rec,refresh}=useCatalog()
-  const {goLesson,tell,material,setMaterial}=useNavigation()
+  const {goLesson,openModal,tell,material,setMaterial}=useNavigation()
   const {work}=usePracticeState()
   const {settings}=useJournalState()
-  const [mode,change]=useState(initialProject?'project':material?'codex':'local'),[preview,set]=useState(null),[sending,busy]=useState(''),[error,warn]=useState('')
+  const [mode,change]=useState(initialProject?'project':initialMode||(material?'codex':'local')),[preview,set]=useState(null),[sending,busy]=useState(''),[error,warn]=useState('')
   const [file,text]=useState(''),[fileName,setName]=useState(''),picker=useRef(null),stop=useRef(null)
   const job=jobs.find(j=>j.id===settings.track)||jobs[0]
   const target=rec.undone[0]||rec.decisions[0]||rec.due[0]||rec.weak[0]||(lesson.unit>=0?lesson:rec.next)
@@ -52,7 +52,7 @@ export default function Workshop({close,initialProject}){
   const blocked=mode==='local'||mode==='project'?list.find(l=>l.id===id)?.installed:mode==='import'?!file.trim():!data.system.codex||!topic.trim()
   return <Modal icon={GraduationCap} title="给自己加一课" onClose={close} width="660px" lock={sending==='accept'} foot={
     preview?<><Btn icon={ArrowLeft} disabled={!!sending} onClick={()=>{set(null);warn('')}}>返回编辑</Btn><div className="push"/><Btn icon={Plus} look="primary" busy={!!sending} onClick={accept}>加入课程并练习</Btn></>:
-    sending?<><Btn onClick={abort}>取消等待</Btn></>:<><Btn icon={RefreshCw} onClick={()=>refresh()}>刷新本机课程</Btn><div className="push"/><Btn icon={mode==='codex'?Sparkles:FlaskConical} disabled={blocked} look="primary" onClick={create}>{mode==='codex'?'发送给 Codex 并核验':'核验并预览'}</Btn></>}>
+    sending?<><Btn onClick={abort}>取消等待</Btn></>:<><Btn icon={RefreshCw} onClick={()=>refresh()}>刷新本机课程</Btn><Btn icon={Compass} onClick={()=>openModal('blueprint')}>方向与计划</Btn><div className="push"/><Btn icon={mode==='codex'?Sparkles:FlaskConical} disabled={blocked} look="primary" onClick={create}>{mode==='codex'?'发送给 Codex 并核验':'核验并预览'}</Btn></>}>
     {preview?<div className="lessonPreview">
       <div className="row"><Label>验证完成</Label><span className="dim">C++17 · 仅本地练习</span></div>
       <h2>{preview.title}</h2>

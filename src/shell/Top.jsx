@@ -1,8 +1,11 @@
+import {useEffect,useRef,useState} from 'react'
 import {useCatalog,useJournalState,useNavigation} from '../contexts'
-import {BarChart3,CalendarCheck2,Search,CheckCheck,CircleAlert,HardDrive,Keyboard,Plus,LoaderCircle,Save,Settings,Sun,Moon,PanelLeft,ChevronRight,ChevronLeft,Sparkles} from 'lucide-react'
+import {BarChart3,CalendarCheck2,Compass,Search,CheckCheck,CircleAlert,HardDrive,Keyboard,Plus,LoaderCircle,Save,Settings,Sun,Moon,PanelLeft,ChevronRight,ChevronLeft,Sparkles} from 'lucide-react'
 import {WorkbenchIcon,KernelIcon,LabIcon,PapersIcon,InterviewIcon,FilesIcon} from './Icons'
 import {Btn,cx,Mark,two} from '../shared'
 import {trackId} from '../tracks'
+import TypographyPopover from '../TypographyPopover'
+import {useTypography} from '../typography'
 
 // Preserve the original Alt+1…6 order, including Interview on 5 and Files on 6.
 export const views=[['learn','实训台',WorkbenchIcon],['source','源码精读',KernelIcon],['lab','实验室',LabIcon],['papers','论文库',PapersIcon],['interview','面试训练',InterviewIcon],['files','代码库',FilesIcon]]
@@ -46,9 +49,13 @@ function ContextPath({review}){
 }
 
 export default function Top({syncState,conflict,flushCode,review}){
-  const {view,go,openModal,tell,fileSync,fileState,theme,switchTheme,assist,toggleAssist}=useNavigation()
+  const {view,go,modal,openModal,tell,fileSync,fileState,theme,switchTheme,assist,toggleAssist}=useNavigation()
   const {journal}=useJournalState()
   const {rec,data}=useCatalog()
+  const {isCustom}=useTypography()
+  const [typoOpen,setTypoOpen]=useState(false)
+  const typoBtn=useRef(null)
+  useEffect(()=>{if(modal)setTypoOpen(false)},[modal])
   const state=view==='files'&&fileState!=='ready'?fileState:['error','conflict'].includes(syncState)?syncState:journal.status==='saved'?syncState:journal.status
   const [Icon,label]=status[state]
   const sync=async()=>{
@@ -66,12 +73,15 @@ export default function Top({syncState,conflict,flushCode,review}){
         className={cx(k===view&&'active')} onClick={()=>go(k)} aria-current={k===view?'page':undefined}>
         <I size={19}/><span>{label}</span></button>)}</nav>
       <div className="activityTools">
+        <button data-testid="open-blueprint" aria-label="研究方向与构建计划" title="研究方向与构建计划 · 接入 Codex / Gemini" onClick={()=>openModal('blueprint')}><Compass size={18}/></button>
         <button className="growthTool" aria-label="学习进度" title="复习与错题" onClick={()=>openModal('growth')}><BarChart3 size={18}/>{due>0&&<i/>}</button>
+        <button ref={typoBtn} data-testid="typography-toggle" className={cx('typoTool',typoOpen&&'active')} aria-label="全局字体与粗细" aria-expanded={typoOpen} title="全局字体、字号与粗细" onClick={()=>setTypoOpen(v=>!v)}>Aa{isCustom&&<i/>}</button>
         <Btn icon={theme==='light'?Moon:Sun} title={theme==='light'?'切换深色模式':'切换浅色模式'} onClick={switchTheme} size={18}/>
         <Btn icon={Keyboard} title="快捷键与使用说明" size={18} onClick={()=>openModal('help')}/>
         <Btn data-testid="desktop-settings" icon={Settings} title="个性化设置" size={18} onClick={()=>openModal('settings')}/>
       </div>
     </div>
+    <TypographyPopover open={typoOpen} onClose={()=>setTypoOpen(false)} anchorRef={typoBtn}/>
     <ContextPath review={review}/>
     <Btn icon={Search} size={15} data-testid="search-open" className="quickFind" aria-label="打开全局搜索" title="搜索课程、语法、源码、文件、论文和笔记 (Ctrl+K)" onClick={()=>openModal('search')}>
       <span>{data.system.teamPreview?'协作预览 · 搜索学习内容…':'搜索课程、语法、源码、论文…'}</span><kbd>Ctrl K</kbd>

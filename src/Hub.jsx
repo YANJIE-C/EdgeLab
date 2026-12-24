@@ -26,7 +26,7 @@ function catalog(ctx,items){
   const interviews=cardsFor(data.lessons).map(c=>({kind:'interview',id:c.id,title:c.title,hint:'90 秒口述',extra:c.q}))
   const papers=items.map(item=>({kind:'paper',id:item.key,title:item.title,hint:item.venue||item.authors||'文献',extra:[item.authors,item.date,item.doi,...item.tags].join(' '),item,pdf:item.pdfs[0]}))
   const tools=[['devices','检查显卡状态','RTX 3060 4090 4070 SUPER L20'],['record','导入实验数据','CSV JSON P50 P95 P99 Jetson 树莓派'],['cache','对照缓存开关','缓存样例'],['compare','比较部署性能','显存 延迟']].map(([id,title,hint])=>({kind:'lab',id,title,hint}))
-  for(const [id,title,hint] of [['skills','6 维岗位能力图谱','学习计划 成长中心 能力训练'],['today','今日训练','错题清零 新课推进 面试突击'],['growth','复习与错题','导出学习记录'],['workshop','给自己加一课','项目实战 导入新题'],['history','查看代码历史','恢复旧版'],['syntax','C++ 语法速查','读代码 指针 const 类型'],['start-cpp','C++ 起点小测','回炉 自测 找到薄弱点']])tools.push({kind:'tools',id,title,hint})
+  for(const [id,title,hint] of [['blueprint','研究方向与构建计划','多工科适配 接入 Codex Gemini 定制计划与题库'],['skills','6 维岗位能力图谱','学习计划 成长中心 能力训练'],['today','今日训练','错题清零 新课推进 面试突击'],['growth','复习与错题','导出学习记录'],['workshop','给自己加一课','项目实战 导入新题'],['history','查看代码历史','恢复旧版'],['syntax','C++ 语法速查','读代码 指针 const 类型'],['start-cpp','C++ 起点小测','回炉 自测 找到薄弱点']])tools.push({kind:'tools',id,title,hint})
   const syntax=special.map(([key,code,why],i)=>({kind:'syntax',id:'term-'+i,title:code,hint:why,extra:key,query:code}))
   const annotations=[]
   for(const [key,body] of Object.entries(notes)){

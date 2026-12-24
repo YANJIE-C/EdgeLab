@@ -159,7 +159,40 @@ try{
   await p.getByRole('button',{name:'回原题'}).click()
   await el('pass-practice').waitFor()
   assert.match(await el('task-brief').innerText(),/保留 void、delta 和函数体/)
+  // Global typography system: live Aa popover, font/scale/weight application, persistence, and reset
+  await el('typography-toggle').click()
+  await el('typography-popover').waitFor()
+  await el('typo-ui-font').selectOption('noto-serif')
+  await el('typo-weight-600').click()
+  await el('typo-ui-scale').fill('115')
+  await el('typo-ui-scale').dispatchEvent('input')
+  const typoApplied=await p.evaluate(()=>({
+    custom:globalThis.document.documentElement.dataset.typoCustom,
+    scaled:globalThis.document.documentElement.dataset.typoScaled,
+    weight:globalThis.document.documentElement.dataset.typoWeight,
+    font:globalThis.getComputedStyle(globalThis.document.body).fontFamily
+  }))
+  assert.equal(typoApplied.custom,'1')
+  assert.equal(typoApplied.scaled,'1')
+  assert.equal(typoApplied.weight,'600')
+  assert.match(typoApplied.font,/Noto Serif SC/i)
+  await el('typo-reset').click()
+  const typoReset=await p.evaluate(()=>globalThis.document.documentElement.dataset.typoCustom||'')
+  assert.equal(typoReset,'')
+  await press('Escape')
+  await el('typography-popover').waitFor({state:'hidden'})
+  // Multi-domain research blueprint planner + local Codex/Gemini prompt handoff (no network sends)
+  await el('open-blueprint').click()
+  await el('blueprint-studio').waitFor()
+  await el('bp-tpl-robotics-slam').click()
+  assert.match(await el('bp-name').inputValue(),/SLAM/)
+  await el('bp-task-lesson').click()
+  const composer=el('blueprint-studio').locator('textarea[aria-label^="向 "]')
+  await composer.waitFor()
+  assert.match(await composer.inputValue(),/JSON/)
+  await press('Escape')
+  await el('blueprint-studio').waitFor({state:'hidden'})
   assert.deepEqual(block,[])
   assert.deepEqual(issues,[])
-  console.log('Studio | dimensions, fixed brief, hotkeys, 17 drawer widths, three phase entries, linked notes, inline sandbox and preserved recall OK')
+  console.log('Studio | dimensions, fixed brief, hotkeys, 17 drawer widths, three phase entries, linked notes, inline sandbox, preserved recall, global typography and blueprint planner OK')
 }catch(e){await snap('studio-error');throw e}finally{await close()}
