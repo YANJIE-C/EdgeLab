@@ -189,11 +189,12 @@ export function loadBlueprint(){
     const parsed=JSON.parse(raw)
     if(!parsed||typeof parsed!=='object')return makeDefaultBlueprint('edge-ai')
     const base=makeDefaultBlueprint(parsed.templateId||'edge-ai')
+    const w=Number(parsed.weeks),m=Number(parsed.dailyMins)
     return {
       ...base,
       ...parsed,
-      weeks:WEEKS_OPTIONS.includes(Number(parsed.weeks))?Number(parsed.weeks):base.weeks,
-      dailyMins:DAILY_OPTIONS.includes(Number(parsed.dailyMins))?Number(parsed.dailyMins):base.dailyMins,
+      weeks:Number.isFinite(w)&&w>=1&&w<=200?Math.round(w):base.weeks,
+      dailyMins:Number.isFinite(m)&&m>=5&&m<=960?Math.round(m):base.dailyMins,
       plan:Array.isArray(parsed.plan)?parsed.plan.filter(x=>x&&typeof x.title==='string'&&x.title.trim()).slice(0,40):base.plan
     }
   }catch{

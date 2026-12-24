@@ -1,13 +1,11 @@
 import {spawn,execFile} from 'node:child_process'
-import {existsSync,lstatSync,mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
+import {existsSync,lstatSync,statSync,mkdirSync,readdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {dirname,extname,join,resolve,sep} from 'node:path'
-import {childEnv,practice,shell as pwsh} from './paths.mjs'
+import {childEnv,practice,root as repoRoot,shell as pwsh} from './paths.mjs'
 
-const SKIP_DIRS=new Set(['.git','node_modules','__pycache__','.venv','venv','.mypy_cache','.pytest_cache','.cache','dist','build','.next'])
 const MAX_BYTES=512*1024
-const MAX_ENTRIES=420
-const MAX_DEPTH=4
+const MAX_DIR_ITEMS=1500
 const MAX_OUTPUT=256*1024
 
 function findSsh(){
@@ -37,7 +35,14 @@ function assertEnabled(){
 
 function validateHost(host){
   const clean=String(host||'').trim()
-  if(!clean||!/^[a-zA-Z0-9][a-zA-Z0-9._@:-]{0,119}$/.test(clean))throw Error('请输入合法的 SSH 主机别名或 user@host，例如 lab-4090 或 ubuntu@10.0.0.8。')
+  if(!clean||!/^[a-zA-Z0-9][a-zA-Z0-9._@:\-\[\]]{0,119}$/.test(clean))throw Error('请输入合法的 SSH 主机地址、IP 或别名，例如 192.168.1.10 或 lab-l20。')
+  return clean
+}
+
+function validateUser(user){
+  const clean=String(user||'').trim()
+  if(!clean)return ''
+  if(!/^[a-zA-Z0-9._-]{1,64}$/.test(clean))throw Error('SSH 用户名包含非法字符。')
   return clean
 }
 
@@ -55,7 +60,7 @@ function validateRel(rel,allowEmpty=false){
   }
   const clean=String(rel).replaceAll('\\','/').replace(/^\/+|\/+$/g,'')
   if(!clean&&allowEmpty)return ''
-  if(!clean||clean.length>320||clean.includes('\0')||clean.includes('\n')||clean.includes('\r'))throw Error('文件路径无效。')
+  if(!clean||clean.length>400||clean.includes('\0')||clean.includes('\n')||clean.includes('\r'))throw Error('文件路径无效。')
   const parts=clean.split('/')
   if(parts.some(p=>!p||p==='.'||p==='..'))throw Error('不允许越界路径（..）。')
   return clean
@@ -63,7 +68,7 @@ function validateRel(rel,allowEmpty=false){
 
 function validateRemoteRoot(raw){
   const clean=String(raw||'~').trim()||'~'
-  if(clean.length>260||/[\0\r\n]/.test(clean))throw Error('远程目录路径无效。')
+  if(clean.length>320||/[\0\r\n]/.test(clean))throw Error('远程目录路径无效。')
   return clean
 }
 
@@ -77,8 +82,8 @@ function resolveLocalRoot(raw){
   const input=String(raw||'').trim()
   const target=input?resolve(input):defaultLocalRoot()
   if(!existsSync(target))throw Error('本机目录不存在，请检查路径后重试。')
-  const st=lstatSync(target)
-  if(!st.isDirectory()||st.isSymbolicLink())throw Error('请选择有效的本机普通文件夹。')
+  const st=statSync(target)
+  if(!st.isDirectory())throw Error('请选择有效的本机文件夹。')
   return target
 }
 
@@ -89,8 +94,8 @@ function resolveLocalTarget(rootDir,rel,mustExist=true){
   if(full!==rootDir&&!full.startsWith(prefix))throw Error('文件路径超出所选工作目录。')
   if(mustExist){
     if(!existsSync(full))throw Error('目标文件不存在，请刷新文件树。')
-    const st=lstatSync(full)
-    if(st.isSymbolicLink()||!st.isFile())throw Error('仅支持读取普通文本文件。')
+    const st=statSync(full)
+    if(!st.isFile())throw Error('仅支持读取普通文本文件。')
   }
   return {full,clean}
 }
@@ -119,26 +124,76 @@ export function listHosts(){
   }
 }
 
-function sshBaseArgs(host,port){
-  return [
-    '-o','BatchMode=yes',
-    '-o','ConnectTimeout=10',
-    '-o','ServerAliveInterval=15',
-    '-o','StrictHostKeyChecking=accept-new',
-    '-p',String(port),
-    '--',host
-  ]
+function sshTargetOf(p){
+  const host=validateHost(p.sshHost)
+  const user=validateUser(p.sshUser)
+  const target=(user&&!host.includes('@'))?`${user}@${host}`:host
+  const port=validatePort(p.sshPort)
+  const password=typeof p.sshPassword==='string'?p.sshPassword:''
+  const relaxHostKey=Boolean(p.relaxHostKey)
+  return {host,user,target,port,password,relaxHostKey}
 }
 
-function execSsh(host,port,remoteScript,stdinText='',timeout=25000){
+function sshLaunchOptions(spec){
+  const args=[
+    '-o','ConnectTimeout=12',
+    '-o','ServerAliveInterval=15',
+    '-o','NumberOfPasswordPrompts=1'
+  ]
+  if(spec.relaxHostKey){
+    args.push('-o','StrictHostKeyChecking=no','-o','UserKnownHostsFile='+(process.platform==='win32'?'NUL':'/dev/null'))
+  }else{
+    args.push('-o','StrictHostKeyChecking=accept-new')
+  }
+  if(!spec.password){
+    args.push('-o','BatchMode=yes')
+  }else{
+    args.push('-o','PreferredAuthentications=password,keyboard-interactive,publickey')
+  }
+  args.push('-p',String(spec.port),'--',spec.target)
+
+  const env=childEnv()
+  if(spec.password){
+    const askpass=join(repoRoot,'tools',process.platform==='win32'?'ssh-askpass.cmd':'ssh-askpass.sh')
+    env.SSH_ASKPASS=askpass
+    env.SSH_ASKPASS_REQUIRE='force'
+    env.DISPLAY='edgelab:0'
+    env.EDGELAB_NODE=process.execPath
+    env.EDGELAB_SSH_PASS=spec.password
+  }
+  return {args,env}
+}
+
+function formatSshError(stderr,stdout,fallback){
+  const raw=(stderr||stdout||fallback||'').trim()
+  if(/REMOTE HOST IDENTIFICATION HAS CHANGED|Host key verification failed|Host key for .+ has changed/i.test(raw)){
+    return 'SSH 主机指纹已变更（实验室内网重装系统/容器后常见）：请勾选「允许主机指纹变更」后重试连接。'
+  }
+  if(/Permission denied/i.test(raw)){
+    return 'SSH 认证未通过（Permission denied）：如该服务器未配置免密密钥，请在连接设置中填写用户名与密码。'
+  }
+  if(/Connection timed out|Operation timed out/i.test(raw)){
+    return 'SSH 连接超时：请确认服务器在线、端口正确，以及本机与目标机网络互通（如校园网/VPN）。'
+  }
+  if(/Connection refused/i.test(raw)){
+    return 'SSH 连接被拒绝（Connection refused）：请检查端口号或服务器 SSH 服务是否启动。'
+  }
+  if(/Could not resolve hostname/i.test(raw)){
+    return '无法解析主机名：请检查输入的 IP / 域名或 ~/.ssh/config 别名是否正确。'
+  }
+  const tail=raw.split(/\r?\n/).filter(Boolean).slice(-2).join(' · ')
+  return 'SSH 连接或执行失败：'+(tail||'请检查主机地址、端口与认证方式。')
+}
+
+function execSsh(spec,remoteScript,stdinText='',timeout=25000){
   return new Promise((resolveDone,reject)=>{
     const sshExe=findSsh()
-    const proc=execFile(sshExe,[...sshBaseArgs(host,port),remoteScript],{
-      windowsHide:true,timeout,maxBuffer:4*1024*1024,env:childEnv()
+    const {args,env}=sshLaunchOptions(spec)
+    const proc=execFile(sshExe,[...args,remoteScript],{
+      windowsHide:true,timeout,maxBuffer:6*1024*1024,env
     },(err,stdout,stderr)=>{
       if(err){
-        const tail=(stderr||stdout||err.message||'').trim().split(/\r?\n/).filter(Boolean).slice(-2).join(' · ')
-        return reject(Error('SSH 连接或执行失败：'+(tail||'请检查主机别名、密钥免密登录与网络。')))
+        return reject(Error(formatSshError(stderr,stdout,err.message)))
       }
       resolveDone({stdout:stdout||'',stderr:stderr||''})
     })
@@ -149,96 +204,109 @@ function execSsh(host,port,remoteScript,stdinText='',timeout=25000){
 
 const b64=s=>Buffer.from(String(s),'utf8').toString('base64')
 
+function sortEntries(entries){
+  return entries.sort((a,b)=>{
+    if(a.folder!==b.folder)return a.folder?-1:1
+    if(a.hidden!==b.hidden)return a.hidden?1:-1
+    return a.name.localeCompare(b.name,'zh-CN',{numeric:true,sensitivity:'base'})
+  })
+}
+
+// VS Code-style single-directory lazy listing: lists 100% of immediate children of (root + dir)
+// without wasting quota inside deep hidden folders (.conda / .anaconda / node_modules).
 export async function listTree(p){
   assertEnabled()
   const mode=p.mode==='ssh'?'ssh':'local'
+  const subDir=validateRel(p.dir||'',true)
+
   if(mode==='local'){
     const rootDir=resolveLocalRoot(p.localRoot)
+    const targetDir=subDir?resolve(rootDir,subDir):rootDir
+    const prefix=rootDir.endsWith(sep)?rootDir:rootDir+sep
+    if(targetDir!==rootDir&&!targetDir.startsWith(prefix))throw Error('目录超出所选工作区。')
+    if(!existsSync(targetDir)||!statSync(targetDir).isDirectory())throw Error('目标目录不存在。')
+    const names=readdirSync(targetDir)
     const entries=[]
     let truncated=false
-    function walk(dir,rel,depth){
-      if(depth>MAX_DEPTH||entries.length>=MAX_ENTRIES){truncated=true;return}
-      let names
-      try{names=readdirSync(dir).sort((a,b)=>a.localeCompare(b,'zh-CN',{numeric:true}))}
-      catch{return}
-      const folders=[],files=[]
-      for(const name of names){
-        if(SKIP_DIRS.has(name)||name==='.'||name==='..')continue
-        const full=join(dir,name)
-        let st
-        try{st=lstatSync(full)}catch{continue}
-        if(st.isSymbolicLink())continue
-        const item={path:rel?rel+'/'+name:name,name,folder:st.isDirectory(),size:st.isFile()?st.size:0,mtime:Math.round(st.mtimeMs)}
-        if(item.folder)folders.push({item,full})
-        else if(st.isFile())files.push(item)
-      }
-      for(const {item,full} of folders){
-        if(entries.length>=MAX_ENTRIES){truncated=true;return}
-        entries.push(item)
-        walk(full,item.path,depth+1)
-      }
-      for(const item of files){
-        if(entries.length>=MAX_ENTRIES){truncated=true;return}
-        entries.push(item)
-      }
+    for(const name of names){
+      if(entries.length>=MAX_DIR_ITEMS){truncated=true;break}
+      const full=join(targetDir,name)
+      let lst,st
+      try{lst=lstatSync(full);st=lst.isSymbolicLink()?statSync(full):lst}
+      catch{continue}
+      const folder=st.isDirectory()
+      if(!folder&&!st.isFile())continue
+      entries.push({
+        path:subDir?subDir+'/'+name:name,
+        name,
+        folder,
+        hidden:name.startsWith('.'),
+        symlink:lst.isSymbolicLink(),
+        size:folder?0:st.size,
+        mtime:Math.round(st.mtimeMs)
+      })
     }
-    walk(rootDir,'',1)
-    return {mode:'local',root:rootDir,entries,truncated}
+    return {mode:'local',root:rootDir,dir:subDir,entries:sortEntries(entries),truncated}
   }
 
-  const host=validateHost(p.sshHost)
-  const port=validatePort(p.sshPort)
+  const spec=sshTargetOf(p)
   const remoteRoot=validateRemoteRoot(p.remoteRoot)
   const pyCode=`import os,json,base64
 raw=base64.b64decode("${b64(remoteRoot)}").decode("utf-8")
+sub=base64.b64decode("${b64(subDir)}").decode("utf-8")
 root=os.path.abspath(os.path.expanduser(raw))
-if not os.path.isdir(root):
-    raise SystemExit("DIR_NOT_FOUND:"+root)
-skip=${JSON.stringify([...SKIP_DIRS])}
+target=os.path.abspath(os.path.join(root,sub)) if sub else root
+if not os.path.isdir(target):
+    raise SystemExit("DIR_NOT_FOUND:"+target)
 entries=[]
 truncated=False
-def walk(cur,rel,depth):
-    global truncated
-    if depth>${MAX_DEPTH} or len(entries)>=${MAX_ENTRIES}:
+try:
+    names=os.listdir(target)
+except Exception as e:
+    raise SystemExit("LIST_ERR:"+str(e))
+for name in names:
+    if len(entries)>=${MAX_DIR_ITEMS}:
         truncated=True
-        return
+        break
+    # Skip non-printable stray filenames cleanly
+    if not name or any(ord(c)<32 for c in name):
+        continue
+    full=os.path.join(target,name)
     try:
-        names=sorted(os.listdir(cur))
+        lst=os.lstat(full)
+        is_link=os.path.islink(full)
+        st=os.stat(full) if is_link else lst
     except Exception:
-        return
-    dirs,files=[],[]
-    for name in names:
-        if name in skip or name in (".",".."):
-            continue
-        full=os.path.join(cur,name)
-        try:
-            st=os.lstat(full)
-        except Exception:
-            continue
-        if os.path.islink(full):
-            continue
-        is_dir=os.path.isdir(full)
-        rel_p=(rel+"/"+name) if rel else name
-        item={"path":rel_p,"name":name,"folder":is_dir,"size":0 if is_dir else int(st.st_size),"mtime":int(st.st_mtime*1000)}
-        (dirs if is_dir else files).append((item,full))
-    for item,full in dirs:
-        if len(entries)>=${MAX_ENTRIES}:
-            truncated=True;return
-        entries.append(item)
-        walk(full,item["path"],depth+1)
-    for item,_ in files:
-        if len(entries)>=${MAX_ENTRIES}:
-            truncated=True;return
-        entries.append(item)
-walk(root,"",1)
-print(json.dumps({"root":root,"entries":entries,"truncated":truncated},ensure_ascii=False))
+        continue
+    is_dir=os.path.isdir(full)
+    if not is_dir and not os.path.isfile(full):
+        continue
+    rel_p=(sub+"/"+name) if sub else name
+    entries.append({
+        "path":rel_p,
+        "name":name,
+        "folder":is_dir,
+        "hidden":name.startswith("."),
+        "symlink":is_link,
+        "size":0 if is_dir else int(st.st_size),
+        "mtime":int(st.st_mtime*1000)
+    })
+print(json.dumps({"root":root,"dir":sub,"entries":entries,"truncated":truncated},ensure_ascii=False))
 `
   const script=`python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
-  const {stdout}=await execSsh(host,port,script,'',22000)
+  const {stdout}=await execSsh(spec,script,'',22000)
   let parsed
   try{parsed=JSON.parse(stdout.trim())}
   catch{throw Error('远程目录读取失败，请确认服务器已安装 python3 且目标目录存在。')}
-  return {mode:'ssh',host,port,root:parsed.root,entries:parsed.entries||[],truncated:Boolean(parsed.truncated)}
+  return {
+    mode:'ssh',
+    host:spec.host,
+    port:spec.port,
+    root:parsed.root,
+    dir:parsed.dir||'',
+    entries:sortEntries(parsed.entries||[]),
+    truncated:Boolean(parsed.truncated)
+  }
 }
 
 export async function readTargetFile(p){
@@ -247,27 +315,24 @@ export async function readTargetFile(p){
   if(mode==='local'){
     const rootDir=resolveLocalRoot(p.localRoot)
     const {full,clean}=resolveLocalTarget(rootDir,p.path,true)
-    const st=lstatSync(full)
+    const st=statSync(full)
     if(st.size>MAX_BYTES)throw Error('仅支持在内置编辑器查看 512 KiB 以内的文本文件。')
     const bytes=readFileSync(full)
     let code
     try{code=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}
-    catch{throw Error('该文件不是 UTF-8 文本文件（可能是二进制或图像）。')}
+    catch{throw Error('该文件不是 UTF-8 文本文件（可能是二进制、模型权重或图像）。')}
     if(code.includes('\0'))throw Error('该文件包含二进制内容，无法直接编辑。')
     return {path:clean,code:code.replace(/^\uFEFF/,'').replaceAll('\r\n','\n'),size:st.size,ext:extname(clean).slice(1).toLowerCase()}
   }
 
-  const host=validateHost(p.sshHost)
-  const port=validatePort(p.sshPort)
+  const spec=sshTargetOf(p)
   const remoteRoot=validateRemoteRoot(p.remoteRoot)
   const clean=validateRel(p.path,false)
   const pyCode=`import os,base64,json
 root=os.path.abspath(os.path.expanduser(base64.b64decode("${b64(remoteRoot)}").decode()))
 rel=base64.b64decode("${b64(clean)}").decode()
 full=os.path.abspath(os.path.join(root,rel))
-if not (full==root or full.startswith(root+os.sep)):
-    raise SystemExit("OUT_OF_ROOT")
-if not os.path.isfile(full) or os.path.islink(full):
+if not os.path.isfile(full):
     raise SystemExit("NOT_FILE")
 st=os.stat(full)
 if st.st_size>${MAX_BYTES}:
@@ -276,12 +341,12 @@ data=open(full,"rb").read()
 print(json.dumps({"size":int(st.st_size),"b64":base64.b64encode(data).decode("ascii")}))
 `
   const script=`python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
-  const {stdout}=await execSsh(host,port,script,'',22000)
+  const {stdout}=await execSsh(spec,script,'',22000)
   const parsed=JSON.parse(stdout.trim())
   const bytes=Buffer.from(parsed.b64,'base64')
   let code
   try{code=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)}
-  catch{throw Error('远程文件不是 UTF-8 文本文件。')}
+  catch{throw Error('远程文件不是 UTF-8 文本文件（可能是二进制或压缩包）。')}
   if(code.includes('\0'))throw Error('远程文件包含二进制内容，无法直接编辑。')
   return {path:clean,code:code.replace(/^\uFEFF/,'').replaceAll('\r\n','\n'),size:parsed.size,ext:extname(clean).slice(1).toLowerCase()}
 }
@@ -301,16 +366,13 @@ export async function writeTargetFile(p){
     return {ok:true,path:clean,size:Buffer.byteLength(code,'utf8')}
   }
 
-  const host=validateHost(p.sshHost)
-  const port=validatePort(p.sshPort)
+  const spec=sshTargetOf(p)
   const remoteRoot=validateRemoteRoot(p.remoteRoot)
   const clean=validateRel(p.path,false)
   const pyCode=`import os,sys,base64,json
 root=os.path.abspath(os.path.expanduser(base64.b64decode("${b64(remoteRoot)}").decode()))
 rel=base64.b64decode("${b64(clean)}").decode()
 full=os.path.abspath(os.path.join(root,rel))
-if not (full==root or full.startswith(root+os.sep)):
-    raise SystemExit("OUT_OF_ROOT")
 os.makedirs(os.path.dirname(full),exist_ok=True)
 raw=base64.b64decode(sys.stdin.read().strip())
 tmp=full+".edgelab.tmp"
@@ -320,7 +382,7 @@ os.replace(tmp,full)
 print(json.dumps({"ok":True,"size":len(raw)}))
 `
   const script=`python3 -c 'import base64;exec(base64.b64decode("${b64(pyCode)}").decode())'`
-  const {stdout}=await execSsh(host,port,script,b64(code),25000)
+  const {stdout}=await execSsh(spec,script,b64(code),25000)
   const parsed=JSON.parse(stdout.trim())
   return {ok:true,path:clean,size:parsed.size}
 }
@@ -344,15 +406,14 @@ export async function execCommand(p,signal,emit){
   const timeoutMs=Math.min(600000,Math.max(5000,(Number(p.timeoutSec)||180)*1000))
   const started=Date.now()
 
-  let exe,args,cwd
+  let exe,args,cwd,env=childEnv()
   if(mode==='local'){
     cwd=resolveLocalRoot(p.localRoot)
     const sh=findLocalShell()
     exe=sh.exe
     args=sh.args(command)
   }else{
-    const host=validateHost(p.sshHost)
-    const port=validatePort(p.sshPort)
+    const spec=sshTargetOf(p)
     const remoteRoot=validateRemoteRoot(p.remoteRoot)
     const pyExec=`import os,sys,base64,subprocess
 root=os.path.abspath(os.path.expanduser(base64.b64decode("${b64(remoteRoot)}").decode()))
@@ -364,12 +425,14 @@ p=subprocess.run(cmd,shell=True)
 sys.exit(p.returncode)
 `
     exe=findSsh()
-    args=[...sshBaseArgs(host,port),`python3 -c 'import base64;exec(base64.b64decode("${b64(pyExec)}").decode())'`]
+    const opts=sshLaunchOptions(spec)
+    args=[...opts.args,`python3 -c 'import base64;exec(base64.b64decode("${b64(pyExec)}").decode())'`]
+    env=opts.env
     cwd=practice
   }
 
   return new Promise((resolveDone,reject)=>{
-    const proc=spawn(exe,args,{cwd,windowsHide:true,env:childEnv(),stdio:['ignore','pipe','pipe']})
+    const proc=spawn(exe,args,{cwd,windowsHide:true,env,stdio:['ignore','pipe','pipe']})
     let outBuf='',errBuf='',truncated=false,finished=false
     const onAbort=()=>{
       if(finished)return

@@ -166,28 +166,33 @@ export default function Lab(){
   const {lesson,data}=useCatalog()
   const linked=data.lessons.find(x=>x.id===labNote?.id)||lesson
   const note=useRef(null)
+  const bench=tab==='bench'
   useEffect(()=>{
     if(!labNote||!note.current)return
     note.current.open=true
     note.current.scrollIntoView({block:'nearest'})
   },[labNote])
-  return <div data-testid="lab-page" className="labPage pageScroll scroll">
-    <div data-testid="page-wrap" className="pageWrap">
-      <header data-testid="page-title" className="pageTitle"><div><span className="kicker"><FlaskConical size={15}/>EDGELAB / WORKBENCH &amp; PERFORMANCE</span><h1>多项目实验台与性能分析</h1></div>
+  return <div data-testid="lab-page" className={cx('labPage pageScroll scroll',bench&&'benchFullPage')}>
+    <div data-testid="page-wrap" className={cx('pageWrap',bench&&'benchFullWrap')}>
+      <header data-testid="page-title" className={cx('pageTitle',bench&&'benchCompactHeader')}>
+        <div>
+          {!bench&&<span className="kicker"><FlaskConical size={15}/>EDGELAB / WORKBENCH &amp; PERFORMANCE</span>}
+          <h1>{bench?'多项目实验台':'多项目实验台与性能分析'}</h1>
+        </div>
         <div data-testid="page-tabs" className="pageTabs">{[['bench','实验台',Server],['cache','缓存推演',LineChart],['compare','性能对照',GitCompareArrows],['devices','GPU 设备',Cpu],['record','记录实验',NotebookPen]].map(([id,t,I])=><button key={id} className={cx(tab===id&&'active')} onClick={()=>set(id)}><I size={16}/>{t}</button>)}</div>
       </header>
-      {tab!=='bench'&&<div className="labBenchBanner">
+      {!bench&&<div className="labBenchBanner">
         <Server size={16}/>
-        <span><b>多项目实验台：</b>支持按不同工科方向新建项目、浏览/编辑远程 SSH 或本机文件树、在终端跑实验并由 Codex / Gemini 生成报告与图表。</span>
+        <span><b>多项目实验台：</b>全屏类 VS Code 工作台，支持添加任意 SSH 服务器（密钥/密码）、完整懒加载文件树、在线编辑、终端跑实验与 Codex / Gemini 报告可视化。</span>
         <div className="push"/>
         <Btn size={12} className="mini" icon={Compass} look="outline" onClick={()=>openModal('blueprint')}>新建方向 / 计划</Btn>
         <Btn size={12} className="mini" icon={Server} look="primary" onClick={()=>set('bench')}>进入实验台</Btn>
       </div>}
-      <details className="labNote" data-testid="lab-note" key={linked.id} ref={note}>
+      {!bench&&<details className="labNote" data-testid="lab-note" key={linked.id} ref={note}>
         <summary>实验笔记 · {linked.title}</summary>
         <Note label="实验笔记" id={'lab:'+linked.id} meta={{title:linked.title}} placeholder="写下实验条件、观察和仍待验证的猜测。本课笔记会同步关联。"/>
-      </details>
-      {tab==='bench'?<ExperimentBench/>:tab==='cache'?<CacheLab/>:tab==='compare'?<CompareLab/>:tab==='devices'?<Devices/>:<Recorder/>}
+      </details>}
+      {bench?<ExperimentBench/>:tab==='cache'?<CacheLab/>:tab==='compare'?<CompareLab/>:tab==='devices'?<Devices/>:<Recorder/>}
     </div>
   </div>
 }

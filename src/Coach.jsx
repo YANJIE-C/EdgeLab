@@ -1,5 +1,5 @@
 import {useCatalog} from './contexts'
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowUp,Check,ChevronDown,ExternalLink,FolderOpen,History,MessageSquarePlus,Paperclip,RefreshCw,Square,X} from 'lucide-react'
 import {Btn,Busy,callText,CopyButton,cx,dateLabel,display,saveDownload} from './shared'
 import {Account,AccountDetails,ModelPicker} from './features/mentor/Account'
@@ -96,7 +96,7 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
     if(roleModel&&!getPref(modelKey('model')))pick(roleModel)
     if(roleEffort&&!getPref(modelKey('effort')))reason(roleEffort)
   },[roleModel,roleEffort])
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(!preset?.seq||!preset.text||preset.seq===appliedPreset.current)return
     appliedPreset.current=preset.seq
     write(preset.text)

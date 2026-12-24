@@ -166,10 +166,14 @@ export default function DomainBlueprint({close}){
               value={bp.field} onChange={e=>patch({field:e.target.value})}/>
           </label>
           <label className="bpField">
-            <span>目标导向</span>
-            <select aria-label="目标导向" value={bp.goal} onChange={e=>patch({goal:e.target.value})}>
-              {GOALS.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}
-            </select>
+            <span>目标导向（可自选或自由输入）</span>
+            <input data-testid="bp-goal" type="text" list="bp-goal-presets" aria-label="目标导向"
+              placeholder="如：TMC 投稿 + 研一下实习 / 毕业论文"
+              value={GOALS.find(g=>g.id===bp.goal)?.label||bp.goal||''}
+              onChange={e=>patch({goal:e.target.value})}/>
+            <datalist id="bp-goal-presets">
+              {GOALS.map(g=><option key={g.id} value={g.label}/>)}
+            </datalist>
           </label>
           <label className="bpField span2">
             <span>细分课题 / 论文或工程痛点</span>
@@ -192,16 +196,26 @@ export default function DomainBlueprint({close}){
               value={bp.background} onChange={e=>patch({background:e.target.value})}/>
           </label>
           <div className="bpField">
-            <span>计划周期</span>
-            <select aria-label="计划周期" value={bp.weeks} onChange={e=>patch({weeks:+e.target.value})}>
-              {WEEKS_OPTIONS.map(w=><option key={w} value={w}>{w} 周计划</option>)}
-            </select>
+            <span>计划周期（可自定义周数）</span>
+            <div className="bpNumRow">
+              <input data-testid="bp-weeks" type="number" min="1" max="200" aria-label="计划周期（周）"
+                value={bp.weeks} onChange={e=>patch({weeks:Math.max(1,Math.min(200,Number(e.target.value)||1))})}/>
+              <em>周</em>
+              <div className="bpQuickNums">
+                {WEEKS_OPTIONS.map(w=><button key={w} type="button" className={cx(bp.weeks===w&&'active')} onClick={()=>patch({weeks:w})}>{w}</button>)}
+              </div>
+            </div>
           </div>
           <div className="bpField">
-            <span>每日投入时长</span>
-            <select aria-label="每日投入时长" value={bp.dailyMins} onChange={e=>patch({dailyMins:+e.target.value})}>
-              {DAILY_OPTIONS.map(m=><option key={m} value={m}>每天 {m} 分钟</option>)}
-            </select>
+            <span>每日投入时长（可自定义分钟）</span>
+            <div className="bpNumRow">
+              <input data-testid="bp-daily-mins" type="number" min="5" max="960" step="5" aria-label="每日投入时长（分钟）"
+                value={bp.dailyMins} onChange={e=>patch({dailyMins:Math.max(5,Math.min(960,Number(e.target.value)||30))})}/>
+              <em>分钟</em>
+              <div className="bpQuickNums">
+                {DAILY_OPTIONS.map(m=><button key={m} type="button" className={cx(bp.dailyMins===m&&'active')} onClick={()=>patch({dailyMins:m})}>{m}</button>)}
+              </div>
+            </div>
           </div>
         </div>
 

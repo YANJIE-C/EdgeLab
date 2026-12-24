@@ -60,7 +60,7 @@ export default function Editor(props){
       fontSize:font,lineHeight:Math.round(font*1.74),fontLigatures:false,tabSize:4,insertSpaces:true,
       // Disposing Monaco 0.52 while its 50 ms word scan is pending can reject an orphaned promise.
       // Keep selected-text highlighting and skip this background scan for fast-changing files.
-      occurrencesHighlight:filename.startsWith('library/')?'off':'singleFile',selectionHighlight:true,
+      occurrencesHighlight:(filename.startsWith('library/')||filename.startsWith('bench/'))?'off':'singleFile',selectionHighlight:true,
       automaticLayout:true,readOnly,domReadOnly:readOnly,scrollBeyondLastLine:false,scrollBeyondLastColumn:4,
       minimap:{enabled:false},lineNumbersMinChars:readOnly?4:3,glyphMargin:false,lineDecorationsWidth:14,
       padding:{top:17,bottom:18},smoothScrolling:true,roundedSelection:true,

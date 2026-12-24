@@ -1,15 +1,20 @@
 import {useEffect,useState} from 'react'
-import {BLUEPRINT_KEY,DOMAIN_TEMPLATES,WEEKS_OPTIONS,DAILY_OPTIONS,makeDefaultBlueprint} from './blueprintData'
+import {BLUEPRINT_KEY,DOMAIN_TEMPLATES,makeDefaultBlueprint} from './blueprintData'
 
 export const PROJECTS_KEY='edge:projects:v2'
 export const PROJECTS_EVENT='edgelab:projects'
+export const SERVERS_KEY='edge:servers:v1'
+export const SERVERS_EVENT='edgelab:servers'
 
 const DEFAULT_RUNNER={
   mode:'local',
   localRoot:'',
+  serverId:'',
   sshHost:'',
+  sshUser:'',
   sshPort:22,
   remoteRoot:'~',
+  relaxHostKey:false,
   runCmd:''
 }
 
@@ -38,19 +43,24 @@ function normalizeProject(raw){
   if(!raw||typeof raw!=='object')return null
   const base=makeDefaultBlueprint(raw.templateId||'edge-ai')
   const runnerSrc=raw.runner&&typeof raw.runner==='object'?raw.runner:{}
+  const w=Number(raw.weeks),m=Number(raw.dailyMins)
   return {
     ...base,
     ...raw,
     id:typeof raw.id==='string'&&raw.id.trim()?raw.id.trim():makeId('proj'),
-    weeks:WEEKS_OPTIONS.includes(Number(raw.weeks))?Number(raw.weeks):base.weeks,
-    dailyMins:DAILY_OPTIONS.includes(Number(raw.dailyMins))?Number(raw.dailyMins):base.dailyMins,
+    goal:typeof raw.goal==='string'&&raw.goal.trim()?raw.goal.trim().slice(0,120):base.goal,
+    weeks:Number.isFinite(w)&&w>=1&&w<=200?Math.round(w):base.weeks,
+    dailyMins:Number.isFinite(m)&&m>=5&&m<=960?Math.round(m):base.dailyMins,
     plan:Array.isArray(raw.plan)?raw.plan.filter(x=>x&&typeof x.title==='string'&&x.title.trim()).slice(0,40):base.plan,
     runner:{
       mode:runnerSrc.mode==='ssh'?'ssh':'local',
       localRoot:typeof runnerSrc.localRoot==='string'?runnerSrc.localRoot.slice(0,260):'',
+      serverId:typeof runnerSrc.serverId==='string'?runnerSrc.serverId.slice(0,64):'',
       sshHost:typeof runnerSrc.sshHost==='string'?runnerSrc.sshHost.slice(0,120):'',
+      sshUser:typeof runnerSrc.sshUser==='string'?runnerSrc.sshUser.slice(0,64):'',
       sshPort:Number.isInteger(Number(runnerSrc.sshPort))&&Number(runnerSrc.sshPort)>=1&&Number(runnerSrc.sshPort)<=65535?Number(runnerSrc.sshPort):22,
       remoteRoot:typeof runnerSrc.remoteRoot==='string'&&runnerSrc.remoteRoot.trim()?runnerSrc.remoteRoot.slice(0,260):'~',
+      relaxHostKey:Boolean(runnerSrc.relaxHostKey),
       runCmd:typeof runnerSrc.runCmd==='string'?runnerSrc.runCmd.slice(0,600):''
     },
     runs:Array.isArray(raw.runs)?raw.runs.slice(0,15):[],
@@ -147,6 +157,64 @@ export function useProjects(){
     deleteProject,
     recordRun
   }
+}
+
+export function loadServers(){
+  try{
+    const raw=localStorage.getItem(SERVERS_KEY)
+    const list=raw?JSON.parse(raw):[]
+    if(!Array.isArray(list))return []
+    return list.filter(s=>s&&typeof s.host==='string'&&s.host.trim()).map(s=>({
+      id:typeof s.id==='string'&&s.id?s.id:makeId('srv'),
+      name:String(s.name||s.host).trim().slice(0,60),
+      host:String(s.host).trim().slice(0,120),
+      port:Number.isInteger(Number(s.port))&&Number(s.port)>=1&&Number(s.port)<=65535?Number(s.port):22,
+      user:String(s.user||'').trim().slice(0,64),
+      remoteRoot:String(s.remoteRoot||'~').trim().slice(0,260)||'~',
+      authType:s.authType==='password'?'password':'key',
+      relaxHostKey:Boolean(s.relaxHostKey)
+    })).slice(0,40)
+  }catch{return []}
+}
+
+export function saveServers(list){
+  const clean=list.map(s=>({
+    id:s.id||makeId('srv'),
+    name:String(s.name||s.host).trim().slice(0,60),
+    host:String(s.host||'').trim().slice(0,120),
+    port:Number.isInteger(Number(s.port))&&Number(s.port)>=1&&Number(s.port)<=65535?Number(s.port):22,
+    user:String(s.user||'').trim().slice(0,64),
+    remoteRoot:String(s.remoteRoot||'~').trim().slice(0,260)||'~',
+    authType:s.authType==='password'?'password':'key',
+    relaxHostKey:Boolean(s.relaxHostKey)
+  })).filter(s=>s.host)
+  try{localStorage.setItem(SERVERS_KEY,JSON.stringify(clean))}catch{/* ignore */}
+  window.dispatchEvent(new CustomEvent(SERVERS_EVENT,{detail:clean}))
+  return clean
+}
+
+export function useServers(){
+  const [servers,setServers]=useState(()=>loadServers())
+  useEffect(()=>{
+    const onEv=e=>setServers(Array.isArray(e.detail)?e.detail:loadServers())
+    const onSt=e=>{if(e.key===SERVERS_KEY)setServers(loadServers())}
+    window.addEventListener(SERVERS_EVENT,onEv)
+    window.addEventListener('storage',onSt)
+    return()=>{
+      window.removeEventListener(SERVERS_EVENT,onEv)
+      window.removeEventListener('storage',onSt)
+    }
+  },[])
+  const upsertServer=item=>{
+    const id=item.id||makeId('srv')
+    const entry={...item,id}
+    const exists=servers.some(s=>s.id===id)
+    const next=exists?servers.map(s=>s.id===id?entry:s):[entry,...servers]
+    setServers(saveServers(next))
+    return entry
+  }
+  const removeServer=id=>setServers(saveServers(servers.filter(s=>s.id!==id)))
+  return {servers,upsertServer,removeServer}
 }
 
 export function normalizeChartSpec(raw){
