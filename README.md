@@ -7,6 +7,7 @@
 | 想做的事 | 从哪里进 |
 | --- | --- |
 | 预览课程、编辑代码、读懂诊断 | [启动预览](#启动预览) |
+| 适配到任意工科研究方向（交给 Codex / Gemini 定制计划与题库） | [多工科方向与构建指南](docs/DOMAIN_BLUEPRINT_GUIDE.md) |
 | 让 Gemini 参与下一轮体验改进 | [给 Antigravity 的入口](GEMINI.md) · [首轮任务](docs/GEMINI_HANDOFF.md) |
 | 维护后台、审核合并、复现验证 | [协作流程](CONTRIBUTING.md) · [技术核对表](docs/ENGINEERING_NOTES.md) · [首次验收](docs/ACCEPTANCE.md) |
 | 记录体验问题 | [模拟评测模板](docs/reviews/TEMPLATE.md) |
