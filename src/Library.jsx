@@ -200,6 +200,19 @@ export default function Library({Guide,Coach,firstSteps={},localGuide,defaultPro
     choose('all',item.key);readBook(null)
     if(pdf)read(item,pdf,start)
   },[paperRequest])
+  useEffect(()=>{
+    const onJumpPaper=ev=>{
+      const {paperKey,page}=ev.detail||{}
+      if(!paperKey)return
+      const target=all.find(i=>i.key===paperKey)
+      if(target?.pdfs?.[0]){
+        choose('all',target.key)
+        read(target,target.pdfs[0],page||1)
+      }
+    }
+    window.addEventListener('edgelab:jump-paper',onJumpPaper)
+    return()=>window.removeEventListener('edgelab:jump-paper',onJumpPaper)
+  },[all])
   async function launch(){
     launchSet(true)
     try{

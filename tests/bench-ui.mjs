@@ -199,6 +199,12 @@ try{
   await p.getByRole('button',{name:'可视化',exact:true}).click()
   await el('bench-chart').waitFor()
   assert.match(await el('bench-chart').innerText(),/Baseline/)
+  // Verify 1-click IEEE/ICME LaTeX table generator directly on ChartView
+  await el('chart-latex-btn').click()
+  await el('chart-latex-box').waitFor()
+  assert.match(await el('chart-latex-box').innerText(),/\\begin\{table\}/)
+  assert.match(await el('chart-latex-box').innerText(),/\\textbf\{/)
+  await el('chart-latex-btn').click()
 
   // 5b. Verify Top / Left / Bottom / Right panel collapse & restore controls
   await el('bench-toggle-top').click()
@@ -219,8 +225,12 @@ try{
   await el('bench-toggle-right').click()
   await el('bench-analyst').waitFor()
 
-  // 6. Run real streaming terminal command & snapshot
+  // 6. Run real streaming terminal command & snapshot (plus second run to verify Run Diff & Weekly Digest)
   await el('bench-cmd-input').fill('Write-Output "P50: 6.8 ms"; Write-Output "P95: 10.1 ms"')
+  await el('bench-terminal').getByRole('button',{name:'运行',exact:true}).click()
+  await el('bench-terminal').locator('.benchExitTag.ok').waitFor({timeout:20000})
+  await el('bench-terminal').getByRole('button',{name:'记入本次实验',exact:true}).click()
+  await el('bench-cmd-input').fill('Write-Output "P50: 12.4 ms"; Write-Output "P95: 18.2 ms"')
   await el('bench-terminal').getByRole('button',{name:'运行',exact:true}).click()
   await el('bench-terminal').locator('.benchExitTag.ok').waitFor({timeout:20000})
   await el('bench-terminal').getByRole('button',{name:'记入本次实验',exact:true}).click()
@@ -248,6 +258,18 @@ try{
   await el('bench-disconnect').click()
   await el('bench-disconnect').waitFor({state:'hidden'})
   assert.equal(await el('bench-file-tree').getByText('metrics.csv',{exact:true}).count(),0)
+
+  // 8b. Verify Run A vs Run B Diff Comparator & Weekly Group-Meeting Digest on ProjectAnalysis
+  await p.locator('[data-testid=page-tabs]').getByText('实验分析与对比',{exact:true}).click()
+  await el('run-diff-panel').waitFor()
+  assert.match(await el('run-diff-panel').innerText(),/P50/)
+  await el('weekly-digest-btn').click()
+  await el('weekly-digest-modal').waitFor()
+  assert.match(await el('weekly-digest-editor').inputValue(),/组会科研进展周报/)
+  await el('weekly-digest-modal').getByRole('button',{name:'关闭',exact:true}).first().click().catch(()=>p.keyboard.press('Escape'))
+  await el('weekly-digest-modal').waitFor({state:'hidden'})
+  await p.locator('[data-testid=page-tabs]').getByText('实验台',{exact:true}).click()
+  await el('experiment-bench').waitFor()
 
   // Verify write endpoint persists cleanly on local file
   const written=await api('exp-write',{mode:'local',localRoot:expDir,path:'note.md',code:'# Exp Result\nok\n'})

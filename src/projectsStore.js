@@ -49,6 +49,7 @@ export function makeProject(templateId='edge-ai',overrides={}){
     workspace:{...DEFAULT_WORKSPACE,...(overrides.workspace||{})},
     runs:[],
     expReports:[],
+    paperAnchors:[],
     chart:null,
     reportMd:'',
     ...overrides
@@ -93,6 +94,7 @@ function normalizeProject(raw){
     },
     runs:Array.isArray(raw.runs)?raw.runs.slice(0,15):[],
     expReports:Array.isArray(raw.expReports)?raw.expReports.filter(r=>r&&typeof r.md==='string').slice(0,20):[],
+    paperAnchors:Array.isArray(raw.paperAnchors)?raw.paperAnchors.filter(a=>a&&typeof a.filename==='string').slice(0,40):[],
     chart:raw.chart&&typeof raw.chart==='object'&&Array.isArray(raw.chart.labels)&&Array.isArray(raw.chart.series)?raw.chart:null,
     reportMd:typeof raw.reportMd==='string'?raw.reportMd.slice(0,48000):''
   }
@@ -411,6 +413,12 @@ export function buildProjectMemoryMarkdown(proj){
   }
   if(proj.reportMd){
     lines.push('','## 6. 最近实验报告摘要',proj.reportMd.slice(0,700).trim())
+  }
+  if((proj.paperAnchors||[]).length){
+    lines.push('','## 7. 论文公式 ↔ 源码双向锚点')
+    for(const a of proj.paperAnchors.slice(0,10)){
+      lines.push(`- 《${a.paperTitle||'论文'}》第 ${a.page} 页 ↔ \`${a.filename}:L${a.startLine}-${a.endLine}\`：${a.note||a.quote?.slice(0,90)||''}`)
+    }
   }
   return lines.join('\n')
 }

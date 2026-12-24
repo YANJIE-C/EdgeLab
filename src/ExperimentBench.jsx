@@ -11,6 +11,7 @@ import Editor from './Editor'
 import Coach from './Coach'
 import {DOMAIN_TEMPLATES,normalizeExperiment} from './blueprintData'
 import {buildExperimentDesignPrompt,buildExperimentReportPrompt,buildProjectMemoryMarkdown,parseChartFromText,parseExperimentKit,useProjects,useServers} from './projectsStore'
+import {buildPublicationSvg,chartToLatex,inferLowerBetter} from './researchTools'
 
 const CHART_COLORS=['var(--accent)','var(--info)','var(--success)','var(--warning)','#a78bfa','#f472b6']
 
@@ -56,6 +57,9 @@ function parentPath(raw,isPosix){
 export function ChartView({chart,onKindChange}){
   const svgRef=useRef(null)
   const [hoverIdx,setHover]=useState(0)
+  const [latexOpen,setLatexOpen]=useState(false)
+  const [dirMap,setDirMap]=useState({})
+  const [copiedTex,setCopiedTex]=useState(false)
   if(!chart)return null
   const {labels,series,kind,unit,title,xLabel}=chart
   const allVals=series.flatMap(s=>s.values)
@@ -69,15 +73,23 @@ export function ChartView({chart,onKindChange}){
   const ticks=Array.from({length:5},(_,i)=>minY+(maxY-minY)*i/4)
   const activeIdx=Math.min(hoverIdx,labels.length-1)
   const fmtVal=v=>Math.abs(v)>=100?v.toFixed(1):Math.abs(v)>=1?v.toFixed(2):v.toPrecision(3)
+  const latexCode=latexOpen?chartToLatex(chart,{overrides:dirMap}):''
 
   const downloadSvg=()=>{
     if(!svgRef.current)return
     saveDownload((title||'edgelab-chart')+'.svg',svgRef.current.outerHTML,'image/svg+xml')
   }
+  const downloadPubSvg=()=>{
+    if(!svgRef.current)return
+    saveDownload((title||'edgelab-ieee-fig')+'-paper.svg',buildPublicationSvg(svgRef.current),'image/svg+xml')
+  }
   const downloadCsv=()=>{
     const head=[xLabel||'label',...series.map(s=>s.name)].join(',')
     const rows=labels.map((lb,i)=>[JSON.stringify(lb),...series.map(s=>s.values[i])].join(','))
     saveDownload((title||'edgelab-chart')+'.csv',[head,...rows].join('\n'),'text/csv')
+  }
+  const copyTex=async()=>{
+    try{await navigator.clipboard.writeText(latexCode);setCopiedTex(true);setTimeout(()=>setCopiedTex(false),1600)}catch{/* ignore */}
   }
 
   return <div className="benchChartCard" data-testid="bench-chart">
@@ -87,6 +99,8 @@ export function ChartView({chart,onKindChange}){
       <div className="push"/>
       <button type="button" className={cx('benchChip',kind==='bar'&&'active')} onClick={()=>onKindChange('bar')} title="柱状图"><BarChart3 size={12}/></button>
       <button type="button" className={cx('benchChip',kind==='line'&&'active')} onClick={()=>onKindChange('line')} title="折线图"><LineChart size={12}/></button>
+      <Btn size={12} className="mini" data-testid="chart-latex-btn" look={latexOpen?'soft':undefined} icon={Code2} title="生成 IEEE/ICME booktabs LaTeX 表格（自动加粗最优值）" onClick={()=>setLatexOpen(v=>!v)}>LaTeX</Btn>
+      <Btn size={12} className="mini" data-testid="chart-pub-svg" icon={Download} title="导出白底高对比度论文矢量图 SVG" onClick={downloadPubSvg}>论文图</Btn>
       <Btn size={12} className="mini" icon={Download} onClick={downloadSvg}>SVG</Btn>
       <Btn size={12} className="mini" icon={Download} onClick={downloadCsv}>CSV</Btn>
     </div>
@@ -153,6 +167,24 @@ export function ChartView({chart,onKindChange}){
         <i style={{background:CHART_COLORS[si%CHART_COLORS.length]}}/>{s.name}: <code>{fmtVal(s.values[activeIdx])}{unit?' '+unit:''}</code>
       </span>)}
     </div>
+
+    {latexOpen&&<div className="latexExportBox" data-testid="chart-latex-box">
+      <div className="row latexExportHead">
+        <b>IEEE / ICME LaTeX 表（自动加粗最优值）</b>
+        <div className="push"/>
+        <Btn size={12} className="mini" look="primary" onClick={copyTex}>{copiedTex?'已复制':'复制 LaTeX'}</Btn>
+        <Btn size={12} className="mini" look="outline" icon={Download} onClick={()=>saveDownload((title||'table')+'.tex',latexCode,'text/plain')}>.tex</Btn>
+      </div>
+      <div className="latexDirPills">
+        {series.map(s=>{
+          const lower=s.name in dirMap?dirMap[s.name]:inferLowerBetter(s.name+' '+(unit||''))
+          return <button key={s.name} type="button" onClick={()=>setDirMap(m=>({...m,[s.name]:!lower}))} title="点击切换该指标最优方向">
+            {s.name}：{lower?'↓ 越低越好':'↑ 越高越好'}
+          </button>
+        })}
+      </div>
+      <pre className="scroll">{latexCode}</pre>
+    </div>}
   </div>
 }
 
@@ -364,7 +396,7 @@ function ServerManagerModal({servers,sshAliases,desktopOps,onConnectOps,onOpsAct
 }
 
 export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
-  const {openModal,tell}=useNavigation()
+  const {openModal,addFrom,tell}=useNavigation()
   const {settings}=useJournalState()
   const {projects,active:proj,selectProject,createProject,updateActive,deleteProject,recordRun}=useProjects()
   const {servers,upsertServer,removeServer}=useServers()
@@ -1304,6 +1336,14 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
             </div>
             <div className="push"/>
             {lastRun&&<span className={cx('benchExitTag',lastRun.code===0?'ok':'bad')}>exit {lastRun.code} · {(lastRun.durationMs/1000).toFixed(2)}s</span>}
+            {lastRun&&lastRun.code!==0&&<>
+              <Btn data-testid="bench-error-memory" size={12} className="mini" look="outline" title="将本次报错与命令归档到本项目 MEMORY.md，避免下次重踩" onClick={async()=>{
+                const note=`命令：\`${lastRun.cmd}\`（退出码 ${lastRun.code}）\n报错摘录：\n\`\`\`\n${(lastRun.stderr||lastRun.stdout||'').slice(0,480)}\n\`\`\``
+                await api('project-memory',{op:'append',projectId:proj.id,heading:'实验台报错坑点',note}).catch(()=>{})
+                tell('已将本次终端报错归档至项目记忆 (MEMORY.md)！')
+              }}>归档坑点</Btn>
+              <Btn data-testid="bench-error-drill" size={12} className="mini" look="soft" title="围绕这次真实报错生成一道 3 分钟针对性微练习" onClick={()=>addFrom(`请针对我刚才在实验台遇到的真实报错，设计一道 3 分钟可独立运行的 C++17 微练习题（剥离项目大环境，用最小复现片段检验导致该报错的底层原理）：\n命令：${lastRun.cmd}\n错误输出：\n${(lastRun.stderr||lastRun.stdout||'').slice(0,1200)}`)}>报错转微练习</Btn>
+            </>}
             <Btn size={12} className="mini" look="soft" disabled={!lastRun} onClick={snapshotCurrentRun}>记入本次实验</Btn>
             <Btn size={12} className="mini" icon={Sparkles} onClick={()=>launchAi('report')}>生成 AI 报告</Btn>
             <Btn size={13} className="square mini" icon={X} title="收起下栏终端" onClick={()=>setShowTerminal(false)}/>

@@ -1,17 +1,27 @@
 import {useCatalog,usePracticeState,useNavigation} from '../../contexts'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowRight,Check,CheckCircle2,ChevronDown,CircleAlert,CircleDashed,FlaskConical,Lightbulb,ListChecks,NotebookPen,RotateCcw,Sparkles,Terminal,X} from 'lucide-react'
-import {Btn,callText,cx,display,fmt,Inline,Note,two,whenDue} from '../../shared'
+import {ArrowRight,BookmarkPlus,Check,CheckCircle2,ChevronDown,CircleAlert,CircleDashed,FlaskConical,Lightbulb,ListChecks,NotebookPen,RotateCcw,Sparkles,Terminal,X} from 'lucide-react'
+import {api,Btn,callText,cx,display,fmt,Inline,Note,two,whenDue} from '../../shared'
 import {observationLabel} from '../../data/sentinelLabels'
 import {walkCase} from '../../explain'
 import {RelatedNotes} from './LinkedMaterial'
 import Examples from '../../Examples'
+import {useProjects} from '../../projectsStore'
 
 function Feedback({onJump}){
   const {lesson:l,stats,rec,track}=useCatalog()
   const {work}=usePracticeState()
-  const {goLesson,openModal,showAssist}=useNavigation()
+  const {goLesson,openModal,showAssist,addFrom,tell}=useNavigation()
+  const {active:proj}=useProjects()
   const d=work.doc,r=d.old?null:d.result,free=l.id==='playground'
+  const archivePitfall=async(summary)=>{
+    if(!proj?.id)return
+    try{
+      await api('project-memory',{op:'append',projectId:proj.id,heading:'实训台易错坑点 · '+l.title,note:summary.slice(0,520)})
+      tell('已将该易错点归档到当前项目记忆 (MEMORY.md)！')
+    }catch(e){tell(e.message,'warn')}
+  }
+  const drillFromError=summary=>addFrom(`我刚才在练习「${l.title}」时触发了以下真实错误，请围绕这个薄弱点设计一道 3 分钟针对性微练习（换一组新场景数据，帮我彻底巩固该底层机制）：\n${summary.slice(0,1200)}`)
   const own=stats.progress[l.id]?.examples||[]
   const cases=r?.cases||[...l.tests,...own.filter(t=>!l.tests.some(v=>JSON.stringify(t.args)===JSON.stringify(v.args)))],passed=r?.status==='pass',failed=r?.status==='fail'
   const [more,expand]=useState(false)
@@ -34,7 +44,11 @@ function Feedback({onJump}){
         </button>)}
       </div>}
       {r.raw&&(r.status==='ok'?<pre>{r.raw}</pre>:<details className="consoleDetails"><summary>查看编译器原始输出</summary><pre className="termError">{r.raw}</pre></details>)}
-      {r.status!=='ok'&&<Btn look="outline" icon={Sparkles} onClick={()=>showAssist('coach')}>让导师解释</Btn>}
+      {r.status!=='ok'&&<div className="row errLoopBar">
+        <Btn look="outline" icon={Sparkles} onClick={()=>showAssist('coach')}>让导师解释</Btn>
+        <Btn data-testid="error-archive-memory" look="outline" icon={BookmarkPlus} onClick={()=>archivePitfall(`状态：${r.status}\n提示：${r.hint||''}\n报错：\n${(r.raw||r.output||'').slice(0,320)}`)}>归档坑点到记忆</Btn>
+        <Btn data-testid="error-to-drill" look="soft" icon={FlaskConical} onClick={()=>drillFromError(`错误状态：${r.status}\n诊断：${r.hint||''}\n原始输出：${(r.raw||r.output||'').slice(0,600)}`)}>生成 3 分钟微练习</Btn>
+      </div>}
     </>}
   </div>
   const visible=more?cases:cases.filter((t,i)=>i<3||t.personal||(t===firstFail&&i>=3))
@@ -47,6 +61,10 @@ function Feedback({onJump}){
         {!passed&&<Btn title="打开提示" icon={Lightbulb} size={15} onClick={()=>work.setTab('hints')}/>}
       </div>
       {failed?<p>{r.hint}</p>:<p data-testid="result-credit">{stats.progress[l.id]?.lastIndependent?'独立通过。':stats.progress[l.id]?.lastSoftHint?'轻引导通过。':'已记下这次练习。'}{whenDue(stats.progress[l.id]?.next)}再默写一次。{l.gpu?' 也可以在真卡上验证。':''}</p>}
+      {failed&&firstFail&&<div className="row errLoopBar">
+        <Btn data-testid="error-archive-memory" size={12} className="mini" look="outline" icon={BookmarkPlus} onClick={()=>archivePitfall(`未通过用例：${callText(l,firstFail)}\n预期：${fmt(firstFail.expected)}，实际：${fmt(firstFail.actual)}\n原因提示：${r.hint||''}`)}>错题归档记忆</Btn>
+        <Btn data-testid="error-to-drill" size={12} className="mini" look="soft" icon={FlaskConical} onClick={()=>drillFromError(`未通过用例：${callText(l,firstFail)}，预期 ${fmt(firstFail.expected)}，实际返回 ${fmt(firstFail.actual)}。提示：${r.hint||''}`)}>错题转 3 分钟微练习</Btn>
+      </div>}
       {passed&&<div className="reinforce" data-testid="pass-practice">
         <b>趁热巩固</b>
         <button data-testid="compare-minute" onClick={()=>goLesson(l.id,false,'case')}><FlaskConical size={14}/>1 分钟踩坑对照</button>

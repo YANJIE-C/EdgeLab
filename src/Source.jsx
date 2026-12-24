@@ -1,6 +1,6 @@
 import {useCatalog,usePracticeState,useJournalState,useNavigation} from './contexts'
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Compass,Layers,Lightbulb,Maximize2,MessageSquareText,Minimize2,NotebookPen,Pencil,Plus,Search,Sparkles,Trash2,WrapText,X,Zap} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Compass,Layers,Lightbulb,Link2,Maximize2,MessageSquareText,Minimize2,NotebookPen,Pencil,Plus,Search,Sparkles,Trash2,WrapText,X,Zap} from 'lucide-react'
 import {Btn,clamp,CopyButton,CppIcon,cx,Drag,Inline,Label,Modal,Note,Switcher,two,useStored,Vs} from './shared'
 import Editor from './Editor'
 import Coach from './Coach'
@@ -51,8 +51,36 @@ export default function Source(){
   const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
   const [wide,adjust]=useStored('source-split',35),[quickProv,setQuickProv]=useStored('source-quick-provider','chatgpt')
   const [mentorPreset,setMentorPreset]=useState(null),[pinnedSnippet,setPinnedSnippet]=useState(null),[pickedHitIdx,setPickedHitIdx]=useState(0)
+  const [jumpLine,setJumpLine]=useState(0)
   const {items:customSyntax}=useCustomSyntax()
   const editor=useRef(null),host=useRef(null),active=useRef(null),codeWrap=useRef(null)
+
+  useEffect(()=>{
+    const onAnchorJump=ev=>{
+      const anc=ev.detail
+      if(!anc)return
+      if(anc.sourceId==='__builtin__'){
+        setSrcMode('builtin')
+        showRange([anc.startLine||1,anc.endLine||anc.startLine||1])
+      }else{
+        const idx=(proj.sources||[]).findIndex(d=>d.id===anc.sourceId)
+        if(idx>=0){
+          setSrcMode('project');setDocIdx(idx)
+          const secs=proj.sources[idx].sections||[]
+          const si=secs.findIndex(x=>(anc.startLine||1)>=x.a&&(anc.startLine||1)<=x.b)
+          setPSecIdx(si>=0?si:0)
+          setJumpLine(anc.startLine||1)
+          change('guide')
+        }
+      }
+    }
+    window.addEventListener('edgelab:jump-source-anchor',onAnchorJump)
+    return()=>window.removeEventListener('edgelab:jump-source-anchor',onAnchorJump)
+  },[proj.sources,showRange])
+  useEffect(()=>{
+    if(!jumpLine||!editor.current)return
+    requestAnimationFrame(()=>{editor.current?.revealLineInCenter(jumpLine);setJumpLine(0)})
+  },[jumpLine,docIdx,srcMode])
   const handleSelect=(text,info)=>{
     choose(text)
     setSelInfo(text.trim()?info||null:null)
@@ -167,6 +195,10 @@ export default function Source(){
 
   const activeFile=isProj?activeDoc.filename:'stream.cu'
   const activeLang=isProj?(activeDoc.language||'cpp'):'cpp'
+  const fileAnchors=useMemo(()=>{
+    const curId=isProj?activeDoc.id:'__builtin__'
+    return (proj.paperAnchors||[]).filter(a=>a.sourceId===curId||a.filename===activeFile)
+  },[proj.paperAnchors,isProj,activeDoc?.id,activeFile])
   const syntaxMatch=useMemo(()=>selected.trim()?fuzzyLookupSyntax(selected,{langHint:activeLang,customEntries:customSyntax,limit:4}):{best:null,hits:[]},[selected,activeLang,customSyntax])
   const instantEntry=syntaxMatch.best?(syntaxMatch.hits[pickedHitIdx]||syntaxMatch.best):null
   const projectMapSummary=useMemo(()=>{
@@ -351,6 +383,21 @@ export default function Source(){
               {notes.length>0&&<details className="generated"><summary>展开中文注释 · {notes.length} 条</summary>{notes.map((t,j)=><p key={j}>{t}</p>)}</details>}
               {s.q&&<div className="selfTest"><h4><Lightbulb size={16}/>想一想</h4><p>{s.q}</p>
                 {visible?<p className="answer">{s.answer}</p>:<Btn onClick={()=>show(true)} look="outline">核对理解</Btn>}</div>}
+              {fileAnchors.length>0&&<div className="srcAnchorBox" data-testid="source-paper-anchors">
+                <h4><Link2 size={14}/>关联论文公式锚点（{fileAnchors.length}）</h4>
+                {fileAnchors.map(a=><div key={a.id} className="srcAnchorRow">
+                  <button type="button" className="srcAnchorJump" onClick={()=>{
+                    editor.current?.revealLineInCenter(a.startLine||1)
+                  }}>
+                    <b>L{a.startLine}–{a.endLine} · {a.note}</b>
+                    <small>《{a.paperTitle}》第 {a.page} 页</small>
+                  </button>
+                  <Btn size={12} className="mini" look="outline" onClick={()=>{
+                    goView('papers')
+                    setTimeout(()=>window.dispatchEvent(new CustomEvent('edgelab:jump-paper',{detail:{paperKey:a.paperKey,page:a.page}})),40)
+                  }}>回论文 P.{a.page}</Btn>
+                </div>)}
+              </div>}
               {current&&current.id!==s.lesson&&<button className="goLink backLink" data-testid="source-return" onClick={()=>goView('learn')}><ArrowLeft size={18}/><span><small>返回刚才的练习（保持原路线）</small><b>{current.title}</b></span><ArrowRight size={16}/></button>}
               {lesson&&<button className="goLink" onClick={()=>goLesson(s.lesson)}><Code2 size={18}/><span><small>{current?.id===s.lesson?'返回当前练习':'本节对应端侧练习'}</small><b>{lesson.title}</b></span><ArrowRight size={16}/></button>}
               <Btn className="askSrc" icon={Sparkles} onClick={question}>在侧栏请导师精讲</Btn>

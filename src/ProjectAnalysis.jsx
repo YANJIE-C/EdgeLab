@@ -1,14 +1,15 @@
 import {useEffect,useMemo,useState} from 'react'
 import {
-  BarChart3,Check,CheckCircle2,Compass,Download,FileText,FlaskConical,
-  Pencil,Play,Plus,RefreshCw,Save,Sparkles,Trash2,Wand2,X
+  BarChart3,CalendarRange,Check,CheckCircle2,Compass,Download,FileText,FlaskConical,
+  GitCompareArrows,Pencil,Play,Plus,RefreshCw,Save,Sparkles,Trash2,Wand2,X
 } from 'lucide-react'
 import {useNavigation} from './contexts'
-import {api,Btn,cx,dateLabel,saveDownload} from './shared'
+import {api,Btn,CopyButton,cx,dateLabel,Modal,saveDownload} from './shared'
 import Coach from './Coach'
 import {ChartView} from './ExperimentBench'
 import {parseBlueprintReply} from './blueprintData'
 import {normalizeChartSpec,parseChartFromText,useProjects} from './projectsStore'
+import {buildWeeklyDigest,diffRuns} from './researchTools'
 
 function extractNumericMap(text){
   const out={}
@@ -74,8 +75,33 @@ export default function ProjectAnalysis({onGoBench,onOpenRef}){
   const [lastReply,setLastReply]=useState('')
   const [appliedMsg,setAppliedMsg]=useState('')
 
+  // Run A vs Run B Diff comparator
+  const [diffAId,setDiffAId]=useState(()=>runs[1]?.id||runs[0]?.id||'')
+  const [diffBId,setDiffBId]=useState(()=>runs[0]?.id||'')
+  const runA=useMemo(()=>runs.find(r=>r.id===diffAId)||runs[1]||runs[0]||null,[runs,diffAId])
+  const runB=useMemo(()=>runs.find(r=>r.id===diffBId)||runs[0]||null,[runs,diffBId])
+  const runDiff=useMemo(()=>(runA&&runB&&runA.id!==runB.id)?diffRuns(runA,runB):null,[runA,runB])
+
+  // Weekly Group-Meeting Digest modal
+  const [digestOpen,setDigestOpen]=useState(false)
+  const [digestDays,setDigestDays]=useState(7)
+  const [digestText,setDigestText]=useState('')
+  const [digestBusy,setDigestBusy]=useState(false)
+
+  const openWeeklyDigest=async(days=digestDays)=>{
+    setDigestDays(days)
+    setDigestOpen(true)
+    setDigestBusy(true)
+    try{
+      const mem=await api('project-memory',{op:'read',projectId:proj.id}).catch(()=>({content:''}))
+      setDigestText(buildWeeklyDigest(proj,{memoryMd:mem?.content||'',days}))
+    }finally{setDigestBusy(false)}
+  }
+
   useEffect(()=>{
     setSelectedIds((proj.runs||[]).slice(0,3).map(r=>r.id))
+    setDiffAId((proj.runs||[])[1]?.id||(proj.runs||[])[0]?.id||'')
+    setDiffBId((proj.runs||[])[0]?.id||'')
     setAppliedMsg('')
     setPreset(null)
   },[proj.id])
@@ -225,6 +251,7 @@ export default function ProjectAnalysis({onGoBench,onOpenRef}){
           <BarChart3 size={16}/>
           <h3>{proj.name||'当前项目'} · 实验结果可视化</h3>
           <div className="push"/>
+          <Btn data-testid="weekly-digest-btn" size={12} className="mini" look="soft" icon={CalendarRange} onClick={()=>openWeeklyDigest(7)}>组会周报</Btn>
           <Btn size={12} className="mini" look="outline" icon={FlaskConical} onClick={onGoBench}>去实验台跑实验</Btn>
           <Btn size={12} className="mini" look="outline" icon={Compass} onClick={()=>openModal('blueprint')}>管理完整计划</Btn>
           {onOpenRef&&<Btn size={12} className="mini" onClick={onOpenRef}>参考示例</Btn>}
@@ -297,6 +324,55 @@ export default function ProjectAnalysis({onGoBench,onOpenRef}){
             </div>
           })}
         </div>:<div className="bpEmptyMini">当前项目还没有实验记录。可在「实验台」运行后点「记入本次实验」，或点上方「新增记录」手动录入指标，或从下方引入本机测量记录。</div>}
+
+        {/* Run A vs Run B Diff Comparator */}
+        {runs.length>=2&&<div className="runDiffBox" data-testid="run-diff-panel">
+          <div className="row runDiffHead">
+            <GitCompareArrows size={14}/>
+            <b>实验运行 Diff 对照器（超参 & 指标涨跌）</b>
+            <div className="push"/>
+            {runDiff&&<Btn size={12} className="mini" look="soft" icon={Sparkles} onClick={()=>{
+              const summary=runDiff.metrics.map(m=>`${m.key}: ${m.a??'—'} -> ${m.b??'—'} (${m.pct!=null?(m.pct>0?'+':'')+m.pct.toFixed(1)+'%':'—'})`).join('\n')
+              setPreset(p=>({seq:(p?.seq||0)+1,text:`请对比以下两次实验运行的差异并做专业归因：\n基线 Run A (${runA.name||runA.cmd})：\`${runA.cmd}\`\n对照 Run B (${runB.name||runB.cmd})：\`${runB.cmd}\`\n指标变化：\n${summary||'见日志差异'}\n\n请分析：1）具体是哪项改动导致变化；2）是否存在口径/噪声干扰；3）下一步最值得验证的消融实验。`,attach:true}))
+              tell('已将本次 Run A vs Run B 差异填入右侧 AI 诊断框！')
+            }}>AI 诊断变化</Btn>}
+          </div>
+          <div className="runDiffPickers">
+            <label><span>基线 Run A</span>
+              <select data-testid="diff-select-a" value={runA?.id||''} onChange={e=>setDiffAId(e.target.value)}>
+                {runs.map(r=><option key={r.id} value={r.id}>{r.name||r.cmd} ({dateLabel(r.at)})</option>)}
+              </select>
+            </label>
+            <label><span>对照 Run B</span>
+              <select data-testid="diff-select-b" value={runB?.id||''} onChange={e=>setDiffBId(e.target.value)}>
+                {runs.map(r=><option key={r.id} value={r.id}>{r.name||r.cmd} ({dateLabel(r.at)})</option>)}
+              </select>
+            </label>
+          </div>
+          {runDiff?<>
+            {(runDiff.removedArgs.length>0||runDiff.addedArgs.length>0)&&<div className="runDiffArgs">
+              <small>命令/超参差异：</small>
+              {runDiff.removedArgs.map((a,i)=><code key={'r'+i} className="diffDel">− {a}</code>)}
+              {runDiff.addedArgs.map((a,i)=><code key={'a'+i} className="diffAdd">+ {a}</code>)}
+            </div>}
+            {runDiff.metrics.length>0?<table className="runDiffTable">
+              <thead><tr><th>指标</th><th>Run A</th><th>Run B</th><th>变化 / 加速比</th></tr></thead>
+              <tbody>{runDiff.metrics.map(m=><tr key={m.key}>
+                <td><b>{m.key}</b>{m.unit&&<small> ({m.unit})</small>}</td>
+                <td><code>{m.a??'—'}</code></td>
+                <td><code>{m.b??'—'}</code></td>
+                <td className={m.improved===true?'mint':m.improved===false?'dangerText':''}>
+                  {m.pct!=null?<b>{m.pct>0?'+':''}{m.pct.toFixed(1)}%</b>:'—'}
+                  {m.speedup!=null&&m.speedup>1.01&&<span className="diffSpeedup"> {m.speedup.toFixed(2)}×</span>}
+                </td>
+              </tr>)}</tbody>
+            </table>:<small className="dim">这两条记录暂无同名数值指标，可在下方查看原始日志差异。</small>}
+            {(runDiff.onlyA.length>0||runDiff.onlyB.length>0)&&<details className="runDiffLogs">
+              <summary>查看日志差异（− {runDiff.onlyA.length} 行 / + {runDiff.onlyB.length} 行）</summary>
+              <pre>{[...runDiff.onlyA.map(l=>'- '+l),...runDiff.onlyB.map(l=>'+ '+l)].join('\n')}</pre>
+            </details>}
+          </>:<small className="dim">请选择两条不同的运行记录进行对比。</small>}
+        </div>}
 
         {/* Optional local disk measurement records picker */}
         <div className="projDiskBox">
@@ -379,5 +455,32 @@ export default function ProjectAnalysis({onGoBench,onOpenRef}){
         />
       </div>
     </aside>
+
+    {digestOpen&&<Modal width="780px" title={'组会科研进展周报 · '+(proj.name||'当前项目')} icon={CalendarRange} onClose={()=>setDigestOpen(false)} foot={<>
+      <Btn size={12} className="mini" look="soft" icon={Sparkles} onClick={()=>{
+        setPreset(p=>({seq:(p?.seq||0)+1,text:`请把下面这份「${proj.name}」的组会周报草稿润色成 3 分钟结构化组会口述稿（保留全部真实数据，不编造指标），分为：① 本周核心进展与实测数据；② 遇到的关键技术问题与排障思路；③ 下周最优先的 2 项验证动作：\n\n`+digestText.slice(0,2600),attach:false}))
+        setDigestOpen(false)
+        tell('已装填周报到右侧 AI，发送即可生成 3 分钟组会口述稿！')
+      }}>AI 润色成 3 分钟口述稿</Btn>
+      <Btn size={12} className="mini" look="outline" icon={Save} onClick={async()=>{
+        await api('project-memory',{op:'append',projectId:proj.id,heading:'组会周报快照',note:digestText.slice(0,900)}).catch(()=>{})
+        tell('已将本周报摘要归档到项目记忆 (MEMORY.md)！')
+      }}>归档到项目记忆</Btn>
+      <div className="push"/>
+      <CopyButton label="复制 Markdown" text={digestText}/>
+      <Btn look="primary" icon={Download} onClick={()=>saveDownload((proj.name||'edgelab')+'-组会周报-'+new Date().toISOString().slice(0,10)+'.md',digestText,'text/markdown')}>导出 .md</Btn>
+    </>}>
+      <div className="weeklyDigestModal" data-testid="weekly-digest-modal">
+        <div className="row weeklyDigestBar">
+          <small>汇总周期：</small>
+          {[[7,'近 7 天'],[14,'近 14 天'],[0,'全部记录']].map(([d,lb])=>
+            <button key={d} type="button" className={cx('benchChip',digestDays===d&&'active')} onClick={()=>openWeeklyDigest(d)}>{lb}</button>
+          )}
+          <div className="push"/>
+          <small>{digestBusy?'正在读取项目记忆与记录…':'自动汇总阶段进度、实测记录、实验报告、论文锚点与坑点归档'}</small>
+        </div>
+        <textarea data-testid="weekly-digest-editor" className="weeklyDigestEditor scroll" rows={16} value={digestText} onChange={e=>setDigestText(e.target.value)}/>
+      </div>
+    </Modal>}
   </div>
 }
