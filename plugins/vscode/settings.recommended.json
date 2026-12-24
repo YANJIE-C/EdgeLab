@@ -1,0 +1,13 @@
+{
+  "editor.fontFamily": "'Cascadia Mono', Consolas, 'Noto Sans SC', 'Microsoft YaHei UI', monospace",
+  "editor.fontSize": 15,
+  "editor.tabSize": 4,
+  "editor.minimap.enabled": false,
+  "files.encoding": "utf8",
+  "files.autoSave": "afterDelay",
+  "files.autoSaveDelay": 1100,
+  "files.associations": {
+    "*.cu": "cpp",
+    "*.cuh": "cpp"
+  }
+}

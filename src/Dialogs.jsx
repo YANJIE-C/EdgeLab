@@ -1,6 +1,6 @@
 import {useCatalog,useJournalState,usePracticeState,useNavigation} from './contexts'
 import {useEffect,useState} from 'react'
-import {AlertTriangle,Check,Compass,Cpu,History,Keyboard,Monitor,Play,RefreshCw,RotateCcw,Settings,ShieldCheck,Sparkles,Type} from 'lucide-react'
+import {AlertTriangle,Check,Compass,Cpu,History,Keyboard,Monitor,Play,Puzzle,RefreshCw,RotateCcw,Settings,ShieldCheck,Sparkles,Type} from 'lucide-react'
 import {api,Btn,Busy,CopyButton,cx,dateLabel,display,Empty,Modal,Toggle} from './shared'
 import {CourseRail} from './features/workbench/CourseRail'
 import Coach from './Coach'
@@ -9,6 +9,8 @@ import Hub from './Hub'
 import StartCpp from './StartCpp'
 import DomainBlueprint from './DomainBlueprint'
 import {TypographyControls} from './TypographyPopover'
+import AiRolesSettings from './AiRolesSettings'
+import VscodeExtensions from './VscodeExtensions'
 
 function GpuCheck({close}){
   const {data,lesson:l,onStats}=useCatalog()
@@ -100,8 +102,12 @@ export default function Dialogs(){
           <div className="typoSettingsHead"><Type size={15}/><b>全局字体、字号与粗细</b><small>应用于全站阅读区、侧栏与代码</small></div>
           <TypographyControls/>
         </div>
+        <div className="typoSettingsBlock">
+          <AiRolesSettings/>
+        </div>
         <div><span><b>学习工具</b><small>今日安排、研究方向计划、加练和跨课程笔记</small></span><Btn icon={Compass} onClick={()=>openModal('blueprint')}>方向计划</Btn><Btn onClick={()=>openModal('today')}>今日训练</Btn><Btn onClick={()=>openModal('workshop')}>加课</Btn></div>
         <div><span><b>VS Code 工作区</b><small>{data.system.updatePending?'有待完成的更新。可在已打开的编辑器中选择「文件 → 从文件打开工作区」。':'点击「VS Code」会调用本机 VS Code 与已装插件；首次打开请先信任工作区，保存后自动同步回实训台。'}</small></span><CopyButton look="outline" label="复制路径" text={data.system.workspace}/></div>
+        <div><span><b>VS Code 本地插件</b><small>与本机 ~/.vscode/extensions 实时共享，内置推荐工科插件包一键同步</small></span><Btn icon={Puzzle} look="outline" data-testid="open-vscode-ext" onClick={()=>openModal('vscode-ext')}>管理与同步</Btn></div>
         <div><span><b>代码自动换行</b></span><Toggle label="自动换行" value={settings.wrap!==false} onChange={wrap=>changeSettings({wrap})}/></div>
         <div><span><b>减少界面动效</b></span><Toggle label="减少动效" value={settings.reduce} onChange={reduce=>changeSettings({reduce})}/></div>
         <div><span><b>默认显卡</b><small>只在你手动提交时连接</small></span><select value={settings.station||data.stations[0].id} onChange={e=>changeSettings({station:e.target.value})}>{data.stations.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
@@ -116,6 +122,7 @@ export default function Dialogs(){
       <p>拖动分隔线改变面板大小，双击恢复。桌面 VS Code 打开练习后，用 <kbd>Ctrl + Shift + B</kbd> 运行本地检查。受限模式会禁用任务，请先核对工作区文件和来源。正式学习记录以实训台内提交为准。</p>
       <p>代码在本地编译，分步提示可离线查看。打开导师面板可更新版本、模型和额度。发送问题前可选择是否附上当前材料并预览。切换导师会保留各自的草稿。</p>
     </Modal>
+    case 'vscode-ext':return <VscodeExtensions onClose={close}/>
     default:return null
   }
 }

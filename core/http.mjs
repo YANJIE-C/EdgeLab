@@ -67,7 +67,7 @@ const server=createServer(async(req,res)=>{
       res.on('close',()=>{if(!res.writableEnded)abort.abort()})
       let raw=''
       req.setEncoding('utf8')
-      const limit=path==='/api/files'?1200000:path==='/api/store-record'?245000:150000
+      const limit=(path==='/api/files'||path==='/api/exp-write')?1200000:path==='/api/store-record'?245000:150000
       for await(const chunk of req){raw+=chunk;requireIt(raw.length<=limit,'请求太长。')}
       const body=JSON.parse(raw||'{}')
       requireIt(body&&typeof body==='object'&&!Array.isArray(body))

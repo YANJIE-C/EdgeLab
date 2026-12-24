@@ -6,6 +6,7 @@ import {Account,AccountDetails,ModelPicker} from './features/mentor/Account'
 import Conversations from './features/mentor/Conversations'
 import {useLibrary} from './features/mentor/useLibrary'
 import {clearRun,draft,getPref,promptWith,setPref,startRun,stopRun,sync,titles,useAccount,usePreference} from './features/mentor/session'
+import {useRoleConfig} from './aiRoles'
 function Rich({text}){
   return <div className="rich">{String(text).split(/(\x60{3}[\s\S]*?\x60{3})/g).map((part,i)=>i%2?
     <div key={i} className="coachCode"><CopyButton text={part.slice(3,-3).replace(/^[^\n]*\n/,'')} label=""/><pre>{part.slice(3,-3).replace(/^[^\n]*\n/,'')}</pre></div>:
@@ -49,7 +50,7 @@ function oldMessages(scope){
     return Array.isArray(v)?v.filter(m=>typeof m?.text==='string'):[]
   }catch{return []}
 }
-function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,account,openDetails,space}){
+function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,roleCfg,onReply,account,openDetails,space}){
   const {project,projectId,chat,newChat,run,index,show,changing,error,ready}=book
   const key=[space,provider,scope,projectId,chat?.id||'draft'].join('/')
   const [input,write]=useState(()=>preset?.text||draft(key)||initial)
@@ -57,8 +58,10 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
   const appliedPreset=useRef(preset?.seq||0)
   const [before]=useState(()=>provider==='codex'?oldMessages(scope):[])
   const modelKey=base=>'preferred:'+base+':'+key
-  const [chosen,pick]=useState(()=>getPref(modelKey('model'))||chat?.model||getPref(provider+':model'))
-  const [strength,reason]=useState(()=>getPref(modelKey('effort'))||chat?.effort||'')
+  const roleModel=roleCfg?.provider===provider?roleCfg.model:''
+  const roleEffort=roleCfg?.provider===provider?roleCfg.effort:''
+  const [chosen,pick]=useState(()=>getPref(modelKey('model'))||chat?.model||roleModel||getPref(provider+':model'))
+  const [strength,reason]=useState(()=>getPref(modelKey('effort'))||chat?.effort||roleEffort||'')
   const bottom=useRef(null),box=useRef(null),sending=useRef(false),follow=useRef(true)
   const details=account.data,models=details?.models||[],busy=!!run?.busy
   const selected=chosen?models.find(m=>m.id===chosen):models.find(m=>m.default)||models[0]
@@ -83,7 +86,16 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
       await startRun({provider,projectId,chatId:target.id,version:target.version,text:input.trim(),material,model,effort},[key,destination])
     }finally{sending.current=false}
   }
-  useEffect(()=>{if(run?.done)write('')},[run?.done])
+  useEffect(()=>{
+    if(!run?.done)return
+    write('')
+    const last=[...(run.done.messages||[])].reverse().find(m=>!m.me&&m.text)
+    if(last?.text)onReply?.(last.text,run.done)
+  },[run?.done])
+  useEffect(()=>{
+    if(roleModel&&!getPref(modelKey('model')))pick(roleModel)
+    if(roleEffort&&!getPref(modelKey('effort')))reason(roleEffort)
+  },[roleModel,roleEffort])
   useEffect(()=>{
     if(!preset?.seq||!preset.text||preset.seq===appliedPreset.current)return
     appliedPreset.current=preset.seq
@@ -185,13 +197,22 @@ function MentorPane({provider,choose,visible,scope,space,...props}){
     </div>
   </div>
 }
-export default function Coach({scope='general',context,lead='先说你的判断，我会用一个小例子帮你验证，再说它在工程里什么时候适用。',suggestions,initial='',defaultAttach=false,preset=null,visible=true,compact=false}){
+export default function Coach({scope='general',role='mentor',context,lead='先说你的判断，我会用一个小例子帮你验证，再说它在工程里什么时候适用。',suggestions,initial='',defaultAttach=false,preset=null,onReply=null,visible=true,compact=false}){
   const {data}=useCatalog()
   const space=data.spaceId||'default'
-  const [selected,set]=usePreference('provider:'+space,'codex')
+  const [roleCfg]=useRoleConfig(role)
+  const prefKey=role==='mentor'?'provider:'+space:'provider:'+space+':'+role
+  const [selected,set]=usePreference(prefKey,roleCfg.provider||'codex')
+  const prevRoleProv=useRef(roleCfg.provider)
+  useEffect(()=>{
+    if(roleCfg.provider&&roleCfg.provider!==prevRoleProv.current){
+      prevRoleProv.current=roleCfg.provider
+      set(roleCfg.provider)
+    }
+  },[roleCfg.provider])
   const provider=selected==='gemini'?'gemini':'codex'
   const prompts=suggestions||['带我手算一组输入','帮我定位第一个错误','问我一道相关面试题']
   return <div className={cx('coach mentor',compact&&'compact')} data-testid="mentor-panel">
-    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial,defaultAttach,preset}}/>
+    <MentorPane key={provider+':'+scope} {...{provider,choose:set,visible,scope,space,context,lead,prompts,initial,defaultAttach,preset,roleCfg,onReply}}/>
   </div>
 }

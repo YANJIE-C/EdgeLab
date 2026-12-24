@@ -1,0 +1,44 @@
+{
+  "recommendations": [
+    {
+      "id": "ms-vscode.cpptools",
+      "category": "C/C++",
+      "description": "C/C++ 官方语法检查、IntelliSense 跳转与本地调试"
+    },
+    {
+      "id": "ms-vscode.cmake-tools",
+      "category": "Build",
+      "description": "CMake 工程配置、构建目标切换与测试运行"
+    },
+    {
+      "id": "llvm-vs-code-extensions.vscode-clangd",
+      "category": "C/C++",
+      "description": "Clangd 极速语义补全、头文件跳转与静态诊断"
+    },
+    {
+      "id": "nvidia.nsight-vscode-edition",
+      "category": "CUDA",
+      "description": "CUDA (.cu/.cuh) 语法高亮与 NVIDIA Nsight 调试支持"
+    },
+    {
+      "id": "ms-python.python",
+      "category": "Python",
+      "description": "Python 训练脚本、评测分析与虚拟环境支持"
+    },
+    {
+      "id": "ms-vscode-remote.remote-ssh",
+      "category": "Remote",
+      "description": "Remote - SSH 直连远程 GPU / Linux 服务器开发"
+    },
+    {
+      "id": "usernamehw.errorlens",
+      "category": "DX",
+      "description": "行内高亮显示编译错误与警告，减少反复查诊断栏"
+    },
+    {
+      "id": "openai.chatgpt",
+      "category": "AI",
+      "description": "OpenAI Codex 官方 VS Code 集成（同时提供本机 codex.exe）"
+    }
+  ]
+}

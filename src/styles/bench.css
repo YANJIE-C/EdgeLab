@@ -1,0 +1,638 @@
+/* ==========================================================================
+   Multi-Project Experiment Bench (Local / SSH Files, Terminal, Charts, AI)
+   ========================================================================== */
+.benchShell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr) 372px;
+  gap: 12px;
+  min-height: 620px;
+  height: calc(100vh - 180px);
+  max-height: 820px;
+}
+.benchRail,
+.benchCenter,
+.benchAnalyst {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.benchRailHead,
+.benchPaneHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--surface-rail);
+  border-bottom: 1px solid var(--border-subtle);
+  flex: none;
+  min-width: 0;
+}
+.benchRailHead b,
+.benchPaneHead b {
+  font-size: 12.5px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.benchDocTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.benchProjList {
+  flex: 1;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.benchRailPlan {
+  flex: none;
+  border-top: 1px solid var(--border-subtle);
+  padding: 8px 10px 10px;
+  background: var(--surface-rail);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 185px;
+}
+.benchRailPlan small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.benchMiniPlan {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.benchMiniTask {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  text-align: left;
+  padding: 4px 5px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-body);
+}
+.benchMiniTask:hover {
+  background: var(--surface-hover);
+}
+.benchMiniTask i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  color: var(--accent-ink);
+}
+.benchMiniTask.done i {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.benchMiniTask.done span {
+  text-decoration: line-through;
+  color: var(--dim);
+}
+
+/* Center: Environment Bar + Split File Tree/Editor + Terminal */
+.benchEnvBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--surface-rail);
+  border-bottom: 1px solid var(--border-default);
+  flex-wrap: wrap;
+  flex: none;
+}
+.benchModeSwitch {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--surface-base);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  flex: none;
+}
+.benchModeSwitch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.benchModeSwitch button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  font-weight: 600;
+}
+.benchHostIn,
+.benchPathIn,
+.benchPortIn {
+  height: 29px;
+  padding: 4px 8px !important;
+  font-size: 12px;
+  font-family: var(--mono);
+  background: var(--surface-canvas) !important;
+}
+.benchHostIn {
+  width: 150px;
+}
+.benchPortIn {
+  width: 64px;
+  text-align: center;
+}
+.benchPathIn {
+  flex: 1 1 160px;
+}
+.benchBanner {
+  padding: 7px 11px;
+  font-size: 12px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--warning-line);
+  background: var(--warning-soft);
+  color: var(--warning);
+  flex: none;
+}
+
+.benchWorkSplit {
+  flex: 1.15;
+  min-height: 220px;
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  border-bottom: 1px solid var(--border-default);
+  overflow: hidden;
+}
+.benchTreePane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border-subtle);
+  background: var(--surface-rail);
+}
+.benchNewFile {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.benchNewFile input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 4px 7px;
+  font-family: var(--mono);
+}
+.benchTreeList {
+  flex: 1;
+  padding: 6px 4px;
+}
+.benchNode {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 27px;
+  padding-right: 8px;
+  border-radius: 5px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-body);
+}
+.benchNode:hover {
+  background: var(--surface-hover);
+}
+.benchNode.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.benchNode span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.benchLeafGap {
+  display: inline-block;
+  width: 12px;
+  flex: none;
+}
+.benchEmptyHint {
+  padding: 18px 14px;
+  text-align: center;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.65;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+}
+.benchTruncNote {
+  display: block;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.benchEditorPane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--surface-editor);
+}
+.benchEditorHost {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+/* Interactive Terminal */
+.benchTerminal {
+  flex: 0.92;
+  min-height: 195px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-editor);
+}
+.benchQuickCmds {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.benchQuickCmds button {
+  font: 11px var(--mono);
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+.benchQuickCmds button:hover {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+.benchExitTag {
+  font: 600 11px var(--mono);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.benchExitTag.ok {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.benchExitTag.bad {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+.benchCmdRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-canvas);
+  flex: none;
+}
+.benchPrompt {
+  font: 700 13px var(--mono);
+  color: var(--accent);
+}
+.benchCmdRow input {
+  flex: 1;
+  min-width: 0;
+  font: 12.5px var(--mono);
+  padding: 5px 8px !important;
+  background: var(--surface-editor) !important;
+}
+.benchConsole {
+  flex: 1;
+  min-height: 90px;
+  padding: 10px 12px;
+  font: 12px/1.55 var(--mono);
+  color: var(--text-body);
+  background: var(--surface-editor);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.benchRunsStrip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-rail);
+  overflow-x: auto;
+  flex: none;
+}
+.benchRunsStrip small {
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.benchRunChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font: 11px var(--mono);
+  color: var(--text-secondary);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+  white-space: nowrap;
+}
+.benchRunChip.active {
+  border-color: var(--accent-line);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.benchRunChip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.benchRunChip i.bad {
+  background: var(--warning);
+}
+
+/* Right Column: Data Visualization & AI Experiment Report */
+.benchAnalystTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--surface-rail);
+  border-bottom: 1px solid var(--border-subtle);
+  flex: none;
+}
+.benchAnalystTabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 29px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.benchAnalystTabs button[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+  font-weight: 600;
+}
+
+.benchVizPane {
+  flex: 1;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.benchVizEmpty {
+  padding: 26px 14px;
+  text-align: center;
+  border: 1px dashed var(--border-default);
+  border-radius: 9px;
+  color: var(--dim);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.benchVizEmpty b {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.benchVizEmpty p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.benchChartCard {
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.benchChartHead {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.benchChartHead b {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.benchChartHead small {
+  font: 11px var(--mono);
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.benchChip {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+.benchChip.active {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+.benchLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.benchLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.benchLegend i,
+.benchReadout i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.benchSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.benchReadout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hair);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.benchReadout b {
+  color: var(--text-primary);
+}
+.benchReadout span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.benchVizActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.benchPasteChart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--surface-rail);
+  border: 1px solid var(--border-subtle);
+}
+.benchPasteChart b {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 5px;
+  color: var(--text-primary);
+}
+.benchPasteChart textarea {
+  font: 12px/1.55 var(--mono);
+  background: var(--surface-canvas);
+}
+.benchPasteChart small {
+  font-size: 11px;
+  color: var(--dim);
+}
+.benchSavedReport {
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-canvas);
+}
+.benchSavedReport pre {
+  margin-top: 8px;
+  max-height: 180px;
+  font: 12px/1.6 var(--font);
+  color: var(--text-body);
+}
+
+.benchReportPane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.benchAiBar {
+  flex: none;
+  padding: 8px 10px;
+  background: var(--surface-canvas);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.benchAiBar .row {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.benchAiBar small {
+  font-size: 11px;
+  color: var(--dim);
+  line-height: 1.45;
+}
+.benchCoachHost {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.benchCoachHost .coach.mentor {
+  height: 100%;
+}
+
+/* Lab quick jump banner when on teaching tabs */
+.labBenchBanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  margin: 0 0 14px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--text-body);
+  font-size: 12.5px;
+  flex-wrap: wrap;
+}
+.labBenchBanner b {
+  color: var(--text-primary);
+}
+.labBenchBanner > svg {
+  color: var(--accent);
+}
+
+@media (max-width: 1280px) {
+  .benchShell {
+    grid-template-columns: 205px minmax(0, 1fr);
+    height: auto;
+    max-height: none;
+  }
+  .benchCenter {
+    min-height: 540px;
+  }
+  .benchAnalyst {
+    grid-column: 1 / -1;
+    min-height: 460px;
+  }
+}
+@media (max-width: 840px) {
+  .benchShell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .benchWorkSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .benchTreePane {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    max-height: 185px;
+  }
+  .benchEditorHost {
+    min-height: 220px;
+  }
+}

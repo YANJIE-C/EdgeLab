@@ -18,7 +18,8 @@ import {experiment} from './core/cpp-lab.mjs'
 import {validateGpu,deviceCode,bridge,stations,enabled} from './core/gpu.mjs'
 import {materials} from './core/materials.mjs'
 import {getRecord,listRecords,storeRecord} from './core/records.mjs'
-import {openVS,ensureWorkspace,workspace,updatePending} from './core/vscode.mjs'
+import {openVS,ensureWorkspace,workspace,updatePending,listExtensions,installExtension,uninstallExtension} from './core/vscode.mjs'
+import {listHosts,listTree,readTargetFile,writeTargetFile,execCommand} from './core/runner.mjs'
 import {offlineAvailable,localTranslation} from './core/translate.mjs'
 import {codeFiles} from './core/files.mjs'
 import {papers,openPaper,organize,paperAnnotations} from './core/zotero.mjs'
@@ -62,7 +63,7 @@ function catalogInfo(){
 const notePattern=/^(?:code|interview|paper|reading|plan|source|lab):[a-zA-Z0-9_-]{1,58}(?::[a-zA-Z0-9_-]{1,12})?$/
 const fileKey=/^[A-Z0-9]{6,12}$/
 async function api(action,p,signal,emit) {
-  if(teamPreview&&(['mentor-send','coach','vs','zotero','device','gpu'].includes(action)||
+  if(teamPreview&&(['mentor-send','coach','vs','vscode-extensions','vscode-extension-install','vscode-extension-uninstall','exp-hosts','exp-tree','exp-read','exp-write','exp-exec','zotero','device','gpu'].includes(action)||
     action==='draft'&&p.mode==='codex'||action==='organize'&&p.scope!=='local')){
     throw Error('协作预览已隔离外部操作。请改用本机练习和示例材料。')
   }
@@ -180,6 +181,14 @@ async function api(action,p,signal,emit) {
       requireIt(p.source||l)
       return openVS(l,!!state.progress[l?.id]?.review,p.line,!!p.source)
     }
+    case 'vscode-extensions':return listExtensions()
+    case 'vscode-extension-install':return installExtension(p.id,!!p.force)
+    case 'vscode-extension-uninstall':return uninstallExtension(p.id)
+    case 'exp-hosts':return listHosts()
+    case 'exp-tree':return listTree(p)
+    case 'exp-read':return readTargetFile(p)
+    case 'exp-write':return writeTargetFile(p)
+    case 'exp-exec':return execCommand(p,signal,emit)
     case 'zotero':return openApp(zotero)
     case 'papers':return {...await papers(!!p.force),offlineTranslator:offlineAvailable()}
     case 'translate-local':return localTranslation(p)
@@ -218,4 +227,4 @@ async function api(action,p,signal,emit) {
     default:throw Error('功能未找到。')
   }
 }
-const server=listen({port,api,version,release,streaming:['mentor-send']})
+const server=listen({port,api,version,release,streaming:['mentor-send','exp-exec']})

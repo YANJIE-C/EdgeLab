@@ -34,6 +34,7 @@ import './styles/engineering.css'
 import './styles/mentor.css'
 import './styles/responsive.css'
 import './styles/blueprint.css'
+import './styles/bench.css'
 import './styles/typography.css'
 import {applyTypography,loadTypography} from './typography'
 

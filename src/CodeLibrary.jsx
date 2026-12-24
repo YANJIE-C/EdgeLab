@@ -1,6 +1,6 @@
 import {useCatalog,useNavigation,usePracticeState,useJournalState} from './contexts'
 import {useLayoutEffect,useRef,useState} from 'react'
-import {ArrowDownToLine,ArrowUpRight,BookOpen,ChevronDown,ChevronRight,CircleAlert,CloudOff,Code2,Copy,Ellipsis,FileCode2,FilePlus2,FileText,Folder,FolderOpen,FolderPlus,History,PanelLeft,PenLine,Play,Plus,RefreshCw,Save,Search,Sparkles,SquareTerminal,Trash2,Upload,WrapText,X} from 'lucide-react'
+import {ArrowDownToLine,ArrowUpRight,BookOpen,ChevronDown,ChevronRight,CircleAlert,CloudOff,Code2,Copy,Ellipsis,FileCode2,FilePlus2,FileText,Folder,FolderOpen,FolderPlus,History,PanelLeft,PenLine,Play,Plus,Puzzle,RefreshCw,Save,Search,Sparkles,SquareTerminal,Trash2,Upload,WrapText,X} from 'lucide-react'
 import {api,Btn,Busy,CppIcon,cx,Drag,saveDownload,useStored,Vs} from './shared'
 import Editor from './Editor'
 import CodeDialogs from './CodeDialogs'
@@ -192,7 +192,7 @@ function FileTabs({desk}){
 
 function Studio({desk}){
   const {settings,changeSettings}=useJournalState()
-  const {ask}=useNavigation()
+  const {ask,openModal}=useNavigation()
   const {active:d,status,save,create,handle,type,check,show,openVS,opening,move,result,caret,running,bottom,setBottom}=desk
   const main=useRef(null),[height,resize]=useStored('files-output-height',26)
   const [more,setMore]=useState(false)
@@ -216,6 +216,7 @@ function Studio({desk}){
         <button onClick={copy}><Copy size={15}/>另存副本</button>
         <button onClick={()=>show({op:'history'})}><History size={15}/>文件历史</button>
         {ask&&<button onClick={explain}><Sparkles size={15}/>请导师看代码</button>}
+        {openModal&&<button onClick={()=>openModal('vscode-ext')}><Puzzle size={15}/>VS Code 插件同步</button>}
         <button onClick={()=>changeSettings({wrap:settings.wrap===false})}><WrapText size={15}/>{settings.wrap===false?'开启':'关闭'}自动换行</button>
         <button onClick={()=>saveDownload(nameOf(d.path),d.code)}><ArrowDownToLine size={15}/>下载文件</button>
       </div></>}

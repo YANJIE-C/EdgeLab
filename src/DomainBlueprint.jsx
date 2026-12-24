@@ -1,18 +1,21 @@
 import {useMemo,useState} from 'react'
-import {Check,Compass,Download,FileCode2,ListPlus,Plus,RotateCcw,Sparkles,Trash2,Upload} from 'lucide-react'
+import {Check,Compass,Download,FileCode2,FlaskConical,FolderPlus,ListPlus,Plus,RotateCcw,Sparkles,Trash2,Upload} from 'lucide-react'
 import {useNavigation} from './contexts'
 import {Btn,CopyButton,cx,Modal,saveDownload} from './shared'
 import Coach from './Coach'
 import {
   BUILD_TASKS,DAILY_OPTIONS,DOMAIN_TEMPLATES,GOALS,WEEKS_OPTIONS,
-  buildBlueprintContext,buildBlueprintMarkdown,loadBlueprint,makeDefaultBlueprint,
-  parseChecklistLines,saveBlueprint
+  buildBlueprintContext,buildBlueprintMarkdown,makeDefaultBlueprint,parseChecklistLines
 } from './blueprintData'
+import {useProjects} from './projectsStore'
 
 export default function DomainBlueprint({close}){
-  const {openModal,tell}=useNavigation()
-  const [bp,setBp]=useState(()=>loadBlueprint())
-  const [tab,setTab]=useState('setup') // mobile/narrow switcher: setup | mentor
+  const {openModal,goLab,tell}=useNavigation()
+  const {projects,active:bp,selectProject,createProject,updateActive,deleteProject}=useProjects()
+  const [tab,setTab]=useState('setup') // mobile switcher: setup | mentor
+  const [creating,setCreating]=useState(false)
+  const [draftTpl,setDraftTpl]=useState('robotics-slam')
+  const [draftName,setDraftName]=useState('')
   const [newPhase,setNewPhase]=useState('阶段 1')
   const [newTitle,setNewTitle]=useState('')
   const [newDeliv,setNewDeliv]=useState('')
@@ -20,16 +23,33 @@ export default function DomainBlueprint({close}){
   const [pasteText,setPasteText]=useState('')
   const [preset,setPreset]=useState(null)
 
-  const commit=next=>{
-    setBp(next)
-    saveBlueprint(next)
-  }
-  const patch=part=>commit({...bp,...part})
+  const patch=part=>updateActive(part)
   const applyTemplate=id=>{
-    commit(makeDefaultBlueprint(id))
+    const base=makeDefaultBlueprint(id)
+    updateActive({
+      templateId:base.templateId,
+      name:base.name,
+      field:base.field,
+      focus:base.focus,
+      stack:base.stack,
+      hardware:base.hardware,
+      background:base.background,
+      goal:base.goal,
+      weeks:base.weeks,
+      dailyMins:base.dailyMins,
+      plan:base.plan
+    })
     setPreset(null)
     const t=DOMAIN_TEMPLATES.find(d=>d.id===id)
-    tell('已切换为「'+(t?.short||id)+'」工科模板，可按你的课题继续微调。')
+    tell('已切换当前项目为「'+(t?.short||id)+'」工科模板。')
+  }
+  const handleCreate=e=>{
+    e.preventDefault()
+    const created=createProject(draftTpl,draftName)
+    setDraftName('')
+    setCreating(false)
+    setPreset(null)
+    tell('已新建项目与研究方向「'+created.name+'」。')
   }
   const toggleTask=id=>patch({plan:bp.plan.map(item=>item.id===id?{...item,done:!item.done}:item)})
   const removeTask=id=>patch({plan:bp.plan.filter(item=>item.id!==id)})
@@ -68,27 +88,64 @@ export default function DomainBlueprint({close}){
   const launchTask=task=>{
     setPreset(p=>({seq:(p?.seq||0)+1,text:task.prompt(bp),attach:true}))
     setTab('mentor')
-    tell('已载入「'+task.label+'」指令并附上当前蓝图，请在右侧核对后发送给 Codex 或 Gemini。')
+    tell('已载入「'+task.label+'」指令并附上当前项目蓝图，请在右侧核对后发送。')
   }
 
-  return <Modal width="1040px" title="研究方向与构建计划 · 多工科适配" icon={Compass} onClose={close} foot={<>
+  return <Modal width="1180px" title="多项目研究方向与重构工作台" icon={Compass} onClose={close} foot={<>
+    <Btn icon={FlaskConical} look="soft" onClick={()=>{close();goLab('bench')}}>进入项目实验台</Btn>
     <Btn icon={Download} look="outline" onClick={()=>{saveDownload('EdgeLab-研究蓝图-'+(bp.templateId||'custom')+'.md',markdown,'text/markdown');tell('已导出研究蓝图 Markdown，可直接发给任意 Codex / Gemini。')}}>导出蓝图 .md</Btn>
     <CopyButton look="outline" text={markdown} label="复制完整蓝图"/>
     <Btn icon={Upload} look="outline" onClick={()=>openModal('workshop-import')}>导入生成的题目 JSON</Btn>
     <div className="push"/>
     <Btn look="primary" onClick={close}>完成</Btn>
   </>}>
-    <div data-testid="blueprint-studio" className={cx('bpStudio',tab==='mentor'?'showMentor':'showSetup')}>
+    <div data-testid="blueprint-studio" className={cx('bpStudio withProjects',tab==='mentor'?'showMentor':'showSetup')}>
       <div className="bpMobileTabs" role="tablist" aria-label="视图切换">
-        <button type="button" role="tab" aria-selected={tab==='setup'} onClick={()=>setTab('setup')}>方向与阶段计划</button>
-        <button type="button" role="tab" aria-selected={tab==='mentor'} onClick={()=>setTab('mentor')}>本机 Codex / Gemini 构建</button>
+        <button type="button" role="tab" aria-selected={tab==='setup'} onClick={()=>setTab('setup')}>项目与阶段计划</button>
+        <button type="button" role="tab" aria-selected={tab==='mentor'} onClick={()=>setTab('mentor')}>本机 Codex / Gemini 重构</button>
       </div>
+
+      <aside className="bpProjectRail" data-testid="bp-project-rail">
+        <div className="bpRailHead">
+          <b>全部项目（{projects.length}）</b>
+          <Btn data-testid="bp-new-project" icon={FolderPlus} className="mini" look="soft" onClick={()=>setCreating(v=>!v)}>新建</Btn>
+        </div>
+
+        {creating&&<form className="bpNewBox" onSubmit={handleCreate}>
+          <select aria-label="新项目工科模板" value={draftTpl} onChange={e=>setDraftTpl(e.target.value)}>
+            {DOMAIN_TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.short} · {t.field||'自定义'}</option>)}
+          </select>
+          <input data-testid="bp-new-name" type="text" placeholder="项目名称（留空则用模板名）" value={draftName} onChange={e=>setDraftName(e.target.value)}/>
+          <div className="row">
+            <Btn className="mini" onClick={()=>setCreating(false)}>取消</Btn>
+            <div className="push"/>
+            <Btn type="submit" className="mini" look="primary">创建项目</Btn>
+          </div>
+        </form>}
+
+        <div className="bpProjectList scroll">
+          {projects.map(p=>{
+            const done=p.plan.filter(x=>x.done).length
+            const active=p.id===bp.id
+            return <div key={p.id} className={cx('bpProjItem',active&&'active')}>
+              <button type="button" className="bpProjSelect" onClick={()=>{selectProject(p.id);setPreset(null)}}>
+                <b>{p.name||'未命名项目'}</b>
+                <small>{p.field||'工科方向'} · {done}/{p.plan.length}</small>
+                <span className="bpEnvPill">{p.runner?.mode==='ssh'?'SSH: '+(p.runner.sshHost||'未填'):'本机环境'}</span>
+              </button>
+              {projects.length>1&&<button type="button" className="bpDel" title="删除此项目" aria-label={'删除项目 '+p.name} onClick={()=>deleteProject(p.id)}>
+                <Trash2 size={13}/>
+              </button>}
+            </div>
+          })}
+        </div>
+      </aside>
 
       <section className="bpLeft scroll">
         <div className="bpSection">
           <div className="bpSecHead">
-            <b>选择工科领域模板</b>
-            <small>支持任意工科方向二次定制，修改自动保存在本机</small>
+            <b>当前项目工科模板</b>
+            <small>支持多项目并行，不同项目可指向不同学科与服务器</small>
           </div>
           <div className="bpTemplates" role="group" aria-label="工科方向模板">
             {DOMAIN_TEMPLATES.map(t=><button key={t.id} type="button" data-testid={'bp-tpl-'+t.id}
@@ -99,7 +156,7 @@ export default function DomainBlueprint({close}){
 
         <div className="bpSection bpFormGrid">
           <label className="bpField span2">
-            <span>研究方向名称</span>
+            <span>研究方向 / 项目名称</span>
             <input data-testid="bp-name" type="text" placeholder="例如：云边协同与端侧推理加速 / 视觉 SLAM / 嵌入式 RTOS"
               value={bp.name} onChange={e=>patch({name:e.target.value})}/>
           </label>
@@ -197,8 +254,8 @@ export default function DomainBlueprint({close}){
         <div className="bpLaunchBar">
           <div className="bpLaunchHead">
             <Sparkles size={14}/>
-            <b>一键交给本机 Codex / Gemini 构建</b>
-            <small>自动填入提示词并附上左侧蓝图，预览确认后再发送</small>
+            <b>用本机 Codex / Gemini 重构本项目</b>
+            <small>默认使用设置中的「重构」模型，可在下方随时切换</small>
           </div>
           <div className="bpTaskBtns">
             {BUILD_TASKS.map(t=><button key={t.id} type="button" data-testid={'bp-task-'+t.id}
@@ -210,11 +267,12 @@ export default function DomainBlueprint({close}){
         </div>
         <div className="bpCoachHost">
           <Coach
-            scope={'blueprint-'+(bp.templateId||'custom')}
+            role="refactor"
+            scope={'blueprint-'+bp.id}
             context={context}
             defaultAttach
             preset={preset}
-            lead="这里直接连接你本机的 Codex 与 Gemini。点上方按钮即可生成专属阶段计划、可导入 EdgeLab 的 C++17 实训题 JSON，或整套工科方向改造方案。"
+            lead="这里直接连接你本机的 Codex 与 Gemini。可为左侧选中的工科项目重构阶段学习计划、生成 C++17 核验实训题 JSON，或整仓定制改造方案。"
             suggestions={BUILD_TASKS.map(t=>t.label+'：按我左侧的「'+(bp.name||'当前方向')+'」蓝图开始')}
           />
         </div>
