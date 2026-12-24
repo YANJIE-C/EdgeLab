@@ -4,7 +4,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowDownToLine,ArrowRight,ArrowUpRight,BriefcaseBusiness,Check,CheckCircle2,ChevronRight,CircleCheckBig,CircleDashed,ClipboardCheck,Clock,CodeXml,Compass,EyeOff,FileText,Flag,Lightbulb,NotebookPen,Pause,Pencil,Play,Plus,RotateCcw,Search,Shuffle,Sparkles,Target,Trash2,X} from 'lucide-react'
 import {Btn,cx,Label,Modal,Note,saveDownload,two,useTimer} from './shared'
 import {cardsFor,jobs,scenarios} from './interviewBank'
-import {useProjects} from './projectsStore'
+import {isBuiltinProject,useProjects} from './projectsStore'
 import {normalizeInterviewCard} from './blueprintData'
 
 function safeKwPattern(text){
@@ -49,8 +49,9 @@ export default function Interview(){
   const builtinCards=useMemo(()=>cardsFor(data.lessons),[data.lessons])
   const cards=useMemo(()=>[...projCards,...builtinCards],[projCards,builtinCards])
 
+  const isBuiltinProj=isBuiltinProject(proj)
   const [id,choose]=useState(()=>projCards[0]?.id||'pitch')
-  const [filter,setFilter]=useState(()=>projCards.length?'active-proj':'role')
+  const [filter,setFilter]=useState(()=>(!isBuiltinProj||projCards.length)?'active-proj':'role')
   const [reveal,show]=useState(false)
 
   // In-page Interview CRUD modal
@@ -58,21 +59,21 @@ export default function Interview(){
   const [editRawId,setEditRawId]=useState('')
   const [form,setForm]=useState({title:'',q:'',p1:'',p2:'',p3:'',followup:'',why:''})
 
-  // Auto-switch to active project's interview bank whenever user switches to a project with custom questions
+  // Auto-switch to active project's own interview bank (custom projects stay cleanly isolated even when empty!)
   const prevProjSig=useRef(proj.id+':'+projCards.length)
   useEffect(()=>{
     const sig=proj.id+':'+projCards.length
     if(sig===prevProjSig.current)return
     prevProjSig.current=sig
-    if(projCards.length>0){
+    if(!isBuiltinProject(proj)||projCards.length>0){
       setFilter('active-proj')
-      choose(projCards[0].id)
+      if(projCards[0])choose(projCards[0].id)
       show(false)
     }else if(filter==='active-proj'){
       setFilter('role')
       choose('pitch')
     }
-  },[proj.id,projCards.length])
+  },[proj,projCards.length])
 
   const tag=journal.tags
   useEffect(()=>{
@@ -155,6 +156,7 @@ export default function Interview(){
     tell('已删除项目面试题：'+card.title)
   }
 
+  const projEmpty=filter==='active-proj'&&!projCards.length
   const prompt=['当前项目：'+proj.name+' · 岗位方向：'+job.name,'模拟题\n'+q.q,'我的回答\n'+(value.trim()||'还没有作答'),'复盘关注点\n'+check.map(c=>c[0]).join('、')].join('\n\n')
   return <div className="interviewPage">
     <aside className="interviewRail" data-testid="interview-rail">
@@ -171,7 +173,7 @@ export default function Interview(){
         </select>}
         <div className="searchBox"><Search size={16}/><input value={search} onChange={e=>query(e.target.value)} placeholder="搜索面试题" aria-label="搜索面试题"/>{search&&<Btn title="清空" icon={X} onClick={()=>query('')}/>}</div>
         <select value={filter} aria-label="题目范围" onChange={e=>setList(e.target.value)}>
-          {projCards.length>0&&<option value="active-proj">当前项目 · {projCards.length} 题</option>}
+          {(!isBuiltinProj||projCards.length>0)&&<option value="active-proj">当前项目 · {projCards.length} 题</option>}
           <option value="role">内置岗位方向 · {job.cards.length} 题</option>
           <option value="project">内置项目场景 · 6 题</option>
           <option value="all">全部题目 · {cards.length} 题</option>
@@ -185,7 +187,18 @@ export default function Interview(){
       <div className="exportAnswers"><Btn icon={ArrowDownToLine} disabled={!tried.length} onClick={exportNotes}>导出面试复盘</Btn></div>
     </aside>
     <main className="interviewContent scroll">
-      <div className="intWrap">
+      {projEmpty?<div className="projEmptyStage" data-testid="interview-project-empty">
+        <div className="projEmptyStageBox">
+          <BriefcaseBusiness size={32}/>
+          <h2>「{proj.name||'当前项目'}」尚未生成专属面试与答辩题库</h2>
+          <p>新项目保持独立干净，不会把其他领域的面试题混进来。你可以直接让内置 Codex / Gemini 为本项目生成 90 秒答辩与面试模拟题，或手动新增题目。</p>
+          <div className="row">
+            <Btn look="primary" icon={Sparkles} onClick={()=>openModal('blueprint')}>AI 一键生成本项目四件套</Btn>
+            <Btn look="outline" icon={Plus} onClick={openNewCard}>手动新增面试题</Btn>
+            <Btn icon={Target} onClick={()=>setList('role')}>浏览内置参考题库</Btn>
+          </div>
+        </div>
+      </div>:<div className="intWrap">
         <div className="row roleLine">
           <div className="roleSymbol"><BriefcaseBusiness size={21}/></div>
           <div><small>{q.isProject?'当前研究项目专属面试':'技术岗位方向'}</small><button onClick={()=>q.isProject?openModal('blueprint'):roles(true)}><h2>{q.isProject?proj.name:job.name}</h2><ChevronRight size={16}/></button></div>
@@ -242,7 +255,7 @@ export default function Interview(){
           </aside>
         </div>
         <div className="intBottom"><p>优先抽取标记“还需再练”、关联练习曾出错或未写回答的题目。</p><Btn icon={ArrowDownToLine} onClick={exportNotes} disabled={!tried.length}>导出回答</Btn></div>
-      </div>
+      </div>}
     </main>
     {role&&<Modal title="选择求职方向" icon={BriefcaseBusiness} onClose={()=>roles(false)}>
       <p>方向会改变优先练习的面试题和作品建议，保留之前的全部回答。</p>

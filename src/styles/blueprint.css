@@ -1179,6 +1179,106 @@
 .projCourseEmpty:hover {
   filter: brightness(1.06);
 }
+.projCourseTop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--accent-line);
+}
+.staticProjProg {
+  cursor: default;
+}
+.projEmptyCard {
+  margin: 8px;
+  padding: 14px 12px;
+  border-radius: 10px;
+  background: var(--surface-canvas);
+  border: 1px dashed var(--accent-line);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--accent);
+}
+.projEmptyCard b {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.projEmptyCard p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--dim);
+}
+.projEmptyPrimary {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.projEmptyPrimary:hover {
+  filter: brightness(1.07);
+}
+.projEmptyGhost {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-base);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  text-align: center;
+}
+.projEmptyGhost:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.projEmptyStage {
+  flex: 1;
+  min-width: 0;
+  min-height: 360px;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+}
+.projEmptyStageBox {
+  max-width: 560px;
+  padding: 28px 30px;
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  color: var(--accent);
+}
+.projEmptyStageBox h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+.projEmptyStageBox p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--dim);
+}
+.projEmptyStageBox .row {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
 
 @media (max-width: 1020px) {
   .bpStudio,

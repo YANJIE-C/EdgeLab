@@ -45,7 +45,21 @@ try{
   // Analyst drawer starts collapsed so Explorer + Editor have full monitor width
   assert.equal(await el('bench-analyst').count(),0)
 
-  // 3. Create a second project across a different engineering direction
+  // 3. Create a brand-new blank custom project and verify clean isolation across Workbench/Source/Interview (no unrelated built-in clutter!)
+  await el('bench-new-project').click()
+  await el('bench-new-name').fill('物理引导深度学习流域')
+  await el('bench-project-rail').getByRole('button',{name:'创建',exact:true}).click()
+  assert.match(await el('bench-project-rail').innerText(),/物理引导深度学习流域/)
+  await p.locator('[data-testid=workspace-nav]').getByText('实训台',{exact:true}).click()
+  await el('project-course-empty').waitFor()
+  assert.equal(await el('phase-projects').count(),0)
+  await p.locator('[data-testid=workspace-nav]').getByText('源码精读',{exact:true}).click()
+  await el('source-project-empty').waitFor()
+  await p.locator('[data-testid=workspace-nav]').getByText('面试训练',{exact:true}).click()
+  await el('interview-project-empty').waitFor()
+  // Return to Lab -> Experiment Bench and create a second project for the rest of the bench flow
+  await p.locator('[data-testid=workspace-nav]').getByText('实验室',{exact:true}).click()
+  await el('experiment-bench').waitFor()
   await el('bench-new-project').click()
   await el('bench-new-name').fill('视觉 SLAM 实时里程计')
   await el('bench-project-rail').getByRole('button',{name:'创建',exact:true}).click()

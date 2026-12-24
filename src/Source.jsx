@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,BookOpen,ChevronLeft,ChevronRight,Code2,Compass,Layers,Lightbulb,Maximize2,Minimize2,NotebookPen,Pencil,Plus,Search,Sparkles,Trash2,WrapText} from 'lucide-react'
 import {Btn,clamp,CopyButton,CppIcon,cx,Drag,Inline,Label,Modal,Note,Switcher,two,useStored,Vs} from './shared'
 import Editor from './Editor'
-import {useProjects} from './projectsStore'
+import {isBuiltinProject,useProjects} from './projectsStore'
 import {normalizeSourceDoc} from './blueprintData'
 
 export const guide=[
@@ -31,7 +31,8 @@ export default function Source(){
   const {projects,active:proj,selectProject,updateActive}=useProjects()
 
   const projSources=proj.sources||[]
-  const [srcMode,setSrcMode]=useState(()=>projSources.length?'project':'builtin')
+  const isBuiltinProj=isBuiltinProject(proj)
+  const [srcMode,setSrcMode]=useState(()=>(!isBuiltinProj||projSources.length)?'project':'builtin')
   const [docIdx,setDocIdx]=useState(0)
   const [pSecIdx,setPSecIdx]=useState(0)
 
@@ -45,18 +46,18 @@ export default function Source(){
   const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
   const [wide,adjust]=useStored('source-split',35),editor=useRef(null),host=useRef(null),active=useRef(null)
 
-  // Sync automatically whenever active project changes or gains custom sources
+  // Sync automatically whenever active project changes: custom projects stay isolated even when empty!
   const prevProjRef=useRef(proj.id+':'+projSources.length)
   useEffect(()=>{
     const sig=proj.id+':'+projSources.length
     if(sig===prevProjRef.current)return
     prevProjRef.current=sig
-    if(projSources.length>0){
+    if(!isBuiltinProject(proj)||projSources.length>0){
       setSrcMode('project');setDocIdx(0);setPSecIdx(0);show(false);choose('')
     }else{
       setSrcMode('builtin')
     }
-  },[proj.id,projSources.length])
+  },[proj,projSources.length])
 
   // Explicit sourceRange jump from built-in lessons switches to built-in view cleanly
   const firstRange=useRef(true)
@@ -67,7 +68,9 @@ export default function Source(){
     if(sourceRange[2]==='notes')expand(false)
   },[sourceRange])
 
-  const isProj=srcMode==='project'&&projSources.length>0
+  const wantProj=srcMode==='project'
+  const isProj=wantProj&&projSources.length>0
+  const projEmpty=wantProj&&!projSources.length&&!isBuiltinProj
   const activeDoc=isProj?(projSources[Math.min(docIdx,projSources.length-1)]||projSources[0]):null
   const projSections=activeDoc?.sections||[]
   const activePSec=isProj?(projSections[Math.min(pSecIdx,Math.max(0,projSections.length-1))]||projSections[0]):null
@@ -164,13 +167,19 @@ export default function Source(){
           <Btn size={12} className="mini square" icon={Plus} title="为当前项目新增源码精读" data-testid="src-add-btn" onClick={openNewDoc}/>
           <Btn size={12} className="mini square" icon={Compass} title="管理项目或让 AI 生成源码精读" onClick={()=>openModal('blueprint')}/>
         </div>
-        {projSources.length>0&&<div className="projModePills" role="group" aria-label="源码来源">
-          <button type="button" data-testid="src-mode-project" className={cx(isProj&&'active')} onClick={()=>setSrcMode('project')}>项目源码 ({projSources.length})</button>
-          <button type="button" data-testid="src-mode-builtin" className={cx(!isProj&&'active')} onClick={()=>setSrcMode('builtin')}>内置源码</button>
+        {(!isBuiltinProj||projSources.length>0)&&<div className="projModePills" role="group" aria-label="源码来源">
+          <button type="button" data-testid="src-mode-project" className={cx(wantProj&&'active')} onClick={()=>setSrcMode('project')}>本项目 ({projSources.length})</button>
+          <button type="button" data-testid="src-mode-builtin" className={cx(!wantProj&&'active')} onClick={()=>setSrcMode('builtin')}>内置参考</button>
         </div>}
       </div>
 
-      {isProj?<>
+      {projEmpty?<div className="projEmptyCard" data-testid="source-rail-empty">
+        <BookOpen size={18}/>
+        <b>尚未添加本项目源码</b>
+        <p>新项目保持独立，不展示其他方向的参考源码。</p>
+        <button type="button" className="projEmptyPrimary" onClick={()=>openModal('blueprint')}>AI 一键生成本项目四件套</button>
+        <button type="button" className="projEmptyGhost" onClick={openNewDoc}>+ 手动新增源码精读</button>
+      </div>:isProj?<>
         <header>
           <div className="row">
             <h2>项目源码</h2>
@@ -200,7 +209,18 @@ export default function Source(){
     </aside>}
 
     <div className="compactSrcNav"><select aria-label="源码小节" value={curIdx} onChange={e=>go(+e.target.value)}>{stepList.map((g,n)=><option key={n} value={n}>{two(n+1)} · {g.title}</option>)}</select><Switcher items={[[ 'explain','导读'],['text','代码']]} value={small} onChange={side}/></div>
-    <section className="sourceMain" ref={host} style={{'--guide':wide+'%'}}>
+    {projEmpty?<section className="projEmptyStage" data-testid="source-project-empty">
+      <div className="projEmptyStageBox">
+        <Code2 size={32}/>
+        <h2>「{proj.name||'当前项目'}」尚未生成核心源码精读</h2>
+        <p>为避免把无关方向的示例混进你的新研究方向，这里保持干净空白。你可以让内置 Codex / Gemini 一键为本项目生成核心源码与分段导读，或手动粘贴论文/工程代码建立精读笔记。</p>
+        <div className="row">
+          <Btn look="primary" icon={Sparkles} onClick={()=>openModal('blueprint')}>AI 一键生成本项目四件套</Btn>
+          <Btn look="outline" icon={Plus} onClick={openNewDoc}>手动新增源码精读</Btn>
+          <Btn icon={BookOpen} onClick={()=>setSrcMode('builtin')}>查看内置参考源码</Btn>
+        </div>
+      </div>
+    </section>:<section className="sourceMain" ref={host} style={{'--guide':wide+'%'}}>
       <div className="sourceCode">
         <header data-testid="source-editor-header" className="editorHead">
           <div className="fileTab"><CppIcon/><span>{isProj?activeDoc.filename:'stream.cu'}</span></div>
@@ -241,7 +261,7 @@ export default function Source(){
           <footer><Btn icon={ChevronLeft} disabled={!curIdx} onClick={()=>go(curIdx-1)}>上一节</Btn><span className="push"/>{curIdx===stepList.length-1?<Btn look="primary" onClick={()=>goLesson(isProj&&proj.lessonIds?.[0]?proj.lessonIds[0]:'warp_lane')}>去做练习</Btn>:<Btn look="outline" onClick={()=>go(curIdx+1)}>下一节<ChevronRight size={14}/></Btn>}</footer>
         </aside>
       </>}
-    </section>
+    </section>}
 
     {modalOpen&&<Modal width="640px" title={editId?'编辑项目源码精读':'新增项目源码精读'} icon={Code2} onClose={()=>setModalOpen(false)} foot={<>
       <Btn onClick={()=>setModalOpen(false)}>取消</Btn>

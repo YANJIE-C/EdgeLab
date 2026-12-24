@@ -23,12 +23,19 @@ function makeId(prefix='proj'){
   return prefix+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6)
 }
 
+export function isBuiltinProject(proj){
+  if(!proj)return true
+  if(proj.isDefault===false)return false
+  return proj.templateId==='edge-ai'&&(proj.isDefault===true||/^端侧轻量化推理/.test(proj.name||''))
+}
+
 export function makeProject(templateId='edge-ai',overrides={}){
   const base=makeDefaultBlueprint(templateId)
   const tpl=DOMAIN_TEMPLATES.find(d=>d.id===templateId)||DOMAIN_TEMPLATES[0]
   return {
     ...base,
     id:makeId('proj'),
+    isDefault:false,
     name:overrides.name??(base.name||tpl.short||'新工科项目'),
     createdAt:Date.now(),
     updatedAt:Date.now(),
@@ -90,10 +97,10 @@ export function loadProjectsState(){
     const legacy=localStorage.getItem(BLUEPRINT_KEY)
     if(legacy){
       const bp=normalizeProject(JSON.parse(legacy))
-      if(bp)return {projects:[bp],activeId:bp.id}
+      if(bp)return {projects:[{...bp,isDefault:bp.templateId==='edge-ai'}],activeId:bp.id}
     }
   }catch{/* ignore malformed storage */}
-  const first=makeProject('edge-ai')
+  const first=makeProject('edge-ai',{isDefault:true})
   return {projects:[first],activeId:first.id}
 }
 
@@ -129,7 +136,7 @@ export function useProjects(){
   const createProject=(templateId='edge-ai',customName='',extra={})=>{
     const tpl=DOMAIN_TEMPLATES.find(d=>d.id===templateId)
     const name=(customName||extra?.name||'').trim()||(tpl?.name||'新工科方向项目')
-    const proj=makeProject(templateId,{...extra,name})
+    const proj=makeProject(templateId,{...extra,isDefault:false,name})
     commit({projects:[proj,...state.projects],activeId:proj.id})
     return proj
   }
@@ -141,7 +148,7 @@ export function useProjects(){
   const deleteProject=id=>{
     const rest=state.projects.filter(p=>p.id!==id)
     if(!rest.length){
-      const fresh=makeProject('edge-ai')
+      const fresh=makeProject('edge-ai',{isDefault:true})
       commit({projects:[fresh],activeId:fresh.id})
       return
     }

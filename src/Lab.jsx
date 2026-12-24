@@ -2,6 +2,7 @@ import {useCatalog,useNavigation,useJournalState} from './contexts'
 import {useEffect,useRef,useState} from 'react'
 import Recorder from './Recorder'
 import ExperimentBench from './ExperimentBench'
+import {isBuiltinProject,useProjects} from './projectsStore'
 import {Code2,ArrowDownToLine,Binary,Compass,Cpu,FileCode2,FlaskConical,GitCompareArrows,Info,Layers,LineChart,MemoryStick,NotebookPen,Play,RefreshCw,Server,Sparkles,Terminal} from 'lucide-react'
 import {api,Btn,cx,dateLabel,Label,Note,range,saveDownload,Switcher,two} from './shared'
 
@@ -164,10 +165,18 @@ function Devices(){
 export default function Lab(){
   const {labTab:tab,setLabTab:set,labNote,openModal}=useNavigation()
   const {lesson,data}=useCatalog()
+  const {active:proj}=useProjects()
   const linked=data.lessons.find(x=>x.id===labNote?.id)||lesson
   const note=useRef(null)
   const [topCollapsed,setTopCollapsed]=useState(false)
   const bench=tab==='bench'
+  const prevProjId=useRef(proj.id)
+  useEffect(()=>{
+    if(proj.id!==prevProjId.current){
+      prevProjId.current=proj.id
+      if(!isBuiltinProject(proj))set('bench')
+    }
+  },[proj,set])
   useEffect(()=>{
     if(!labNote||!note.current)return
     note.current.open=true
@@ -178,7 +187,7 @@ export default function Lab(){
       {!(bench&&topCollapsed)&&<header data-testid="page-title" className={cx('pageTitle',bench&&'benchCompactHeader')}>
         <div>
           {!bench&&<span className="kicker"><FlaskConical size={15}/>EDGELAB / WORKBENCH &amp; PERFORMANCE</span>}
-          <h1>{bench?'多项目实验台':'多项目实验台与性能分析'}</h1>
+          <h1>{bench?`${proj.name||'多项目'} · 实验台`:'多项目实验台与性能分析'}</h1>
         </div>
         <div data-testid="page-tabs" className="pageTabs">{[['bench','实验台',Server],['cache','缓存推演',LineChart],['compare','性能对照',GitCompareArrows],['devices','GPU 设备',Cpu],['record','记录实验',NotebookPen]].map(([id,t,I])=><button key={id} className={cx(tab===id&&'active')} onClick={()=>set(id)}><I size={16}/>{t}</button>)}</div>
       </header>}
