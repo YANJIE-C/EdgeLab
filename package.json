@@ -9,6 +9,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "start": "node server.mjs",
+    "doctor": "node tools/doctor.mjs",
     "lint": "eslint src core tools content tests server.mjs offline/worker.mjs --max-warnings 0",
     "test": "node tests/check.mjs && node tests/adapt.mjs && node tests/server.mjs && node tests/study-policy.mjs && node tests/engineering.mjs && node tests/extensions.mjs && node tests/coach.mjs && node tests/vscode.mjs && node tests/backup.mjs && node tests/bridge.mjs && node tests/collections.mjs && node tests/teaching-data.mjs && node tests/preview-guard.mjs",
     "test:cpp": "node tests/cpp.mjs && node tests/cpp-start.mjs && node tests/cpp-labs.mjs && node tests/cpp-diagnostics.mjs && node tests/cpp-copies.mjs",

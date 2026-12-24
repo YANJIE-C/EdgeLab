@@ -1,4 +1,4 @@
-param(
+﻿param(
   [switch] $NoWindow,
   [switch] $Stop,
   [switch] $InstallShortcut
@@ -11,9 +11,10 @@ $url = "http://127.0.0.1:$port"
 $node = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe'
 $pwsh = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell\pwsh.exe'
 if (-not (Test-Path -LiteralPath $pwsh)) { $pwsh = (Get-Process -Id $PID).Path }
+$httpExtra = if ($PSVersionTable.PSVersion.Major -ge 7) { @{ NoProxy = $true } } else { @{} }
 function Get-EdgeLabStatus {
   try {
-    return Invoke-RestMethod -Uri "$url/health" -TimeoutSec 2 -NoProxy -ErrorAction Stop
+    return Invoke-RestMethod -Uri "$url/health" -TimeoutSec 2 @httpExtra -ErrorAction Stop
   } catch { return $null }
 }
 try {
@@ -36,10 +37,10 @@ try {
   if ($status -and $status.app -ne 'EdgeLab') { throw '此本地端口已被其他应用占用。' }
   if ($Stop) {
     if ($status -and $status.app -eq 'EdgeLab') {
-      $index = (Invoke-WebRequest -Uri "$url/" -NoProxy -TimeoutSec 4).Content
+      $index = (Invoke-WebRequest -Uri "$url/" @httpExtra -UseBasicParsing -TimeoutSec 4).Content
       $match = [regex]::Match($index,'name="edgelab" content="([0-9a-f]+)"')
       if (-not $match.Success) { throw '未能识别本机 EdgeLab 服务。' }
-      $null = Invoke-RestMethod -Method Post -Uri "$url/api/shutdown" -NoProxy -Headers @{'X-EdgeLab'=$match.Groups[1].Value} -ContentType 'application/json' -Body '{"stop":true}'
+      $null = Invoke-RestMethod -Method Post -Uri "$url/api/shutdown" @httpExtra -Headers @{'X-EdgeLab'=$match.Groups[1].Value} -ContentType 'application/json' -Body '{"stop":true}'
       Write-Output 'EdgeLab 已停止。'
     }
     return
