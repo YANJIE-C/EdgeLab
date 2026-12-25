@@ -1,7 +1,7 @@
 import {useMemo,useState} from 'react'
 import {
   ArrowRight,BarChart3,BookOpen,BriefcaseBusiness,Code2,Columns2,Compass,
-  FileCode2,FlaskConical,FolderKanban,Keyboard,Lightbulb,Rocket,Search,
+  FileCode2,FlaskConical,FolderKanban,Gauge,Keyboard,Lightbulb,Rocket,Search,
   Server,Settings,Sparkles,X
 } from 'lucide-react'
 import {useNavigation} from './contexts'
@@ -132,6 +132,28 @@ const CHAPTERS=[
       '远程文件读写依赖服务器已安装 python3（绝大多数 Linux/GPU 服务器均默认自带）。'
     ],
     action:{label:'立即进入多项目实验台',run:nav=>nav.goLab('bench')}
+  },
+  {
+    id:'mastery',
+    title:'异构边端推理高手训练营（Alt + 3 · 异构加速营）',
+    short:'异构加速营',
+    badge:'高手进阶',
+    Icon:Gauge,
+    tagline:'专为端侧轻量化推理与云边协同科研打造的四大实战模块：Roofline 性能破案、真卡阶梯打榜、云边切分评测与工业扩展脚手架。',
+    steps:[
+      {title:'Roofline 模型 + Profiler 破案诊断门',detail:'选择 L20 / 4090 / 4070Ti / 3060 / Jetson Orin / 树莓派 5 硬件曲线，粘贴 PyTorch Profiler、trtexec、nsys 或 CSV 日志自动拆解耗时；必须先独立提交瓶颈类型和手算理论下界，再解锁专业评分、归档记忆与导师深入剖析。'},
+      {title:'真卡阶梯式性能打榜（Lv1 → Lv4）',detail:'内置 Batch=1 GEMV、Fused LayerNorm+GELU、CUDA Graph 重放、双流异步流水线 4 道真卡压测挑战，一键把 Python/CUDA 脚手架写入实验台真卡跑分，输入实测 P50 与有效带宽解锁 Lv1–Lv4 徽章。'},
+      {title:'云边切分 × 带宽 × 压缩率联合评测',detail:'交互式调节边缘/云端硬件、无线带宽 (2–400 Mbps)、RTT 与特征压缩倍率，自定义各层 FLOPs/访存/激活 KB，实时输出最优时延与最低能耗切分点，并支持一键导出 IEEE TMC LaTeX 消融表或同步到项目图表。'},
+      {title:'工业级框架扩展脚手架（一键写入实验台 / 源码精读）',detail:'提供 PyTorch C++/CUDA Extension (pybind11 + ATen)、ONNX → TensorRT + CUDA Graph、Nsight Roofline 采集脚本，一键写入实验台真机编译或加入当前项目的源码精读。'}
+    ],
+    highlights:[
+      '所有分析结论与打榜记录均可一键写入当前项目的 MEMORY.md，后续跟导师讨论时自动记得你的硬件实测边界。',
+      '多屏启动器支持直接以 #lab/mastery 在副屏独立打开异构加速营。'
+    ],
+    pitfalls:[
+      '诊断门刻意隐藏答案直到你提交判断，目的是练出看一眼 Profiler 就能口算理论下界的系统直觉。'
+    ],
+    action:{label:'立即进入异构加速营',run:nav=>nav.goLab('mastery')}
   },
   {
     id:'analysis',

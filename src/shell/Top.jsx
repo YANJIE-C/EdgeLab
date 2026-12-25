@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {useCatalog,useJournalState,useNavigation} from '../contexts'
-import {BarChart3,BookOpen,CalendarCheck2,Columns2,Compass,CopyPlus,ExternalLink,Search,Server,CheckCheck,CircleAlert,HardDrive,Plus,LoaderCircle,Save,Settings,Sun,Moon,PanelLeft,ChevronRight,ChevronLeft,Sparkles,X} from 'lucide-react'
+import {BarChart3,BookOpen,CalendarCheck2,Columns2,Compass,CopyPlus,ExternalLink,Gauge,Search,Server,CheckCheck,CircleAlert,HardDrive,Plus,LoaderCircle,Save,Settings,Sun,Moon,PanelLeft,ChevronRight,ChevronLeft,Sparkles,X} from 'lucide-react'
 import {WorkbenchIcon,KernelIcon,LabIcon,PapersIcon,InterviewIcon,FilesIcon} from './Icons'
 import {Btn,cx,Mark,two} from '../shared'
 import {trackId} from '../tracks'
@@ -17,6 +17,7 @@ const WINDOW_TARGETS=[
   {id:'source',hash:'#source',label:'源码精读',desc:'核心算子源码逐行对照',Icon:KernelIcon},
   {id:'files',hash:'#files',label:'代码库',desc:'个人脚本与复现文件管理',Icon:FilesIcon},
   {id:'interview',hash:'#interview',label:'面试训练',desc:'技术追问与工程表达训练',Icon:InterviewIcon},
+  {id:'mastery',hash:'#lab/mastery',label:'异构加速营',desc:'Roofline 破案、真卡打榜与云边切分',Icon:Gauge},
   {id:'lab',hash:'#lab/cache',label:'性能实验室',desc:'缓存推演、性能对照与记录',Icon:LabIcon}
 ]
 

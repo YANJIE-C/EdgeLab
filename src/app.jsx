@@ -37,10 +37,11 @@ import './styles/blueprint.css'
 import './styles/bench.css'
 import './styles/typography.css'
 import './styles/guide.css'
+import './styles/mastery.css'
 import {applyTypography,loadTypography} from './typography'
 
 const Top=memo(Header)
-const LAB_TABS=new Set(['bench','analysis','cache','compare','devices','record'])
+const LAB_TABS=new Set(['bench','mastery','analysis','cache','compare','devices','record'])
 function parseHashRoute(){
   const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''))
   if(!raw)return {view:'learn',labTab:'cache'}
@@ -202,7 +203,7 @@ function Application({initial}){
     return()=>{window.removeEventListener('keydown',key,true);window.removeEventListener('hashchange',linked)}
   },[])
   useEffect(()=>{
-    const titleText=view==='learn'?lesson.title:view==='lab'&&labTab==='bench'?'多项目实验台':views.find(v=>v[0]===view)[1]
+    const titleText=view==='learn'?lesson.title:view==='lab'&&labTab==='bench'?'多项目实验台':view==='lab'&&labTab==='mastery'?'异构加速营':views.find(v=>v[0]===view)[1]
     document.title=titleText+' · EdgeLab'+(data.system.teamPreview?' · 协作预览':'')
   },[view,labTab,lesson,data.system.teamPreview])
   const visited=useRef(new Set([initRoute.view]))
