@@ -7,6 +7,8 @@ import {projectReport} from '../../report'
 import Output from './Output'
 import {fuzzyLookupSyntax,useCustomSyntax} from '../../syntaxCatalog'
 
+const EMPTY_MARKERS=[]
+
 export default function CodePane({onJump}){
   const {work}=usePracticeState()
   const {lesson:l,stats}=useCatalog()
@@ -49,7 +51,7 @@ export default function CodePane({onJump}){
       </div>
     </div>
     <div className="editZone">
-      <Editor handle={work.editor} value={d.code} filename={(d.review?'review/':'')+l.file} font={settings.font||(window.innerWidth<1360?15:16)} wrap={settings.wrap!==false} onChange={work.edit} onCursor={setPos} onSelection={work.setSelection} markers={!d.old?d.result?.markers:[]} run={work.run} save={()=>work.flush(true)}/>
+      <Editor handle={work.editor} value={d.code} filename={(d.review?'review/':'')+l.file} font={settings.font||(window.innerWidth<1360?15:16)} wrap={settings.wrap!==false} onChange={work.edit} onCursor={setPos} onSelection={work.setSelection} markers={!d.old&&d.result?.markers?.length?d.result.markers:EMPTY_MARKERS} run={work.run} save={()=>work.flush(true)}/>
       {work.selection?.trim()&&!dismissSel&&instantHit&&<div className="codeInstantCard" data-testid="code-selection-instant">
         <div className="row codeInstantHead">
           <span className="syntaxLangTag"><Zap size={11}/>秒查 · {instantHit.langLabel}</span>

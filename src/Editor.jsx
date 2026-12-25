@@ -63,7 +63,7 @@ export default function Editor(props){
       occurrencesHighlight:(filename.startsWith('library/')||filename.startsWith('bench/'))?'off':'singleFile',selectionHighlight:true,
       automaticLayout:true,readOnly,domReadOnly:readOnly,scrollBeyondLastLine:false,scrollBeyondLastColumn:4,
       minimap:{enabled:false},lineNumbersMinChars:readOnly?4:3,glyphMargin:false,lineDecorationsWidth:14,
-      padding:{top:17,bottom:18},smoothScrolling:true,roundedSelection:true,
+      padding:{top:17,bottom:18},smoothScrolling:true,roundedSelection:true,dragAndDrop:false,
       wordWrap:wrap?'on':'off',wrappingIndent:'indent',wrappingStrategy:'advanced',mouseWheelZoom:false,
       stickyScroll:{enabled:false},links:false,contextmenu:true,codeLens:false,showFoldingControls:'mouseover',
       cursorBlinking:'smooth',cursorSmoothCaretAnimation:'on',cursorSurroundingLines:2,renderLineHighlight:readOnly?'none':'line',
@@ -78,8 +78,12 @@ export default function Editor(props){
     const line=readOnly?1:Math.max(1,value.split('\n').findIndex(s=>s.includes('return '))+1)
     e.setPosition({lineNumber:line,column:Math.min(model.getLineMaxColumn(line),12)})
     latest.current.onCursor?.(e.getPosition())
+    // Never fire onSelection / popup re-renders while the primary mouse button is held down dragging:
+    // popping a floating card mid-drag steals pointer events and interrupts selection after ~2 chars.
+    let mouseDragging=false,selTimer=0
+    const hostEl=container.current
     const reportSelection=()=>{
-      if(!latest.current.onSelection)return
+      if(!latest.current.onSelection||!editor.current)return
       const sel=e.getSelection()
       if(!sel||sel.isEmpty()){latest.current.onSelection('',null);return}
       const text=model.getValueInRange(sel)
@@ -91,15 +95,44 @@ export default function Editor(props){
         {top:12,left:12,bottom:36,height:24,startLine:startPos.lineNumber,endLine:endPos.lineNumber}
       latest.current.onSelection(text,info)
     }
+    const onDragStart=ev=>{
+      if(ev.button!==0||mouseDragging)return
+      mouseDragging=true
+      clearTimeout(selTimer)
+      // Hide any stale floating card immediately so it cannot intercept the new drag gesture
+      if(latest.current.onSelection)latest.current.onSelection('',null)
+    }
+    const onDragEnd=()=>{
+      if(!mouseDragging)return
+      mouseDragging=false
+      latest.current.onCursor?.(e.getPosition())
+      clearTimeout(selTimer)
+      selTimer=setTimeout(reportSelection,0)
+    }
+    hostEl?.addEventListener('pointerdown',onDragStart,true)
+    hostEl?.addEventListener('mousedown',onDragStart,true)
+    window.addEventListener('pointerup',onDragEnd,true)
+    window.addEventListener('pointercancel',onDragEnd,true)
+    window.addEventListener('mouseup',onDragEnd,true)
+    window.addEventListener('blur',onDragEnd)
     const changes=e.onDidChangeModelContent(()=>{if(!silent.current)latest.current.onChange?.(e.getValue())})
-    e.onDidChangeCursorPosition(({position})=>latest.current.onCursor?.(position))
-    e.onDidChangeCursorSelection(reportSelection)
-    e.onDidScrollChange(()=>{const sel=e.getSelection();if(sel&&!sel.isEmpty())reportSelection()})
+    e.onDidChangeCursorPosition(({position})=>{if(!mouseDragging)latest.current.onCursor?.(position)})
+    e.onDidChangeCursorSelection(()=>{if(!mouseDragging)reportSelection()})
+    e.onDidScrollChange(()=>{if(!mouseDragging){const sel=e.getSelection();if(sel&&!sel.isEmpty())reportSelection()}})
     if(!readOnly){
       e.addCommand(m.KeyMod.CtrlCmd|m.KeyCode.Enter,()=>latest.current.run?.())
       e.addCommand(m.KeyMod.CtrlCmd|m.KeyCode.KeyS,()=>latest.current.save?.())
     }
-    return ()=>{changes.dispose();if(handle)handle.current=null;editor.current=null;e.dispose();model.dispose()}
+    return ()=>{
+      clearTimeout(selTimer)
+      hostEl?.removeEventListener('pointerdown',onDragStart,true)
+      hostEl?.removeEventListener('mousedown',onDragStart,true)
+      window.removeEventListener('pointerup',onDragEnd,true)
+      window.removeEventListener('pointercancel',onDragEnd,true)
+      window.removeEventListener('mouseup',onDragEnd,true)
+      window.removeEventListener('blur',onDragEnd)
+      changes.dispose();if(handle)handle.current=null;editor.current=null;e.dispose();model.dispose()
+    }
   },[filename,language])
   useLayoutEffect(()=>{
     const e=editor.current

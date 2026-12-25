@@ -150,10 +150,20 @@ try{
   await el('source-mentor-panel').getByRole('button',{name:'关闭项目记忆',exact:true}).click()
   await el('source-mentor-panel').getByRole('button',{name:'ChatGPT',exact:true}).click()
   assert.equal(await el('source-mentor-panel').getByRole('button',{name:'ChatGPT',exact:true}).getAttribute('aria-pressed'),'true')
-  // Selecting code in Source Monaco editor opens floating quick-ask bar & fills concise prompt in side panel
-  await p.locator('.sourceCode .monaco-editor .view-lines').click({position:{x:20,y:10}})
-  await p.keyboard.press('Control+a')
+  // Drag-selecting freely across many characters in Source Monaco editor must NOT freeze/interrupt mid-drag;
+  // floating quick-ask bar appears only AFTER mouseup!
+  const srcLine=await p.locator('.sourceCode .monaco-editor .view-line').first().boundingBox()
+  await p.mouse.move(srcLine.x+16,srcLine.y+srcLine.height/2)
+  await p.mouse.down()
+  for(let dx=32;dx<=260;dx+=24){
+    await p.mouse.move(srcLine.x+dx,srcLine.y+srcLine.height/2)
+  }
+  assert.equal(await el('source-selection-popover').count(),0)
+  await p.mouse.up()
   await el('source-selection-popover').waitFor()
+  const srcFoot=await p.locator('.sourceCode footer').innerText()
+  const srcChars=Number((srcFoot.match(/已选 (\d+) 个字符/)||[])[1]||0)
+  assert.ok(srcChars>=12,'Expected uninterrupted drag selection >= 12 chars, got '+srcChars)
   await el('src-quick-explain').click()
   await el('source-mentor-panel').waitFor()
   assert.equal(await p.locator('[data-testid=dialog]').count(),0)

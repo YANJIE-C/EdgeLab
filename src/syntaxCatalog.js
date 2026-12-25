@@ -502,8 +502,8 @@ export function fuzzyLookupSyntax(rawText,{category='all',langHint='',customEntr
       if(k.length>=4&&qNorm.includes(k))bestScore=Math.max(bestScore,84)
     }
 
-    if(qNorm.length>=2&&sig.includes(qNorm))bestScore=Math.max(bestScore,64)
-    if(qNorm.length>=2&&meaning.includes(qNorm))bestScore=Math.max(bestScore,56)
+    if(qNorm.length>=3&&sig.includes(qNorm))bestScore=Math.max(bestScore,64)
+    if(qNorm.length>=3&&meaning.includes(qNorm))bestScore=Math.max(bestScore,56)
     if(bestScore===0&&qNorm.length>=3){
       const sim=diceSim(qNorm,keys[0]||sig)
       if(sim>=0.48)bestScore=Math.round(sim*72)
