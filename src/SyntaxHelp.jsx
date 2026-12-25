@@ -1,7 +1,7 @@
 import {useCatalog,useNavigation} from './contexts'
 import {useState,useEffect,useRef} from 'react'
-import {ArrowRight,Plus,Search,Trash2,Zap} from 'lucide-react'
-import {Btn,cx,Inline} from './shared'
+import {ArrowRight,Download,Pencil,Plus,Search,Trash2,Upload,Zap} from 'lucide-react'
+import {Btn,cx,Inline,saveDownload} from './shared'
 import {fuzzyLookupSyntax,SYNTAX_CATEGORIES,useCustomSyntax} from './syntaxCatalog'
 
 export const special=[
@@ -40,11 +40,11 @@ export const special=[
 const norm=s=>s.toLowerCase().replace(/\s/g,'')
 export default function SyntaxHelp({request}){
   const {lesson:l,data}=useCatalog()
-  const {goLesson,setAssist}=useNavigation()
-  const {items:customItems,addEntry,removeEntry}=useCustomSyntax()
-  const [query,edit]=useState(''),[cat,setCat]=useState('all'),[adding,setAdding]=useState(false)
-  const [form,setForm]=useState({langLabel:'PyTorch',symbol:'',signature:'',meaning:'',syntax:'',example:'',pitfall:''})
-  const field=useRef()
+  const {goLesson,setAssist,tell}=useNavigation()
+  const {items:customItems,addEntry,updateEntry,importEntries,removeEntry}=useCustomSyntax()
+  const [query,edit]=useState(''),[cat,setCat]=useState('all'),[adding,setAdding]=useState(false),[editId,setEditId]=useState('')
+  const [form,setForm]=useState({langLabel:'C++ / CUDA',symbol:'',aliases:'',signature:'',meaning:'',syntax:'',example:'',pitfall:''})
+  const field=useRef(),importRef=useRef(null)
   useEffect(()=>{
     if(request?.tab!=='syntax')return
     if(typeof request.query==='string')edit(request.query.trim().slice(0,120))
@@ -62,41 +62,80 @@ export default function SyntaxHelp({request}){
   const libMatch=fuzzyLookupSyntax(query,{category:cat,customEntries:customItems,limit:key?16:28})
   const libHits=libMatch.hits
 
-  const tokens=Array.from(new Set(query.match(/(?:nn|torch|F|np|std)(?:\.|::)\w+|const\s+int\s*\*\s*&?|int\s*\*\s*const|[a-zA-Z_]\w{2,}|&&|\|\||::|->|[&*~]/g)||[]))
-  const chips=[...new Set([...tokens.filter(t=>norm(t)!==key),...['nn.Softplus','torch.clamp','nn.LSTM','__shfl_down_sync','&','const int*','std::move','np.where']])].slice(0,10)
+  const tokens=Array.from(new Set(query.match(/(?:nn|torch|F|np|std)(?:\.|::)\w+|const\s+int\s*\*\s*&?|int\s*\*\s*const|[a-zA-Z_]\w{2,}|&&|\|\||::|->|\?:|[&*~]/g)||[]))
+  const chips=[...new Set([...tokens.filter(t=>norm(t)!==key),...['?: 三元','0.f','nn.Softplus','torch.clamp','__shfl_down_sync','&','const int*','std::move','np.where']])].slice(0,10)
   const totalCount=scoredCpp.length+libHits.length
 
+  const openAddForm=(prefill='')=>{
+    const seed=String(prefill||query||'').trim().slice(0,80)
+    setEditId('')
+    setForm({langLabel:form.langLabel||'C++ / CUDA',symbol:seed,aliases:'',signature:seed,meaning:'',syntax:'',example:'',pitfall:''})
+    setAdding(true)
+  }
+  const openEditForm=item=>{
+    setEditId(item.id)
+    setForm({
+      langLabel:item.langLabel||'自定义',
+      symbol:item.symbol||'',
+      aliases:(item.aliases||[]).join(', '),
+      signature:item.signature||'',
+      meaning:item.meaning||'',
+      syntax:item.syntax||'',
+      example:item.example||'',
+      pitfall:item.pitfall||''
+    })
+    setAdding(true)
+  }
   const saveCustom=e=>{
     e.preventDefault()
-    const created=addEntry(form)
-    if(!created)return
-    setForm({langLabel:form.langLabel,symbol:'',signature:'',meaning:'',syntax:'',example:'',pitfall:''})
+    const saved=editId?updateEntry(editId,form):addEntry(form)
+    if(!saved)return
+    setForm({langLabel:form.langLabel,symbol:'',aliases:'',signature:'',meaning:'',syntax:'',example:'',pitfall:''})
+    setEditId('')
     setAdding(false)
     setCat('custom')
+    tell(editId?'已更新自定义语法词条。':'已收录到自定义语法表，下次划选自动秒答！')
+  }
+  const onImportFile=async e=>{
+    const file=e.target.files?.[0]
+    e.target.value=''
+    if(!file)return
+    try{
+      const count=importEntries(await file.text())
+      setCat('custom')
+      tell(`已导入并合并 ${count} 条自定义语法词条！`)
+    }catch(err){tell('导入失败：'+err.message,'warn')}
   }
 
   return (
     <div data-testid="syntax-help" className="syntaxHelp">
-      <label><Search size={16}/><input ref={field} value={query} maxLength={120} onChange={e=>edit(e.target.value)} placeholder="模糊搜索 C++ / Python / PyTorch / CUDA / NumPy…" aria-label="查找 C++ 语法"/>{query&&<Btn onClick={()=>edit('')}>清空</Btn>}</label>
+      <label><Search size={16}/><input ref={field} value={query} maxLength={120} onChange={e=>edit(e.target.value)} placeholder="模糊搜索 C++ / Python / PyTorch / CUDA / 三元 ?: / 0.f…" aria-label="查找 C++ 语法"/>{query&&<Btn onClick={()=>edit('')}>清空</Btn>}</label>
       <div className="syntaxCats" role="group" aria-label="语言与库分类">
         {SYNTAX_CATEGORIES.map(c=><button key={c.id} type="button" className={cx(cat===c.id&&'active')} aria-pressed={cat===c.id} onClick={()=>setCat(c.id)}>{c.label}{c.id==='custom'&&customItems.length?` (${customItems.length})`:''}</button>)}
-        <button type="button" className="syntaxAddBtn" onClick={()=>setAdding(v=>!v)}><Plus size={12}/>自建词条</button>
+        <button type="button" data-testid="syntax-add-toggle" className="syntaxAddBtn" onClick={()=>adding?(setAdding(false),setEditId('')):openAddForm(query)}><Plus size={12}/>{adding?'收起':'收录新语法'}</button>
+        {customItems.length>0&&<button type="button" title="导出我的自定义语法表 JSON" onClick={()=>saveDownload('edgelab-custom-syntax.json',JSON.stringify(customItems,null,2),'application/json')}><Download size={12}/></button>}
+        <button type="button" title="导入合并自定义语法表 JSON" onClick={()=>importRef.current?.click()}><Upload size={12}/></button>
+        <input ref={importRef} type="file" accept=".json,application/json" hidden onChange={onImportFile}/>
       </div>
-      {adding&&<form className="syntaxAddForm" onSubmit={saveCustom}>
+      {adding&&<form className="syntaxAddForm" data-testid="syntax-add-form" onSubmit={saveCustom}>
         <div className="row">
-          <input placeholder="语言/库（如 PyTorch / Eigen）" value={form.langLabel} onChange={e=>setForm(f=>({...f,langLabel:e.target.value}))}/>
-          <input placeholder="函数或语法名 *（如 nn.Conv1d）" value={form.symbol} onChange={e=>setForm(f=>({...f,symbol:e.target.value}))}/>
+          <input placeholder="语言/库（如 CUDA / PyTorch）" value={form.langLabel} onChange={e=>setForm(f=>({...f,langLabel:e.target.value}))}/>
+          <input data-testid="syntax-form-symbol" placeholder="写法或符号 *（如 cond ? a : b）" value={form.symbol} onChange={e=>setForm(f=>({...f,symbol:e.target.value}))}/>
         </div>
-        <input placeholder="基本签名（如 nn.Conv1d(in_ch, out_ch, kernel_size)）" value={form.signature} onChange={e=>setForm(f=>({...f,signature:e.target.value}))}/>
-        <input placeholder="一句话含义 *" value={form.meaning} onChange={e=>setForm(f=>({...f,meaning:e.target.value}))}/>
+        <input placeholder="触发别名（逗号分隔，如 0.f, .f, 浮点后缀）" value={form.aliases} onChange={e=>setForm(f=>({...f,aliases:e.target.value}))}/>
+        <input placeholder="标准签名或示例行" value={form.signature} onChange={e=>setForm(f=>({...f,signature:e.target.value}))}/>
+        <input data-testid="syntax-form-meaning" placeholder="一句话含义 *" value={form.meaning} onChange={e=>setForm(f=>({...f,meaning:e.target.value}))}/>
         <textarea rows={2} placeholder="最小使用示例（2-3 行，可选）" value={form.example} onChange={e=>setForm(f=>({...f,example:e.target.value}))}/>
         <div className="row">
           <input placeholder="易错点（可选）" value={form.pitfall} onChange={e=>setForm(f=>({...f,pitfall:e.target.value}))}/>
-          <Btn type="submit" size={12} className="mini" look="primary" disabled={!form.symbol.trim()||!form.meaning.trim()}>保存</Btn>
+          <Btn data-testid="syntax-form-save" type="submit" size={12} className="mini" look="primary" disabled={!form.symbol.trim()||!form.meaning.trim()}>{editId?'更新词条':'保存词条'}</Btn>
         </div>
       </form>}
       <div className="labChoices">{chips.map(x=><button key={x} aria-pressed={norm(x)===key} onClick={()=>edit(x)}>{x}</button>)}</div>
-      <small>{key?(totalCount?'命中 '+totalCount+' 条（支持模糊搜索；读源码或写题划选代码也会自动秒查此表）。':'本地语法表暂未收录该片段，可直接转交右侧项目导师解读。'):'默认内置 PyTorch / Python / C++17 / CUDA / NumPy / 端侧部署速查表，也可随时自建词条。'}</small>
+      <div className="row syntaxMetaRow">
+        <small>{key?(totalCount?'命中 '+totalCount+' 条（支持符号/运算符模式识别与自定义扩展）。':'语法表暂未收录该写法，可直接点右侧收录或问导师后一键入库。'):'内置 C++17 / CUDA / Python / PyTorch / NumPy 常用写法与运算符速查表，支持随时新增、编辑与导入导出。'}</small>
+        {key&&!adding&&<button type="button" className="syntaxQuickCapture" onClick={()=>openAddForm(query)}><Plus size={11}/>收录此写法</button>}
+      </div>
       <div className="syntaxResults scroll" key={cat+':'+key}>
         {scoredCpp.map(({id,code,why,index})=><section key={'cpp-'+index}>
           <code>{code}</code>
@@ -108,7 +147,10 @@ export default function SyntaxHelp({request}){
             <span className="syntaxLangTag"><Zap size={11}/>{item.langLabel}</span>
             <b>{item.symbol}</b>
             <span className="push"/>
-            {item.category==='custom'&&<button type="button" className="syntaxDelBtn" title="删除自定义词条" onClick={()=>removeEntry(item.id)}><Trash2 size={12}/></button>}
+            {item.category==='custom'&&<>
+              <button type="button" className="syntaxEditBtn" title="编辑此词条" onClick={()=>openEditForm(item)}><Pencil size={12}/></button>
+              <button type="button" className="syntaxDelBtn" title="删除自定义词条" onClick={()=>removeEntry(item.id)}><Trash2 size={12}/></button>
+            </>}
           </div>
           <code>{item.signature}</code>
           <p>{item.meaning}</p>

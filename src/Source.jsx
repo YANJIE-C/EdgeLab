@@ -51,8 +51,10 @@ export default function Source(){
   const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
   const [wide,adjust]=useStored('source-split',35),[quickProv,setQuickProv]=useStored('source-quick-provider','chatgpt')
   const [mentorPreset,setMentorPreset]=useState(null),[pinnedSnippet,setPinnedSnippet]=useState(null),[pickedHitIdx,setPickedHitIdx]=useState(0)
+  const [quickAddOpen,setQuickAddOpen]=useState(false)
+  const [quickSynForm,setQuickSynForm]=useState({langLabel:'CUDA / C++',symbol:'',meaning:'',example:'',pitfall:''})
   const [jumpLine,setJumpLine]=useState(0)
-  const {items:customSyntax}=useCustomSyntax()
+  const {items:customSyntax,addEntry:addSyntaxEntry}=useCustomSyntax()
   const editor=useRef(null),host=useRef(null),active=useRef(null),codeWrap=useRef(null)
 
   useEffect(()=>{
@@ -85,6 +87,7 @@ export default function Source(){
     choose(text)
     setSelInfo(text.trim()?info||null:null)
     setSelDismissed(false)
+    setQuickAddOpen(false)
     setPickedHitIdx(0)
   }
 
@@ -244,14 +247,27 @@ export default function Source(){
   const popoverTop=useMemo(()=>{
     if(!selInfo)return 14
     const hostH=codeWrap.current?.clientHeight||420
-    if(instantEntry){
+    if(instantEntry||quickAddOpen){
       // Place expanded instant-syntax card cleanly below the selection so it never covers selected code
       if(selInfo.bottom+220<=hostH)return clamp(selInfo.bottom+10,8,Math.max(8,hostH-64))
       return clamp(selInfo.top-225,8,Math.max(8,hostH-64))
     }
     if(selInfo.top>=58)return clamp(selInfo.top-48,8,Math.max(8,hostH-58))
     return clamp(selInfo.bottom+8,8,Math.max(8,hostH-58))
-  },[selInfo,instantEntry])
+  },[selInfo,instantEntry,quickAddOpen])
+  const openQuickAddSyntax=()=>{
+    const snippet=selected.trim().replace(/\s+/g,' ').slice(0,72)
+    const lang=activeLang==='python'?'PyTorch / Python':activeFile.endsWith('.cu')?'CUDA / C++':'C++17'
+    setQuickSynForm({langLabel:lang,symbol:snippet,meaning:'',example:selected.trim().slice(0,220),pitfall:''})
+    setQuickAddOpen(v=>!v)
+  }
+  const saveQuickSyntax=e=>{
+    e.preventDefault()
+    const created=addSyntaxEntry({...quickSynForm,signature:quickSynForm.symbol})
+    if(!created)return
+    setQuickAddOpen(false)
+    tell(`已将「${created.symbol.slice(0,28)}」收录进本地语法表，下次划选自动秒答！`)
+  }
 
   return <div className={cx('sourcePage',full&&'fullSource','src-'+small)}>
     {!full&&<aside className="sourceRail scroll" data-testid="source-rail">
@@ -355,10 +371,22 @@ export default function Source(){
               </select>
               <button type="button" className="srcQuickPrimary" data-testid="src-quick-explain" onClick={()=>quickAsk(CONCISE_EXPLAIN_PROMPT,true)}><Zap size={13}/>{instantEntry?'结合项目问导师':'什么意思 / 怎么用'}</button>
               <button type="button" className="srcQuickBtn" data-testid="src-quick-syntax" onClick={()=>quickAsk(CONCISE_SYNTAX_PROMPT,true)}>基本语法</button>
+              <button type="button" className="srcQuickBtn" data-testid="src-quick-add-syntax" onClick={openQuickAddSyntax}><Plus size={13}/>{quickAddOpen?'收起':'收录语法'}</button>
               <button type="button" className="srcQuickBtn" data-testid="src-quick-draft" onClick={()=>quickAsk('',false)}><MessageSquareText size={13}/>侧栏问</button>
               <button type="button" className="srcQuickBtn" onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转练习</button>
               {!instantEntry&&<button type="button" className="srcQuickClose" aria-label="关闭划选菜单" onClick={()=>setSelDismissed(true)}><X size={13}/></button>}
             </div>
+            {quickAddOpen&&<form className="srcQuickAddForm" data-testid="src-quick-add-form" onSubmit={saveQuickSyntax}>
+              <div className="row">
+                <input placeholder="分类（如 CUDA / C++17）" value={quickSynForm.langLabel} onChange={e=>setQuickSynForm(f=>({...f,langLabel:e.target.value}))}/>
+                <input data-testid="src-quick-add-symbol" placeholder="写法/符号 *" value={quickSynForm.symbol} onChange={e=>setQuickSynForm(f=>({...f,symbol:e.target.value}))}/>
+              </div>
+              <input data-testid="src-quick-add-meaning" placeholder="一句话记下它的作用与怎么读 *" value={quickSynForm.meaning} onChange={e=>setQuickSynForm(f=>({...f,meaning:e.target.value}))}/>
+              <div className="row">
+                <input placeholder="避坑/备注（可选）" value={quickSynForm.pitfall} onChange={e=>setQuickSynForm(f=>({...f,pitfall:e.target.value}))}/>
+                <Btn data-testid="src-quick-add-save" type="submit" size={12} className="mini" look="primary" disabled={!quickSynForm.symbol.trim()||!quickSynForm.meaning.trim()}>收录到语法表</Btn>
+              </div>
+            </form>}
           </div>}
         </div>
         <footer><span>{selected?'已选 '+selected.length+' 个字符 · 可直接点击上方划选条精炼解读':'划选任意代码即可在侧栏精炼解释含义、基本语法与用法'}</span><span className="push"/>{selected&&<Btn onClick={()=>addFrom('请把下面这段源码涉及的计算，改成一道适合手算的数值题，用新数据检验原理。\n'+selected.slice(0,1500))}>转成练习</Btn>}{full&&current&&<Btn icon={ArrowLeft} data-testid="source-back-focus" onClick={()=>goView('learn')} title={'返回当前练习：'+current.title}>返回练习</Btn>}<CopyButton label="复制" text={selected||exact}/><Btn look="soft" icon={Sparkles} data-testid="source-ask-btn" onClick={question}>侧栏问导师</Btn></footer>

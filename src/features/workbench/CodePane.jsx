@@ -1,6 +1,6 @@
 import {usePracticeState,useCatalog,useJournalState,useNavigation} from '../../contexts'
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowDownToLine,BookA,ChevronDown,Cpu,Ellipsis,FileCode,History,Maximize2,Minimize2,Play,RotateCcw,Save,Sparkles,WrapText,X,Zap} from 'lucide-react'
+import {ArrowDownToLine,BookA,ChevronDown,Cpu,Ellipsis,FileCode,History,Maximize2,Minimize2,Play,Plus,RotateCcw,Save,Sparkles,WrapText,X,Zap} from 'lucide-react'
 import {Btn,CppIcon,cx,Drag,clamp,saveDownload,Vs} from '../../shared'
 import Editor from '../../Editor'
 import {projectReport} from '../../report'
@@ -15,11 +15,12 @@ export default function CodePane({onJump}){
   const {settings,changeSettings}=useJournalState()
   const {openModal,goFile,showAssist}=useNavigation()
   const d=work.doc,free=l.id==='playground',p=stats.progress[l.id]||{}
-  const [pos,setPos]=useState(null),host=useRef(null),[menu,setMenu]=useState(false),[dismissSel,setDismissSel]=useState(false)
+  const [pos,setPos]=useState(null),host=useRef(null),[menu,setMenu]=useState(false),[dismissSel,setDismissSel]=useState(false),[hitIdx,setHitIdx]=useState(0)
   const {items:customSyntax}=useCustomSyntax()
   const controls=useRef(null)
-  useEffect(()=>{setDismissSel(false)},[work.selection])
-  const instantHit=useMemo(()=>work.selection?.trim()?fuzzyLookupSyntax(work.selection,{langHint:'cpp',customEntries:customSyntax,limit:2}).best:null,[work.selection,customSyntax])
+  useEffect(()=>{setDismissSel(false);setHitIdx(0)},[work.selection])
+  const syntaxRes=useMemo(()=>work.selection?.trim()?fuzzyLookupSyntax(work.selection,{langHint:'cpp',customEntries:customSyntax,limit:3}):{best:null,hits:[]},[work.selection,customSyntax])
+  const instantHit=syntaxRes.best?(syntaxRes.hits[hitIdx]||syntaxRes.best):null
   useEffect(()=>{const hide=e=>{if(!controls.current?.contains(e.target))setMenu(false)};document.addEventListener('pointerdown',hide);return()=>document.removeEventListener('pointerdown',hide)},[])
   useEffect(()=>{
     if(!menu)return
@@ -52,10 +53,11 @@ export default function CodePane({onJump}){
     </div>
     <div className="editZone">
       <Editor handle={work.editor} value={d.code} filename={(d.review?'review/':'')+l.file} font={settings.font||(window.innerWidth<1360?15:16)} wrap={settings.wrap!==false} onChange={work.edit} onCursor={setPos} onSelection={work.setSelection} markers={!d.old&&d.result?.markers?.length?d.result.markers:EMPTY_MARKERS} run={work.run} save={()=>work.flush(true)}/>
-      {work.selection?.trim()&&!dismissSel&&instantHit&&<div className="codeInstantCard" data-testid="code-selection-instant">
+      {work.selection?.trim()&&!dismissSel&&(instantHit?<div className="codeInstantCard" data-testid="code-selection-instant">
         <div className="row codeInstantHead">
           <span className="syntaxLangTag"><Zap size={11}/>秒查 · {instantHit.langLabel}</span>
           <b>{instantHit.symbol}</b>
+          {syntaxRes.hits.length>1&&<div className="srcInstantAlts">{syntaxRes.hits.slice(0,3).map((h,hi)=><button key={h.id} type="button" className={cx(hi===hitIdx&&'active')} onClick={()=>setHitIdx(hi)}>{h.symbol.slice(0,18)}</button>)}</div>}
           <span className="push"/>
           <button type="button" onClick={()=>showAssist('syntax',work.selection)}>完整语法表</button>
           <button type="button" onClick={()=>showAssist()}>问导师</button>
@@ -63,7 +65,16 @@ export default function CodePane({onJump}){
         </div>
         <code>{instantHit.signature}</code>
         <p>{instantHit.meaning}</p>
-      </div>}
+        {instantHit.pitfall&&<small className="srcInstantPit">避坑：{instantHit.pitfall}</small>}
+      </div>:<div className="codeInstantCard compact" data-testid="code-selection-unmatched">
+        <div className="row codeInstantHead">
+          <small>未命中语法表（已选 {work.selection.trim().length} 字）</small>
+          <span className="push"/>
+          <button type="button" onClick={()=>showAssist('syntax',work.selection)}><Plus size={11}/>收录进语法表</button>
+          <button type="button" onClick={()=>showAssist()}>问导师</button>
+          <button type="button" className="srcQuickClose" aria-label="关闭提示" onClick={()=>setDismissSel(true)}><X size={12}/></button>
+        </div>
+      </div>)}
     </div>
     <div className="actionBar" data-testid="editor-actions">
       <Btn look="primary" data-testid="run-code" className="run" icon={Play} size={16} busy={work.running} disabled={work.pending} onClick={work.run} title="在本地运行 Ctrl+Enter">{work.running?'运行中':free?'运行程序':'运行测试'}<kbd>Ctrl ↵</kbd></Btn>

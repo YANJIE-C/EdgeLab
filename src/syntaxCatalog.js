@@ -202,8 +202,74 @@ export const DEFAULT_SYNTAX_CATALOG=[
     '每次 next() 执行到下一个 yield 暂停并保存局部状态；适合流式读大日志或滑窗切片。',
     'def windows(arr, w):\n    for i in range(len(arr) - w + 1): yield arr[i:i+w]',
     '生成器只能消费遍历一次，第二次遍历为空；如需复用需重新调用函数或转为 list。'),
+  E('py_ternary','python','Python','a if cond else b（Python 三元表达式）',['if else','三元表达式','条件表达式'],
+    'val = a if cond else b',
+    'Python 的单行二选一条件表达式：条件为真取左侧 a，否则取右侧 b（等价于 C/C++ 的 cond ? a : b）。',
+    '先判断中间的 cond，只求值被选中的那一侧；可嵌套但超过一层建议改写为 if/else 块。',
+    'device = "cuda" if torch.cuda.is_available() else "cpu"\ndtype = torch.float16 if device == "cuda" else torch.float32',
+    '注意顺序和 C++ 相反：Python 把条件写在中间，且 else 分支不能省略。'),
+  E('py_fstring','python','Python','f-string 格式化 f"{v:.3f}"',['f-string','格式化输出',':.3f',':.2f'],
+    'print(f"P50: {p50:.3f} ms, BW: {bw:.1f} GB/s ({pct:.1%})")',
+    '在字符串前加 f，大括号内直接写变量或表达式，冒号后接精度/对齐格式符，是写压测日志的首选。',
+    '.3f 保留 3 位小数，.1% 自动乘 100 加百分号，, 加千分位逗号，>8 右对齐占 8 格。',
+    'print(f"P50={p50:.4f}ms | Speedup={eager/graph:.2f}x")',
+    '大括号内不要放带副作用的复杂语句；在 f-string 里输出字面量花括号需双写 {{ }}。'),
 
-  // ===== C++17 =====
+  // ===== C++17 核心语法、运算符与高频简写 =====
+  E('cpp_ternary','cpp','C++17','cond ? a : b（三元条件运算符）',['?:','三元运算符','问号冒号','ternary','? :'],
+    'float v = (lane == 0) ? w[SEQ_BH + row] : 0.f;',
+    '单行 if-else 表达式：先算 ? 前的条件，条件为真返回 : 前的表达式，为假返回 : 后的表达式。',
+    '优先级要点：== / != / < / > 和 + - * / 优先级均高于 ? :，因此 lane==0?a:b 等价于 (lane==0) ? a : b；CUDA 核内极常用它实现无分支选择（编译成 SEL 指令减少 Warp 分歧）。',
+    'int row = g * 48 + i;\nfloat v = lane == 0 ? w[SEQ_BH + row] : 0.f;  // 只有 0 号 lane 读偏置，其余填 0',
+    '冒号两侧表达式应尽量同类型（如都写 float：0.f 而非 0.0），否则会发生隐式类型提升；嵌套三元运算符极难读，建议加括号或改 if/else。'),
+  E('cpp_float_literal','cpp','C++17','0.f / 1.0f / 1e-5f（单精度浮点字面量）',['0.f','.f','0.0f','float字面量','浮点后缀'],
+    'float a = 0.f; float b = 1.5f; float eps = 1e-5f;',
+    'C++ / CUDA 中小数默认是 64 位 double！末尾加 f/F 明确指定为 32 位 float；小数点后为 0 时可简写为 0.f（完全等价于 0.0f）。',
+    '0.f = 0.0f，1.f = 1.0f，.5f = 0.5f；整数后加 u 表示无符号 unsigned int（如 0xffffffffu），加 ULL 表示 64 位无符号整数。',
+    'float v = lane == 0 ? bias[row] : 0.f;   // 全程 FP32\nfloat y = x * 0.5f + 1.f;                // 避免退化为 FP64',
+    '在消费级 GPU（3060/4070Ti/4090/L20/Orin）上 FP64 吞吐仅为 FP32 的 1/64！漏写 f（写成 0.0 或 0.5）会悄悄把整条表达式提升成 double，性能暴跌！'),
+  E('cpp_flat_index','cpp','C++17','arr[base + row * stride + col]（一维扁平寻址）',['扁平索引','一维数组','行优先','offset','row*'],
+    'int row = g * 48 + i;\nfloat bias = w[SEQ_BH + row];',
+    'GPU 显存与 C++ 推理引擎通常把多维张量或打包权重拉平成一维连续数组，通过「基址偏移 + 行号×行宽 + 列号」直接定位元素。',
+    '对形状 (G, C) 的行优先（Row-Major）数组，第 (g, i) 个元素的线性下标是 g * C + i；若多块权重拼在同一个大数组 w 里，再额外加上段起始偏移量（如 SEQ_BH）。',
+    '// 3 组门 × 48 维偏置拼在 w 的 SEQ_BH 偏移处：\nint row = g * 48 + i;\nfloat b = w[SEQ_BH + row];',
+    '务必核对行宽 stride 与是否越界（g < G && i < C）；行号和列号乘反会导致读错内存且破坏显存合并访问（coalescing）。'),
+  E('cpp_bitwise','cpp','C++17','位运算与掩码 & | ^ ~ << >>',['位运算','移位','0xffffffffu','tid & 31','tid >> 5','掩码'],
+    'int lane = tid & 31; int warp = tid >> 5; unsigned mask = 0xffffffffu;',
+    '直接按二进制位操作整数：& 按位与、| 按位或、^ 异或、~ 按位取反、<< 左移（乘 2^k）、>> 右移（除以 2^k）。',
+    'CUDA 极高频写法：tid & 31 等价于 tid % 32（取 Warp 内 0–31 号 lane）；tid >> 5 等价于 tid / 32（取 Warp 编号）；1 << k 生成第 k 位为 1 的掩码；0xffffffffu 是 32 位全 1 活跃掩码。',
+    'int lane = threadIdx.x & 31;           // 等价 threadIdx.x % 32\nint warp_id = threadIdx.x >> 5;        // 等价 threadIdx.x / 32\nval += __shfl_xor_sync(0xffffffffu, val, 16);',
+    '位运算优先级低于 == 和 !=！判断掩码位必须加括号：if ((flags & MASK) != 0)，切勿写成 flags & MASK != 0。'),
+  E('cpp_compound_inc','cpp','C++17','复合赋值与自增 += -= *= |= ++i',['+=','-=','*=','|=','++i','i++','复合赋值'],
+    'acc += x[i] * w[i]; mask |= (1u << k); ++i;',
+    '把运算与写回合并的简写：a += b 等价于 a = a + b；++i 先自增再返回新值，i++ 先返回旧值再自增。',
+    '支持 += -= *= /= %= &= |= ^= <<= >>=；C++ 中遍历迭代器或整数循环习惯写 ++i（对迭代器省一次临时拷贝）。',
+    'for (int i = tid; i < n; i += blockDim.x) {\n    sum += x[i];\n}',
+    '不要在同一表达式里对同一变量多次自增（如 a[i] = i++），属于未定义行为（UB）。'),
+  E('cpp_cmp_logic','cpp','C++17','比较与短路逻辑 == != && || !',['==','!=','&&','||','短路求值'],
+    'if (ptr != nullptr && idx < n) { bool is_zero = (lane == 0); }',
+    '== 判断相等（单个 = 是赋值！），!= 判断不等；&& 逻辑与、|| 逻辑或均具「短路求值」特性：左侧已能决定真假时右侧根本不执行。',
+    '经典防崩溃写法：把空指针检查或边界检查写在 && 左侧（idx < n && a[idx] > 0），越界时右侧不会访存。',
+    'if (i < n && mask[i] != 0) { sum += x[i]; }',
+    '初学者最容易把 == 误写成 =（if (lane = 0) 会把 0 赋给 lane 并永远为假），建议开启编译器 -Wall 告警。'),
+  E('cpp_cast','cpp','C++17','类型转换 static_cast / reinterpret_cast / (float)',['static_cast','reinterpret_cast','强制类型转换','float4'],
+    'float ratio = static_cast<float>(hit) / total;\nconst float4* v4 = reinterpret_cast<const float4*>(x);',
+    '显式转换数据类型：static_cast 用于数值/安全类型转换；reinterpret_cast 用于按不同内存视图重新解释指针（如把 float* 当成 128-bit float4* 做向量化读写）。',
+    'C 风格 (float)x 简短但掩盖风险；工程代码推荐 C++ 具名转换，一眼看出意图。',
+    'float avg = static_cast<float>(sum) / count;  // 防止整数除法截断小数\nfloat4 pack = reinterpret_cast<const float4*>(in)[idx];',
+    'reinterpret_cast<const float4*>(ptr) 要求 ptr 满足 16 字节内存对齐，未对齐指针直接强转解引用会触发硬件总线错/性能退化！'),
+  E('cpp_ptr_arrow','cpp','C++17','指针解引用 *p、取址 &x 与箭头 ptr->m',['->','*p','&x','指针','解引用'],
+    'int* p = &x; *p = 10; float v = cfg->threshold;',
+    '三个指针核心符号：声明里 T* 是指针类型；表达式里 &x 取变量地址、*p 读写指针指向的对象；ptr->m 等价于 (*ptr).m，访问指针所指结构体的成员。',
+    '普通对象或引用用点号 obj.m；指针用箭头 ptr->m；判断空指针统一用 nullptr。',
+    'void update(State* st) {\n    if (!st) return;\n    st->count += 1;\n}',
+    '解引用空指针或已释放内存的悬垂指针会直接段错误（Segmentation Fault）崩溃。'),
+  E('cpp_fixed_int','cpp','C++17','固定位宽类型 size_t / int32_t / uint32_t / int8_t / __half',['size_t','int32_t','uint32_t','int8_t','__half','uint8_t'],
+    'int8_t q = ...; uint32_t mask = 0xffffffffu; size_t bytes = n * sizeof(float);',
+    '跨平台确定字节数的数值类型：int8_t (1B 有符号量化权重)、uint8_t (1B 无符号)、int32_t/uint32_t (4B)、size_t (无符号字节/长度计数)、__half (CUDA 2B FP16)。',
+    '引入 <cstdint> 使用 int8_t/uint32_t；引入 <cuda_fp16.h> 使用 __half 与 __half2（单指令双 FP16 打包）。',
+    'size_t bytes = static_cast<size_t>(M) * K * sizeof(int8_t);',
+    'size_t 是无符号类型！做减法或倒序循环 for (size_t i = n-1; i >= 0; --i) 会在 0 减 1 时下溢成极大正数导致死循环！'),
   E('cpp_const_ref','cpp','C++17','const T& 只读引用',['const&','const std::vector','引用传参'],
     'float sum(const std::vector<float>& xs)',
     '零拷贝借用调用方的对象且承诺不修改它，是 C++ 传递容器和大结构体的默认首选方式。',
@@ -314,6 +380,18 @@ export const DEFAULT_SYNTAX_CATALOG=[
     '适用于小模型/端侧高频推理（微秒级核函数链）；要求输入输出显存地址与网格尺寸固定。',
     'cudaGraphLaunch(graphExec, stream);  // 一次提交整条算子链',
     '录制期间不能有 CPU-GPU 同步（如 .item() 或 cudaMemcpy 同步拷回主机），否则捕获失败。'),
+  E('cu_device_qual','cuda','CUDA','__device__ / __forceinline__ / __restrict__',['__device__','__host__','__forceinline__','__restrict__'],
+    '__device__ __forceinline__ float clip(float x) { ... }\n__global__ void k(const float* __restrict__ in, float* __restrict__ out)',
+    'CUDA 常用函数与指针限定符：__device__ 表示仅在 GPU 上可调用的辅助函数；__forceinline__ 强制内联消除函数调用开销；__restrict__ 向编译器承诺指针互不重叠。',
+    '__host__ __device__ 可同时在 CPU 和 GPU 编译运行；加了 const float* __restrict__ 后 nvcc 可放心地通过只读数据缓存（LDG）激进优化加载。',
+    '__device__ __forceinline__ float silu(float x) { return x / (1.f + expf(-x)); }',
+    '如果对实际存在内存重叠的两个输入/输出指针误加 __restrict__，编译器指令重排会导致极其隐蔽的数值错乱！'),
+  E('cu_math_fast','cuda','CUDA','fminf / fmaxf / fabsf / expf / rsqrtf',['fminf','fmaxf','fabsf','expf','__expf','rsqrtf','sqrtf'],
+    'float y = fminf(fmaxf(x, -1.f), 1.f); float inv = rsqrtf(var + 1e-5f);',
+    'CUDA 单精度(FP32)设备端数学函数：末尾带 f 避免退化为 FP64 double；rsqrtf 直接算 1/sqrt(x)（LayerNorm/RMSNorm 标配）；__expf 是更快但精度略低的硬件 SFU 近似指令。',
+    '在 __global__/__device__ 内优先写 fminf/fmaxf/fabsf/expf/rsqrtf，而非 C 标准的 std::min/exp（后者常引入双精度转换）。',
+    'float inv_std = rsqrtf(var + 1e-5f);  // 单条硬件指令算 1/sqrt(var+eps)\nfloat out = fmaxf(0.f, x);            // ReLU 截断',
+    '__expf / __dividef 属于快速近似（--use_fast_math 也会全局开启），精度要求极高的累加或物理守恒验证前需做数值误差对比。'),
 
   // ===== NumPy / SciPy / Pandas =====
   E('np_where','numpy','NumPy','np.where',['numpy.where','条件选择'],
@@ -400,27 +478,90 @@ export function useCustomSyntax(){
       window.removeEventListener('storage',onSt)
     }
   },[])
+  const normalizeInput=(entry,existingId='')=>({
+    id:existingId||('custom_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,5)),
+    category:'custom',
+    langLabel:String(entry.langLabel||'自定义').trim()||'自定义',
+    symbol:String(entry.symbol||'').trim(),
+    aliases:Array.isArray(entry.aliases)?entry.aliases.map(s=>String(s).trim()).filter(Boolean):String(entry.aliases||'').split(/[,，\s]+/).map(s=>s.trim()).filter(Boolean),
+    signature:String(entry.signature||entry.symbol||'').trim(),
+    meaning:String(entry.meaning||'').trim(),
+    syntax:String(entry.syntax||'').trim(),
+    example:String(entry.example||'').trim(),
+    pitfall:String(entry.pitfall||'').trim()
+  })
   const addEntry=entry=>{
-    const item={
-      id:'custom_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,5),
-      category:'custom',
-      langLabel:String(entry.langLabel||'自定义').trim()||'自定义',
-      symbol:String(entry.symbol||'').trim(),
-      aliases:String(entry.aliases||'').split(/[,，\s]+/).map(s=>s.trim()).filter(Boolean),
-      signature:String(entry.signature||entry.symbol||'').trim(),
-      meaning:String(entry.meaning||'').trim(),
-      syntax:String(entry.syntax||'').trim(),
-      example:String(entry.example||'').trim(),
-      pitfall:String(entry.pitfall||'').trim()
-    }
+    const item=normalizeInput(entry)
     if(!item.symbol||!item.meaning)return null
     const next=[item,...items]
     setItems(saveCustomSyntax(next))
     return item
   }
+  const updateEntry=(id,patch)=>{
+    const cur=items.find(x=>x.id===id)
+    if(!cur)return null
+    const updated=normalizeInput({...cur,...patch},id)
+    if(!updated.symbol||!updated.meaning)return null
+    const next=items.map(x=>x.id===id?updated:x)
+    setItems(saveCustomSyntax(next))
+    return updated
+  }
+  const importEntries=raw=>{
+    const arr=Array.isArray(raw)?raw:JSON.parse(String(raw||'[]'))
+    if(!Array.isArray(arr))throw Error('JSON 格式需为词条数组')
+    const valid=arr.map(x=>normalizeInput(x)).filter(x=>x.symbol&&x.meaning)
+    if(!valid.length)throw Error('未识别到有效词条（至少包含 symbol 与 meaning）')
+    const seen=new Set(items.map(x=>x.symbol.toLowerCase()))
+    const merged=[...valid.filter(v=>!seen.has(v.symbol.toLowerCase())),...items].slice(0,200)
+    setItems(saveCustomSyntax(merged))
+    return valid.length
+  }
   const removeEntry=id=>setItems(saveCustomSyntax(items.filter(x=>x.id!==id)))
-  return {items,addEntry,removeEntry}
+  return {items,addEntry,updateEntry,importEntries,removeEntry}
 }
+
+/**
+ * Extract a structured syntax-catalog draft from a selected code snippet + AI mentor reply,
+ * enabling 1-click "Save to Syntax Catalog" right after asking the mentor.
+ */
+export function draftSyntaxFromReply(selectedCode='',replyText='',langHint=''){
+  const cleanSel=String(selectedCode||'').trim().replace(/\s+/g,' ').slice(0,72)
+  const text=String(replyText||'').trim()
+  const codeBlock=text.match(/```[\w+-]*\n([\s\S]*?)```/)?.[1]?.trim()||''
+  const firstInline=text.match(/`([^`\n]{2,48})`/)?.[1]?.trim()||''
+  const plainLines=text.replace(/```[\s\S]*?```/g,'').split(/\r?\n/).map(l=>l.replace(/^[\s#>*\-•\d.]+/,'').trim()).filter(l=>l.length>=6)
+  const meaning=(plainLines.find(l=>!/^(?:是什么|基本语法|怎么用|示例)/.test(l))||plainLines[0]||'').replace(/\*\*/g,'').slice(0,220)
+  const pitLine=plainLines.find(l=>/坑|注意|陷阱|不要|切勿|避免|容易错/.test(l))||''
+  const guessLang=()=>/python|torch|nn\.|np\./i.test(langHint+' '+cleanSel)?'PyTorch/Python':/cuda|__global__|__device__|__shfl|threadIdx|blockIdx/i.test(langHint+' '+cleanSel)?'CUDA':/cpp|c\+\+/i.test(langHint)?'C++17':'C++ / CUDA'
+  return {
+    langLabel:guessLang(),
+    symbol:cleanSel||firstInline||'新语法写法',
+    signature:cleanSel||firstInline||'',
+    meaning:meaning||'（补充一句话作用说明）',
+    example:codeBlock.slice(0,380),
+    pitfall:pitLine.replace(/\*\*/g,'').slice(0,180)
+  }
+}
+
+// Syntactic pattern detectors so real code expressions like `lane==0?w[SEQ_BH+row]:0.f;`
+// match operator & literal idioms immediately even when written without spaces.
+const PATTERN_RULES=[
+  {id:'cpp_ternary',re:/\?[^?:;]+:/,score:98},
+  {id:'cpp_float_literal',re:/(?:\b\d+\.\d*[fF]\b|\b\.\d+[fF]\b|\b\d+[eE][+-]?\d+[fF]\b)/,score:96},
+  {id:'cu_global',re:/<<<[^>]+>>>/,score:98},
+  {id:'cu_device_qual',re:/\b(?:__device__|__host__|__forceinline__|__restrict__)\b/,score:96},
+  {id:'cu_math_fast',re:/\b(?:fminf|fmaxf|fabsf|expf|__expf|rsqrtf|sqrtf)\b/,score:96},
+  {id:'cpp_flat_index',re:/[A-Za-z_]\w*\s*\[[^\]]*[+*][^\]]*\]/,score:92},
+  {id:'cpp_bitwise',re:/\b0x[0-9a-fA-F]+[uUlL]*\b|(?:<<|>>|\s&\s|\s\|\s|\^)/,score:92},
+  {id:'cpp_cast',re:/\b(?:static_cast|reinterpret_cast|const_cast)\b|\(\s*(?:float|double|int|unsigned|size_t|int\d+_t|uint\d+_t)\s*\*?\s*\)/,score:92},
+  {id:'cpp_ptr_arrow',re:/->/,score:90},
+  {id:'cpp_compound_inc',re:/[+\-*/%&|^]=|\+\+|--/,score:88},
+  {id:'cpp_cmp_logic',re:/(?<![=!<>])==(?!=)|!=|&&|\|\|/,score:86},
+  {id:'cpp_fixed_int',re:/\b(?:size_t|int8_t|uint8_t|int16_t|uint16_t|int32_t|uint32_t|int64_t|uint64_t|__half|__half2)\b/,score:93},
+  {id:'py_ternary',re:/\bif\b.+\belse\b/,score:94},
+  {id:'py_fstring',re:/\bf["'][^"']*\{[^}]+\}/,score:94},
+  {id:'py_slice',re:/\[[^\]]*:[^\]]*\]/,score:91}
+]
 
 const norm=s=>String(s||'').toLowerCase().replace(/\s+/g,'')
 
@@ -478,13 +619,17 @@ export function fuzzyLookupSyntax(rawText,{category='all',langHint='',customEntr
 
   const qNorm=norm(raw)
   const candidates=extractCandidates(raw).map(norm).filter(Boolean)
+  const patternBoosts=new Map()
+  for(const rule of PATTERN_RULES){
+    if(rule.re.test(raw))patternBoosts.set(rule.id,Math.max(patternBoosts.get(rule.id)||0,rule.score))
+  }
 
   const scored=[]
   for(const entry of all){
     const keys=[entry.symbol,...(entry.aliases||[])].map(norm).filter(Boolean)
     const sig=norm(entry.signature)
     const meaning=norm(entry.meaning+' '+entry.syntax)
-    let bestScore=0
+    let bestScore=patternBoosts.get(entry.id)||0
 
     for(const k of keys){
       if(qNorm===k)bestScore=Math.max(bestScore,100)

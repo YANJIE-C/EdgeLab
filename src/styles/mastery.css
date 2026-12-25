@@ -447,11 +447,16 @@
 .stageEditNums span { font-size: 10.5px; color: var(--dim); }
 .stageEditNums input { width: 100%; font: 11.5px var(--mono); padding: 3px 5px; background: var(--surface-editor); }
 
-/* Industrial Framework Scaffolds */
-.scaffoldGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
-.scaffoldCard { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.scaffoldFileBlock { margin-top: 6px; }
-.scaffoldFileName { display: block; font: 600 11px var(--mono); color: var(--dim); margin-bottom: 3px; }
+/* Industrial Framework Scaffolds Mastery Studio */
+.scaffoldStudio {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.85fr) minmax(0, 1.55fr);
+  gap: 16px;
+  align-items: start;
+}
+.scaffoldRail, .scaffoldMain { min-width: 0; }
+.scaffoldCmdRow { gap: 8px; align-items: center; }
+.scaffoldCmdRow .scaffoldCmd { flex: 1; min-width: 0; }
 .scaffoldCmd {
   display: block;
   padding: 6px 9px;
@@ -462,9 +467,150 @@
   color: var(--info);
   overflow-x: auto;
 }
+.scaffoldSubTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+}
+.scaffoldSubTabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-secondary);
+}
+.scaffoldSubTabs button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.scaffoldFilesPane { display: flex; flex-direction: column; gap: 8px; }
+.scaffoldTree {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  font: 11.5px/1.55 var(--mono);
+  color: var(--text-secondary);
+  overflow-x: auto;
+}
+.scaffoldFileTabs { gap: 4px; flex-wrap: wrap; }
+.scaffoldFileTabs > button {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font: 11.5px var(--mono);
+  color: var(--text-secondary);
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+}
+.scaffoldFileTabs > button.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+.scaffoldCodeBox {
+  margin: 0;
+  max-height: 360px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-editor);
+  border: 1px solid var(--border-subtle);
+  font: 12px/1.6 var(--mono);
+  color: var(--syn-plain);
+  overflow: auto;
+  white-space: pre;
+}
+.scaffoldWhyList, .scaffoldPitList, .scaffoldCheckPane {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.scaffoldWhyRow, .scaffoldPitRow {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.scaffoldWhyRow code {
+  font: 600 12px var(--mono);
+  color: var(--info);
+  overflow-x: auto;
+}
+.scaffoldWhyRow p, .scaffoldPitRow p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-body);
+}
+.scaffoldPitRow { border-left: 3px solid var(--warning); }
+.scaffoldPitRow b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 12px var(--mono);
+  color: var(--warning);
+}
+.scaffoldChecklist h4, .scaffoldInterviewList h4 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+.scaffoldChecklist { display: flex; flex-direction: column; gap: 6px; }
+.scaffoldCheckItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-body);
+  cursor: pointer;
+}
+.scaffoldCheckItem.done {
+  background: var(--success-soft);
+  border-color: var(--success-line);
+}
+.scaffoldCheckItem input { margin-top: 3px; accent-color: var(--accent); }
+.scaffoldInterviewList { display: flex; flex-direction: column; gap: 6px; }
+.scaffoldIvCard {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--surface-canvas);
+  border: 1px solid var(--border-default);
+}
+.scaffoldIvCard summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.scaffoldIvCard p {
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-body);
+}
 
 @media (max-width: 1080px) {
-  .masteryGrid { grid-template-columns: minmax(0, 1fr); }
+  .masteryGrid, .scaffoldStudio { grid-template-columns: minmax(0, 1fr); }
   .roofInputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .masteryKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .splitControls { grid-template-columns: minmax(0, 1fr); }
@@ -472,7 +618,6 @@
 @media (max-width: 600px) {
   .splitBarRow { grid-template-columns: minmax(0, 1fr); }
   .splitWinners { grid-template-columns: minmax(0, 1fr); }
-  .scaffoldGrid { grid-template-columns: minmax(0, 1fr); }
   .profOpRow { grid-template-columns: minmax(0, 1fr) auto; }
   .profOpBar { display: none; }
   .ladderLvRow { flex-wrap: wrap; }

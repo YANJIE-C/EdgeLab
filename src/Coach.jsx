@@ -1,6 +1,6 @@
 import {useCatalog} from './contexts'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ArrowUp,BookmarkPlus,Brain,Check,ChevronDown,ExternalLink,FolderOpen,History,MessageSquarePlus,Paperclip,RefreshCw,Save,Square,X} from 'lucide-react'
+import {ArrowUp,BookmarkPlus,BookPlus,Brain,Check,ChevronDown,ExternalLink,FolderOpen,History,MessageSquarePlus,Paperclip,RefreshCw,Save,Square,X} from 'lucide-react'
 import {api,Btn,Busy,callText,CopyButton,cx,dateLabel,display,saveDownload} from './shared'
 import {Account,AccountDetails,ModelPicker} from './features/mentor/Account'
 import Conversations from './features/mentor/Conversations'
@@ -8,6 +8,7 @@ import {useLibrary} from './features/mentor/useLibrary'
 import {clearRun,draft,getPref,promptWith,setPref,startRun,stopRun,sync,titles,useAccount,usePreference} from './features/mentor/session'
 import {useRoleConfig} from './aiRoles'
 import {buildProjectMemoryMarkdown,isBuiltinProject,useProjects} from './projectsStore'
+import {draftSyntaxFromReply,useCustomSyntax} from './syntaxCatalog'
 function Rich({text}){
   return <div className="rich">{String(text).split(/(\x60{3}[\s\S]*?\x60{3})/g).map((part,i)=>i%2?
     <div key={i} className="coachCode"><CopyButton text={part.slice(3,-3).replace(/^[^\n]*\n/,'')} label=""/><pre>{part.slice(3,-3).replace(/^[^\n]*\n/,'')}</pre></div>:
@@ -20,20 +21,51 @@ export function lessonContext(l,work){
   return [l.title,l.request,l.cpp&&('测试观察方式\n'+l.observe+'\n'+l.harness),work.selection?'我选中的代码\n'+work.selection:'我的代码\n'+(d?.code||'').slice(0,5500),feedback].filter(Boolean).join('\n')
 }
 
-function Message({m,provider,onRemember}){
+function Message({m,provider,onRemember,onCaptureSyntax,selectedCode}){
   const [saved,setSaved]=useState(false)
+  const [capOpen,setCapOpen]=useState(false)
+  const [capSaved,setCapSaved]=useState(false)
+  const [capForm,setCapForm]=useState(null)
+  const toggleCap=()=>{
+    if(capOpen){setCapOpen(false);return}
+    setCapForm(draftSyntaxFromReply(selectedCode,m.text))
+    setCapOpen(true)
+  }
+  const submitCap=e=>{
+    e.preventDefault()
+    if(!capForm||!onCaptureSyntax)return
+    if(onCaptureSyntax(capForm)){
+      setCapOpen(false);setCapSaved(true)
+      setTimeout(()=>setCapSaved(false),2400)
+    }
+  }
   return <div className={cx('mentorMessage',m.me&&'mine')}>
     <div className="messageMeta">
       <span>{m.me?'你':titles[provider]}</span>
       {!m.me&&m.model&&<small title={m.model}>{m.model}</small>}
       {m.me&&!!m.attached&&<small><Paperclip size={11}/>{m.attached} 字</small>}
       <span className="push"/>
+      {!m.me&&onCaptureSyntax&&<button type="button" className="memPinBtn" title="把导师讲的这条写法/知识点一键收录进本地语法表（下次划选 0ms 秒答）" onClick={toggleCap}>
+        {capSaved?<Check size={11}/>:<BookPlus size={11}/>}<span>{capSaved?'已入语法表':'收录语法'}</span>
+      </button>}
       {!m.me&&onRemember&&<button type="button" className="memPinBtn" title="把这条要点追加存入本项目 MEMORY.md" onClick={async()=>{await onRemember(m.text);setSaved(true);setTimeout(()=>setSaved(false),1800)}}>
         {saved?<Check size={11}/>:<BookmarkPlus size={11}/>}<span>{saved?'已存记忆':'记入记忆'}</span>
       </button>}
       <CopyButton text={m.text} size={12} label=""/>
     </div>
     <div className={cx('bubble',m.me&&'mine')}><Rich text={m.text}/></div>
+    {capOpen&&capForm&&<form className="mentorCapForm" onSubmit={submitCap}>
+      <div className="row">
+        <input placeholder="语言/库" value={capForm.langLabel} onChange={e=>setCapForm(f=>({...f,langLabel:e.target.value}))}/>
+        <input placeholder="语法/写法 *" value={capForm.symbol} onChange={e=>setCapForm(f=>({...f,symbol:e.target.value}))}/>
+      </div>
+      <input placeholder="一句话含义 *" value={capForm.meaning} onChange={e=>setCapForm(f=>({...f,meaning:e.target.value}))}/>
+      <div className="row">
+        <input placeholder="避坑/备注（可选）" value={capForm.pitfall} onChange={e=>setCapForm(f=>({...f,pitfall:e.target.value}))}/>
+        <Btn type="submit" size={12} className="mini" look="primary" disabled={!capForm.symbol.trim()||!capForm.meaning.trim()}>存入语法表</Btn>
+        <Btn type="button" size={12} className="mini" onClick={()=>setCapOpen(false)}>取消</Btn>
+      </div>
+    </form>}
   </div>
 }
 function MemoryDrawer({proj,memory,setMemory,saving,onSave,onSyncProj,onClose}){
@@ -70,7 +102,7 @@ function oldMessages(scope){
     return Array.isArray(v)?v.filter(m=>typeof m?.text==='string'):[]
   }catch{return []}
 }
-function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,autoSentSeq,roleCfg,onReply,onLatestReply,account,openDetails,space,workspaceKey,onRemember}){
+function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,preset,autoSentSeq,roleCfg,onReply,onLatestReply,account,openDetails,space,workspaceKey,onRemember,onCaptureSyntax}){
   const {project,projectId,chat,newChat,run,index,show,changing,error,ready}=book
   const key=[space,provider,scope,projectId,chat?.id||'draft'].join('/')
   const [input,write]=useState(()=>preset?.text||draft(key)||initial)
@@ -169,7 +201,7 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
         </div>:null}
       {!legacy&&!!before.length&&<button className="archiveButton" onClick={()=>history(true)}><History size={13}/>查看本主题旧版记录</button>}
       {!legacy&&chat?.scope&&chat.scope!==scope&&<div className="archiveNote">这条对话来自其他页面。附件取自你现在打开的页面。</div>}
-      {messages.map((m,i)=><Message key={i} m={m} provider={provider} onRemember={onRemember}/>)}
+      {messages.map((m,i)=><Message key={i} m={m} provider={provider} onRemember={onRemember} onCaptureSyntax={onCaptureSyntax} selectedCode={context?.match(/```[\w+-]*\n([\s\S]*?)```/)?.[1]?.trim()||''}/>)}
       {!legacy&&busy&&<>
         <Message m={{me:true,text:run.question}} provider={provider}/>
         {run.text?<Message m={{text:run.text,model}} provider={provider}/>:<Busy>{titles[provider]} 正在回答…</Busy>}
@@ -261,6 +293,7 @@ function MentorPane({provider,choose,visible,scope,space,activeProj,autoBind,...
     if(r?.content)setMemory(r.content)
   }
 
+  const {addEntry:addSyntaxEntry}=useCustomSyntax()
   const base=[space,provider,scope,projectId,chat?.id||'draft'].join('/')
   const {data:d}=account
   return <div className={cx('mentorInner',provider,shelf&&'showShelf')}>
@@ -285,7 +318,7 @@ function MentorPane({provider,choose,visible,scope,space,activeProj,autoBind,...
     </div>
     <div className="mentorWorkspace">
       {shelf&&<Conversations {...{provider,index,active:projectId,chatId:chat?.id,select,newChat,query,search,change,close,busy:changing,error,reload}}/>}
-      {book.ready||error?<Chat key={base} {...props} {...{space,scope,book,provider,account,openDetails,workspaceKey:memory.trim()?workspaceKey:'',onRemember:workspaceKey?rememberReply:null}}/>:
+      {book.ready||error?<Chat key={base} {...props} {...{space,scope,book,provider,account,openDetails,workspaceKey:memory.trim()?workspaceKey:'',onRemember:workspaceKey?rememberReply:null,onCaptureSyntax:entry=>Boolean(addSyntaxEntry({...entry,signature:entry.signature||entry.symbol}))}}/>:
         <Busy>正在读取本机对话…</Busy>}
       {details&&<AccountDetails account={account} provider={provider} close={()=>showDetails(false)}/>}
       {memOpen&&<MemoryDrawer proj={activeProj} memory={memory} setMemory={setMemory} saving={memSaving} onSave={saveMemory} onSyncProj={syncProjMemory} onClose={()=>setMemOpen(false)}/>}

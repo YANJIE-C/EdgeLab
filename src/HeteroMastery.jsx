@@ -1,7 +1,7 @@
 import {useMemo,useState} from 'react'
 import {
-  Activity,Award,BarChart3,BookOpen,CheckCircle2,Code2,Download,Eye,
-  FlaskConical,Gauge,Info,Lock,Network,Play,Save,ShieldCheck,Sparkles,Trophy,Unlock,Zap
+  Activity,AlertTriangle,Award,BarChart3,BookOpen,CheckCircle2,Code2,Download,Eye,
+  FlaskConical,FolderTree,Gauge,HelpCircle,Info,Lock,Network,Play,Save,ShieldCheck,Sparkles,Trophy,Unlock,Wrench,Zap
 } from 'lucide-react'
 import {useCatalog,useNavigation} from './contexts'
 import {api,Btn,CopyButton,cx,saveDownload,useStored} from './shared'
@@ -246,21 +246,47 @@ export default function HeteroMastery({onGoBench}){
 
   const splitLatex=useMemo(()=>splitLatexOpen?chartToLatex(splitChartSpec,{label:'tab:cloud_edge_split'}):'',[splitLatexOpen,splitChartSpec])
 
-  // === Tab 4: Industrial Framework Scaffolds ===
+  // === Tab 4: Industrial Framework Scaffolds Mastery Studio ===
+  const [scId,setScId]=useState(FRAMEWORK_SCAFFOLDS[0].id)
+  const [scPane,setScPane]=useState('files') // files | why | pitfalls | check
+  const [scFileIdx,setScFileIdx]=useState(0)
+  const [scChecks,setScChecks]=useStored('mastery-scaffold-checks-v1',{})
+  const [scNotice,setScNotice]=useState('')
+  const activeSc=useMemo(()=>FRAMEWORK_SCAFFOLDS.find(s=>s.id===scId)||FRAMEWORK_SCAFFOLDS[0],[scId])
+  const activeScFile=activeSc.files[Math.min(scFileIdx,activeSc.files.length-1)]||activeSc.files[0]
+  const toggleScCheck=(scaffoldId,idx)=>{
+    const key=scaffoldId+':'+idx
+    setScChecks(prev=>({...prev,[key]:!prev[key]}))
+  }
+  const scDoneCount=sc=>(sc.checklist||[]).filter((_,idx)=>scChecks[sc.id+':'+idx]).length
+
   const addScaffoldToSource=sc=>{
     const f0=sc.files[0]
     const ext=f0.path.split('.').pop()
+    const totalLines=Math.max(1,f0.content.split('\n').length)
+    const sections=(sc.whyLines||[]).length
+      ?sc.whyLines.map((w,idx)=>({
+        id:'sc_'+Date.now()+'_'+idx,
+        group:sc.tag,
+        title:w.code.slice(0,36),
+        a:1,b:Math.min(totalLines,40),
+        shape:sc.level||sc.tag,
+        detail:w.why,
+        q:sc.interviews?.[idx]?.q||'',
+        answer:sc.interviews?.[idx]?.a||''
+      }))
+      :[{id:'sc_'+Date.now(),group:sc.tag,title:sc.title,a:1,b:Math.min(35,totalLines),shape:sc.tag,detail:sc.desc,q:'',answer:''}]
     const doc=normalizeSourceDoc({
       filename:f0.path.split('/').pop(),
       language:ext==='py'?'python':ext==='sh'?'bash':'cpp',
       title:sc.title,
       summary:sc.desc,
       code:f0.content,
-      sections:[{id:'sc_'+Date.now(),group:sc.tag,title:sc.title,a:1,b:Math.min(35,f0.content.split('\n').length),shape:sc.tag,detail:sc.desc,q:'',answer:''}]
+      sections
     })
     if(!doc)return
     updateActive({sources:[...(proj.sources||[]),doc]})
-    tell(`已将「${doc.filename}」加入本项目并打开源码精读`)
+    tell(`已将「${doc.filename}」及 ${sections.length} 节脚手架解剖加入本项目并打开源码精读`)
   }
 
   const writeScaffoldToBench=async sc=>{
@@ -268,11 +294,12 @@ export default function HeteroMastery({onGoBench}){
     const hasTarget=runner.mode==='ssh'?Boolean(runner.sshHost||runner.opsStationId):Boolean(runner.localRoot)
     if(isPreview||!hasTarget){
       updateActive({runner:{...runner,runCmd:sc.cmd}})
-      tell(isPreview
-        ?'协作预览模式已隔离写入，已预填运行命令，你可直接点「复制源码」或「加入源码精读」。'
-        :'实验台尚未连接本机目录或 SSH 服务器，请先前往「实验台」连接目录后再一键写入。','warn')
+      setScNotice(isPreview
+        ?'协作预览模式已隔离写入，已预填构建/运行命令；你可以直接「带导读加入源码精读」或复制多文件源码到本机运行。'
+        :'实验台尚未连接本机目录或远程 SSH 服务器。已为你预填运行命令，点右侧「前往实验台连接」选定目录后即可一键写入全部脚手架文件。')
       return
     }
+    setScNotice('')
     try{
       for(const f of sc.files){
         await api('exp-write',{
@@ -285,7 +312,7 @@ export default function HeteroMastery({onGoBench}){
       updateActive({runner:{...runner,runCmd:sc.cmd}})
       tell(`已将 ${sc.files.length} 个脚手架文件写入当前实验台环境！`)
       onGoBench?.()
-    }catch(e){tell('写入实验台未完成，请先检查连接状态：'+e.message,'warn')}
+    }catch(e){setScNotice('写入实验台未完成（'+e.message+'），请先检查目录或 SSH 连接状态。')}
   }
 
   const maxSplitMs=Math.max(1,...splitEval.rows.map(r=>r.totalMs))
@@ -643,29 +670,118 @@ export default function HeteroMastery({onGoBench}){
       </aside>
     </div>}
 
-    {/* ================= TAB 4: INDUSTRIAL FRAMEWORK SCAFFOLDS ================= */}
-    {subTab==='scaffold'&&<div className="scaffoldGrid">
-      {FRAMEWORK_SCAFFOLDS.map(sc=><section key={sc.id} className="labPanel scaffoldCard">
+    {/* ================= TAB 4: INDUSTRIAL FRAMEWORK SCAFFOLDS MASTERY STUDIO ================= */}
+    {subTab==='scaffold'&&<div className="scaffoldStudio" data-testid="scaffold-studio">
+      <aside className="labPanel masteryCard scaffoldRail">
         <div className="row masteryHead">
-          <span className="syntaxLangTag">{sc.tag}</span>
-          <h3>{sc.title}</h3>
+          <Wrench size={16}/><h3>五大工业级脚手架精通路线</h3>
         </div>
-        <p className="masteryNote">{sc.desc}</p>
-        <code className="scaffoldCmd">$ {sc.cmd}</code>
-        <details className="ladderCodePreview" open>
-          <summary>{sc.files.map(f=>f.path).join(' · ')}</summary>
-          {sc.files.map(f=><div key={f.path} className="scaffoldFileBlock">
-            {sc.files.length>1&&<small className="scaffoldFileName">{f.path}</small>}
-            <pre className="scroll">{f.content}</pre>
-          </div>)}
-        </details>
+        <p className="masteryNote">不只是复制粘贴：逐套吃透目录结构、编译参数、排错套路与大厂面试高频追问，真正具备独立搭工程与部署上线能力。</p>
+        <div className="ladderCards">
+          {FRAMEWORK_SCAFFOLDS.map(sc=>{
+            const done=scDoneCount(sc),total=(sc.checklist||[]).length
+            return <button key={sc.id} type="button" data-testid={'scaffold-pick-'+sc.id} className={cx('ladderPick',sc.id===activeSc.id&&'active')}
+              onClick={()=>{setScId(sc.id);setScFileIdx(0);setScNotice('')}}>
+              <div className="row">
+                <span className="syntaxLangTag">{sc.tag}</span>
+                <span className="push"/>
+                <span className={cx('ladderBadge',done===total&&total>0&&'hit')}>{done}/{total} 掌握</span>
+              </div>
+              <b>{sc.title}</b>
+              <small>{sc.level} · {sc.files.length} 个工程文件</small>
+            </button>
+          })}
+        </div>
+      </aside>
+
+      <section className="labPanel masteryCard scaffoldMain">
+        <div className="row masteryHead">
+          <span className="syntaxLangTag">{activeSc.tag}</span>
+          <h3>{activeSc.title}</h3>
+          <span className="push"/>
+          <small className="dim">{activeSc.level}</small>
+        </div>
+        <p className="masteryNote">{activeSc.desc}</p>
+        <div className="row scaffoldCmdRow">
+          <code className="scaffoldCmd">$ {activeSc.cmd}</code>
+          <CopyButton label="复制命令" text={activeSc.cmd}/>
+        </div>
         <div className="row diagActions">
-          <Btn size={12} className="mini" look="primary" icon={FlaskConical} onClick={()=>writeScaffoldToBench(sc)}>写入实验台环境</Btn>
-          <Btn size={12} className="mini" look="outline" icon={BookOpen} onClick={()=>{addScaffoldToSource(sc);go('source')}}>加入源码精读</Btn>
-          <CopyButton label="复制命令" text={sc.cmd}/>
-          <CopyButton label="复制源码" text={sc.files[0].content}/>
+          <Btn size={12} className="mini" look="primary" icon={FlaskConical} onClick={()=>writeScaffoldToBench(activeSc)}>一键写入实验台</Btn>
+          <Btn size={12} className="mini" look="outline" icon={BookOpen} onClick={()=>{addScaffoldToSource(activeSc);go('source')}}>带解剖加入源码精读</Btn>
+          <Btn size={12} className="mini" look="soft" icon={Sparkles} onClick={()=>ask('深度精通脚手架 · '+activeSc.tag,[
+            `当前脚手架：${activeSc.title}`,
+            `工程文件：${activeSc.files.map(f=>f.path).join(', ')}`,
+            `核心构建命令：${activeSc.cmd}`,
+            '请给我出 1 道基于本脚手架的动手改造任务（比如增加 FP16 支持、改造为多流/CUDA Graph 或接入我的项目模型），并列出验收标准。'
+          ].join('\n'),{scope:'scaffold-'+activeSc.id,suggestions:['把这份脚手架改造成支持 FP16 / BF16 模板','结合我的论文模型，给出目录结构改造建议','模拟面试官连续追问这份脚手架的 3 个工程细节']})}>让导师出改造题</Btn>
         </div>
-      </section>)}
+        {scNotice&&<div className="masteryInlineNotice">
+          <Info size={15}/>
+          <span>{scNotice}</span>
+          {!isPreview&&<Btn size={12} className="mini" look="outline" onClick={()=>onGoBench?.()}>前往实验台连接</Btn>}
+        </div>}
+
+        <div className="scaffoldSubTabs" role="tablist" aria-label="脚手架精通维度">
+          {[
+            ['files','工程结构与源码',FolderTree],
+            ['why','逐行解剖（为什么这样写）',Code2],
+            ['pitfalls','编译与部署排错表',AlertTriangle],
+            ['check',`精通打卡 (${scDoneCount(activeSc)}/${(activeSc.checklist||[]).length}) & 面试`,HelpCircle]
+          ].map(([id,label,Icon])=>
+            <button key={id} type="button" role="tab" data-testid={'scaffold-pane-'+id} aria-selected={scPane===id}
+              className={cx(scPane===id&&'active')} onClick={()=>setScPane(id)}>
+              <Icon size={14}/><span>{label}</span>
+            </button>
+          )}
+        </div>
+
+        {scPane==='files'&&<div className="scaffoldFilesPane">
+          {activeSc.tree?.length>0&&<pre className="scaffoldTree">{activeSc.tree.join('\n')}</pre>}
+          <div className="row scaffoldFileTabs">
+            {activeSc.files.map((f,idx)=>
+              <button key={f.path} type="button" className={cx(idx===scFileIdx&&'active')} onClick={()=>setScFileIdx(idx)}>{f.path}</button>
+            )}
+            <span className="push"/>
+            <CopyButton label="复制当前文件" text={activeScFile.content}/>
+          </div>
+          <pre className="scaffoldCodeBox scroll">{activeScFile.content}</pre>
+        </div>}
+
+        {scPane==='why'&&<div className="scaffoldWhyList" data-testid="scaffold-why-list">
+          {(activeSc.whyLines||[]).map((w,idx)=><div key={idx} className="scaffoldWhyRow">
+            <code>{w.code}</code>
+            <p>{w.why}</p>
+          </div>)}
+        </div>}
+
+        {scPane==='pitfalls'&&<div className="scaffoldPitList" data-testid="scaffold-pitfalls-list">
+          {(activeSc.pitfalls||[]).map((p,idx)=><div key={idx} className="scaffoldPitRow">
+            <b><AlertTriangle size={13}/>常见报错：{p.err}</b>
+            <p>{p.fix}</p>
+          </div>)}
+        </div>}
+
+        {scPane==='check'&&<div className="scaffoldCheckPane" data-testid="scaffold-check-pane">
+          <div className="scaffoldChecklist">
+            <h4>动手精通自检清单（打勾持久化保存）</h4>
+            {(activeSc.checklist||[]).map((item,idx)=>{
+              const checked=Boolean(scChecks[activeSc.id+':'+idx])
+              return <label key={idx} className={cx('scaffoldCheckItem',checked&&'done')}>
+                <input type="checkbox" checked={checked} onChange={()=>toggleScCheck(activeSc.id,idx)}/>
+                <span>{item}</span>
+              </label>
+            })}
+          </div>
+          <div className="scaffoldInterviewList">
+            <h4>大厂面试高频追问（先自己口述再展开核对）</h4>
+            {(activeSc.interviews||[]).map((iv,idx)=><details key={idx} className="scaffoldIvCard">
+              <summary>Q{idx+1}：{iv.q}</summary>
+              <p>{iv.a}</p>
+            </details>)}
+          </div>
+        </div>}
+      </section>
     </div>}
   </div>
 }
