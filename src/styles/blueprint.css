@@ -924,14 +924,14 @@
 .bpModTabs {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 3px;
   padding: 3px;
   border-radius: 8px;
   background: var(--surface-rail);
   border: 1px solid var(--border-default);
-  flex: 1;
+  flex: 1 1 320px;
   min-width: 0;
-  overflow-x: auto;
 }
 .bpModTabs button {
   height: 27px;

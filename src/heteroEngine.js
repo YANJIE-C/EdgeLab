@@ -8,7 +8,7 @@ export const HARDWARE_PROFILES=[
   {id:'rtx4090',name:'RTX 4090 (24GB)',tier:'cloud',fp32:82.6,fp16:165.2,int8:330.0,bw:1008,pcieBw:25,powerW:450,unified:false,note:'超 1 TB/s 显存带宽与高算力，小算子极易暴露 CPU Kernel Launch Overhead'},
   {id:'rtx4070ti',name:'RTX 4070 Ti / SUPER',tier:'cloud',fp32:40.1,fp16:80.2,int8:160.0,bw:504,pcieBw:25,powerW:285,unified:false,note:'实验室主力训练/推理卡，504–672 GB/s 带宽适合作为端云协同近边节点'},
   {id:'rtx3060',name:'RTX 3060 (12GB)',tier:'edge-gpu',fp32:12.7,fp16:25.5,int8:51.0,bw:360,pcieBw:16,powerW:170,unified:false,note:'入门级独立 GPU，常用于工业工控机端侧部署对照'},
-  {id:'orin-nano',name:'Jetson Orin Nano (8GB · 15W)',tier:'edge',fp32:1.28,fp16:20.0,int8:40.0,bw:68,pcieBw:68,powerW:15,unified:true,note:'CPU/GPU 共享 LPDDR5 统一内存（零独立 H2D 拷贝），但 68 GB/s 带宽与 15W 功耗墙是主要瓶颈'},
+  {id:'orin-nano',name:'Jetson Orin Nano (8GB · 15W)',tier:'edge',fp32:1.28,fp16:20.0,int8:40.0,bw:68,pcieBw:68,powerW:15,unified:true,note:'CPU/GPU 共享 LPDDR5 统一内存，68 GB/s 带宽与 15W 功耗墙是端侧推理的主要瓶颈'},
   {id:'agx-orin',name:'Jetson AGX Orin (32/64GB · 60W)',tier:'edge',fp32:5.3,fp16:138.0,int8:275.0,bw:204,pcieBw:204,powerW:60,unified:true,note:'旗舰边缘端卡，统一内存 204 GB/s + 双 DLA NPU，适合多模态实时端侧推理'},
   {id:'rpi5',name:'Raspberry Pi 5 (A76 · 8W)',tier:'edge',fp32:0.077,fp16:0.15,int8:0.31,bw:17,pcieBw:17,powerW:8,unified:true,note:'纯 ARM CPU 边缘节点，NEON SIMD + INT8 量化与小缓存复用收益极显著'}
 ]
@@ -291,7 +291,9 @@ export const OPTIMIZATION_LADDER=[
     id:'ladder_gemv',
     title:'挑战 1 · Batch=1 量化线性层 GEMV（端侧核心算子）',
     bound:'Memory Bound',
+    metricMode:'bw',
     targetMetric:'有效显存带宽利用率 (% of Peak BW)',
+    formulaHint:'Achieved_BW (GB/s) = (M×K + K + M) × 元素字节数 ÷ (P50_ms × 10⁶)，压测脚本运行后会直接打印该值。',
     desc:'端侧实时推理（Batch=1）下，矩阵乘退化为矩阵-向量乘 GEMV，算术强度仅 ~0.5–1 FLOPs/Byte，纯靠显存带宽吃饭。',
     levels:[
       {lv:'Lv1',name:'朴素全局访存（能算对）',bwPct:15,hint:'每线程负责一行，逐 float 串行读权重，无向量化与 warp 协作'},
@@ -351,7 +353,9 @@ if __name__ == "__main__":
     id:'ladder_fuse_norm',
     title:'挑战 2 · 融合 LayerNorm + GELU / Softmax（砍掉中间写回）',
     bound:'Memory Bound',
-    targetMetric:'端到端加速比与带宽利用率',
+    metricMode:'bw',
+    targetMetric:'端到端有效带宽利用率 (% of Peak BW)',
+    formulaHint:'Achieved_BW (GB/s) = 3 × (B×T×D) × 元素字节数 ÷ (P50_ms × 10⁶)（按理想单核读 x+res、写 out 估算）。',
     desc:'PyTorch 拆成 mean → var → norm → gelu 4 个独立核时，同一份激活反复读写全局显存 4 次；单核片上融合直接省去 75% 显存流量。',
     levels:[
       {lv:'Lv1',name:'未融合 Eager 基线',bwPct:18,hint:'4 次独立核发射与中间张量显存往返'},
@@ -403,13 +407,15 @@ if __name__ == "__main__":
     id:'ladder_graph',
     title:'挑战 3 · 小模型 CUDA Graph 静态图重放（消灭 Launch Bound）',
     bound:'Launch Bound',
-    targetMetric:'核发射开销降幅与 P50 加速比',
+    metricMode:'speedup',
+    targetMetric:'相对 Eager 基线的端到端加速比 (Speedup ×)',
+    formulaHint:'Speedup (×) = Eager_P50 ÷ CUDA_Graph_P50，压测脚本运行后直接打印 Speedup 与 P50。',
     desc:'轻量化端侧模型（如工业传感器多模态小网络）每层计算仅几微秒，Python 逐层发射开销往往占 60%–80%，CUDA Graph 可一次性消除。',
     levels:[
-      {lv:'Lv1',name:'原生 Python Eager 逐层发射',bwPct:15,hint:'每步触发数十次 cudaLaunchKernel'},
-      {lv:'Lv2',name:'torch.cuda.CUDAGraph 静态图录制',bwPct:55,hint:'固定输入输出显存地址，消除中间同步，单次 replay() 提交整图'},
-      {lv:'Lv3',name:'静态图 + 滑窗 Ring Buffer 缓存复用',bwPct:75,hint:'避免历史窗口重复输入投影，静态地址原地覆写新槽'},
-      {lv:'Lv4',name:'C++ / TensorRT 零 Python 运行时',bwPct:88,hint:'脱离 Python GIL 与框架调度，端到端 P99 抖动收敛到亚毫秒'}
+      {lv:'Lv1',name:'原生 Python Eager 逐层发射',bwPct:15,targetX:1.0,hint:'每步触发数十次 cudaLaunchKernel，建立可复现基线'},
+      {lv:'Lv2',name:'torch.cuda.CUDAGraph 静态图录制',bwPct:55,targetX:2.0,hint:'固定输入输出显存地址，消除中间同步，单次 replay() 提交整图'},
+      {lv:'Lv3',name:'静态图 + 滑窗 Ring Buffer 缓存复用',bwPct:75,targetX:3.5,hint:'避免历史窗口重复输入投影，静态地址原地覆写新槽'},
+      {lv:'Lv4',name:'C++ / TensorRT 零 Python 运行时',bwPct:88,targetX:5.0,hint:'脱离 Python GIL 与框架调度，端到端 P99 抖动收敛到亚毫秒'}
     ],
     filename:'bench_cuda_graph.py',
     runCmd:'python bench_cuda_graph.py --layers 12 --dim 64 --runs 500',
@@ -461,13 +467,15 @@ if __name__ == "__main__":
     id:'ladder_pipeline',
     title:'挑战 4 · 双流异步异构流水线（隐藏 H2D / 计算延迟）',
     bound:'Transfer Bound',
-    targetMetric:'多流流水线重叠率与吞吐提升',
+    metricMode:'speedup',
+    targetMetric:'相对单流串行的流水线吞吐加速比 (Speedup ×)',
+    formulaHint:'Speedup (×) = Serial_Total ÷ Pipe_Total，压测脚本运行后直接打印 Speedup 与 P50。',
     desc:'独立 GPU 端侧推理中，Pageable 内存同步拷贝会卡住计算流；使用 Pinned Memory + 双 CUDA Stream 异步 ping-pong 可隐藏传输延迟。',
     levels:[
-      {lv:'Lv1',name:'默认单流同步 H2D → Compute → D2H',bwPct:25,hint:'传输与计算严格串行，GPU 周期性空转'},
-      {lv:'Lv2',name:'Pinned Memory (pin_memory=True) + non_blocking',bwPct:50,hint:'DMA 引擎异步直传，拷贝带宽翻倍'},
-      {lv:'Lv3',name:'双 CUDA Stream Ping-Pong 流水线',bwPct:72,hint:'Stream 0 算第 k 帧的同时 Stream 1 搬第 k+1 帧'},
-      {lv:'Lv4',name:'异构 CPU 预处理 + GPU 多流零拷贝队列',bwPct:86,hint:'消除锁竞争，端到端吞吐与 P99 尾延迟双优'}
+      {lv:'Lv1',name:'默认单流同步 H2D → Compute → D2H',bwPct:25,targetX:1.0,hint:'传输与计算严格串行，GPU 周期性空转'},
+      {lv:'Lv2',name:'Pinned Memory (pin_memory=True) + non_blocking',bwPct:50,targetX:1.3,hint:'DMA 引擎异步直传，拷贝带宽翻倍'},
+      {lv:'Lv3',name:'双 CUDA Stream Ping-Pong 流水线',bwPct:72,targetX:1.65,hint:'Stream 0 算第 k 帧的同时 Stream 1 搬第 k+1 帧'},
+      {lv:'Lv4',name:'异构 CPU 预处理 + GPU 多流零拷贝队列',bwPct:86,targetX:2.0,hint:'消除锁竞争，端到端吞吐与 P99 尾延迟双优'}
     ],
     filename:'bench_async_stream.py',
     runCmd:'python bench_async_stream.py --chunks 32 --mb 8',
@@ -525,6 +533,42 @@ export const DEFAULT_SPLIT_STAGES=[
   {id:'st5',name:'Stage 5 · 分类/回归头（纯端侧）',flopsM:60,bytesMB:2.1,actKB:0.5}
 ]
 
+// 3 teaching presets so beginners immediately see how model size, RTT & bandwidth shift the optimal split point
+export const SPLIT_PRESETS=[
+  {
+    id:'light_edge',
+    label:'轻量化端侧模型（纯端侧胜出）',
+    edgeHwId:'orin-nano',cloudHwId:'l20',netMbps:50,rttMs:12,compRatio:4,precision:'fp16',
+    stages:DEFAULT_SPLIT_STAGES
+  },
+  {
+    id:'heavy_5g',
+    label:'多模态重模型 + 5G（云边切分胜出）',
+    edgeHwId:'rpi5',cloudHwId:'l20',netMbps:120,rttMs:8,compRatio:6,precision:'fp16',
+    stages:[
+      {id:'st0',name:'原始多模态流上传（纯云端）',flopsM:0,bytesMB:12,actKB:1400},
+      {id:'st1',name:'Stage 1 · 轻量前端滤波编码',flopsM:35,bytesMB:2.5,actKB:280},
+      {id:'st2',name:'Stage 2 · 瓶颈压缩投影层',flopsM:60,bytesMB:4.0,actKB:36},
+      {id:'st3',name:'Stage 3 · 跨模态深度 Transformer',flopsM:1800,bytesMB:48,actKB:24},
+      {id:'st4',name:'Stage 4 · 时序融合主干网络',flopsM:2400,bytesMB:62,actKB:12},
+      {id:'st5',name:'Stage 5 · 分类/回归头（纯端侧）',flopsM:120,bytesMB:4.0,actKB:0.5}
+    ]
+  },
+  {
+    id:'weak_net',
+    label:'弱网 8 Mbps + 重计算（瓶颈压缩胜出）',
+    edgeHwId:'orin-nano',cloudHwId:'rtx4090',netMbps:8,rttMs:22,compRatio:8,precision:'fp16',
+    stages:[
+      {id:'st0',name:'原始高清特征上传（纯云端）',flopsM:0,bytesMB:20,actKB:2400},
+      {id:'st1',name:'Stage 1 · 传感器前端下采样',flopsM:90,bytesMB:8,actKB:420},
+      {id:'st2',name:'Stage 2 · 瓶颈特征量化层',flopsM:140,bytesMB:12,actKB:28},
+      {id:'st3',name:'Stage 3 · 跨模态注意力主干',flopsM:6500,bytesMB:340,actKB:20},
+      {id:'st4',name:'Stage 4 · 大容量时序推理',flopsM:8200,bytesMB:420,actKB:10},
+      {id:'st5',name:'Stage 5 · 决策输出头（纯端侧）',flopsM:180,bytesMB:12,actKB:0.5}
+    ]
+  }
+]
+
 /**
  * Evaluate all split points (0 = Cloud-only, N = Edge-only, k = split after Stage k)
  */
@@ -579,7 +623,19 @@ export function evaluateCloudEdgeSplit({
     if(r.totalMs<bestLat.totalMs)bestLat=r
     if(r.edgeEnergyMj<bestEnergy.edgeEnergyMj)bestEnergy=r
   }
-  return {rows,bestLat,bestEnergy}
+
+  const cloudOnly=rows[0],edgeOnly=rows[rows.length-1]
+  let explanation=''
+  if(bestLat.idx===rows.length-1){
+    explanation=`为什么「${bestLat.label}」最快？当前网络往返 RTT (${rtt} ms) 已明显高于端侧算完全部模型的耗时 (${edgeOnly.totalMs.toFixed(2)} ms)，任何上云切分都会被网络延迟拖慢。试着点上方「多模态重模型 + 5G」或调大 Stage 3/4 计算量，观察最优切分点如何向中间瓶颈层迁移。`
+  }else if(bestLat.idx===0){
+    explanation=`为什么「${bestLat.label}」最快？当前网络带宽充足且原始输入较小，直接上传并由云端高算力完成比在端侧分摊计算更快（比纯端侧快 ${(edgeOnly.totalMs/Math.max(0.01,cloudOnly.totalMs)).toFixed(1)}×）。`
+  }else{
+    explanation=`为什么「${bestLat.label}」成为最优甜点？端侧先做前 ${bestLat.idx} 层把上传激活压缩至 ${bestLat.payloadKB.toFixed(1)} KB（传输仅 ${bestLat.txMs.toFixed(2)} ms），再把后面重计算交给云端，比纯端侧（${edgeOnly.totalMs.toFixed(2)} ms）和纯云端（${cloudOnly.totalMs.toFixed(2)} ms）都更快！`
+  }
+  const energyFormula=`端侧能耗公式：TDP (${edgePowerW}W) × 端侧计算时间 + 无线发射 (~2.5W) × 传输时间`
+
+  return {rows,bestLat,bestEnergy,explanation,energyFormula}
 }
 
 export const FRAMEWORK_SCAFFOLDS=[

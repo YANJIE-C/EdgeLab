@@ -5,7 +5,7 @@ import {
   Home,KeyRound,LineChart,Link2,LoaderCircle,PanelBottom,PanelLeft,PanelRight,PanelTop,Play,Plus,RefreshCw,
   Save,Search,Server,ShieldAlert,Sparkles,Square,Terminal,Trash2,Unplug,X
 } from 'lucide-react'
-import {useJournalState,useNavigation} from './contexts'
+import {useCatalog,useJournalState,useNavigation} from './contexts'
 import {api,Btn,cx,dateLabel,Drag,Modal,saveDownload,token,useStored} from './shared'
 import Editor from './Editor'
 import Coach from './Coach'
@@ -396,6 +396,7 @@ function ServerManagerModal({servers,sshAliases,desktopOps,onConnectOps,onOpsAct
 }
 
 export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
+  const {data}=useCatalog()
   const {openModal,addFrom,tell}=useNavigation()
   const {settings}=useJournalState()
   const {projects,active:proj,selectProject,createProject,updateActive,deleteProject,recordRun}=useProjects()
@@ -490,8 +491,9 @@ export default function ExperimentBench({topCollapsed=false,onToggleTop=null}){
   ,[desktopOps,runner.opsStationId])
 
   useEffect(()=>{
+    if(data?.system?.teamPreview)return
     api('exp-hosts').then(info=>setHostInfo(info)).catch(()=>{})
-  },[])
+  },[data?.system?.teamPreview])
 
   // Close Desktop Ops quick dropdown on outside click
   useEffect(()=>{

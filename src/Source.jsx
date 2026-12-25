@@ -244,9 +244,14 @@ export default function Source(){
   const popoverTop=useMemo(()=>{
     if(!selInfo)return 14
     const hostH=codeWrap.current?.clientHeight||420
+    if(instantEntry){
+      // Place expanded instant-syntax card cleanly below the selection so it never covers selected code
+      if(selInfo.bottom+220<=hostH)return clamp(selInfo.bottom+10,8,Math.max(8,hostH-64))
+      return clamp(selInfo.top-225,8,Math.max(8,hostH-64))
+    }
     if(selInfo.top>=58)return clamp(selInfo.top-48,8,Math.max(8,hostH-58))
     return clamp(selInfo.bottom+8,8,Math.max(8,hostH-58))
-  },[selInfo])
+  },[selInfo,instantEntry])
 
   return <div className={cx('sourcePage',full&&'fullSource','src-'+small)}>
     {!full&&<aside className="sourceRail scroll" data-testid="source-rail">

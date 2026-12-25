@@ -30,7 +30,7 @@
 .walkCoachSlot{height:100%;min-height:0;min-width:0;overflow:hidden}
 .walkCoachSlot[hidden]{display:none}
 .sourceEditorWrap{position:relative;min-width:0;min-height:0;height:100%;overflow:hidden}
-.srcQuickPop{position:absolute;right:16px;z-index:30;display:flex;flex-direction:column;gap:6px;max-width:min(540px,calc(100% - 28px));padding:6px 8px;border-radius:10px;background:var(--surface-elevated);border:1px solid var(--border-strong);box-shadow:var(--shadow-lg);animation:rise .14s ease-out}
+.srcQuickPop{position:absolute;right:16px;z-index:30;display:flex;flex-direction:column;gap:6px;max-width:min(540px,calc(100% - 28px));max-height:235px;overflow-y:auto;padding:6px 8px;border-radius:10px;background:var(--surface-elevated);border:1px solid var(--border-strong);box-shadow:var(--shadow-lg);animation:rise .14s ease-out}
 .srcQuickBar{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .srcInstantCard{display:flex;flex-direction:column;gap:5px;padding-bottom:6px;border-bottom:1px solid var(--border-subtle)}
 .srcInstantHead{gap:6px;flex-wrap:wrap}

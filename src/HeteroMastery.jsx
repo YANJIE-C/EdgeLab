@@ -1,9 +1,9 @@
 import {useMemo,useState} from 'react'
 import {
-  Activity,Award,BarChart3,BookOpen,CheckCircle2,Code2,Download,
-  FlaskConical,Gauge,Network,Play,Save,ShieldCheck,Sparkles,Trophy,Zap
+  Activity,Award,BarChart3,BookOpen,CheckCircle2,Code2,Download,Eye,
+  FlaskConical,Gauge,Info,Lock,Network,Play,Save,ShieldCheck,Sparkles,Trophy,Unlock,Zap
 } from 'lucide-react'
-import {useNavigation} from './contexts'
+import {useCatalog,useNavigation} from './contexts'
 import {api,Btn,CopyButton,cx,saveDownload,useStored} from './shared'
 import {useProjects} from './projectsStore'
 import {normalizeSourceDoc} from './blueprintData'
@@ -11,11 +11,11 @@ import {chartToLatex} from './researchTools'
 import {
   BOTTLENECK_META,computeRoofline,DEFAULT_SPLIT_STAGES,evaluateCloudEdgeSplit,
   evaluateDiagnosis,FRAMEWORK_SCAFFOLDS,HARDWARE_PROFILES,OPTIMIZATION_LADDER,
-  parseProfilerInput,PRECISION_OPTIONS,SAMPLE_PROFILER_TRACES
+  parseProfilerInput,PRECISION_OPTIONS,SAMPLE_PROFILER_TRACES,SPLIT_PRESETS
 } from './heteroEngine'
 
-function RooflineSvg({hw,rf}){
-  const W=560,H=250,L=56,R=20,T=20,B=36
+function RooflineSvg({hw,rf,unlocked}){
+  const W=560,H=268,L=56,R=20,T=26,B=40
   const plotW=W-L-R,plotH=H-T-B
   // Log10 axes: X (FLOPs/Byte) from 0.1 to 1000; Y (GFLOP/s) scaled around peak
   const minX=-1,maxX=3
@@ -36,8 +36,15 @@ function RooflineSvg({hw,rf}){
   for(let p=minY;p<=maxY;p++)yTicks.push(Math.pow(10,p))
 
   const fmtTick=v=>v>=1000?(v/1000)+'T':v>=1?String(v):v.toFixed(1)
+  const effStr=rf.roofEffPct<1?rf.roofEffPct.toFixed(1):rf.roofEffPct.toFixed(0)
+  const ridgePx=xOf(ridgeX)
+  const memLabelX=L+Math.max(36,(ridgePx-L)*0.42)
 
   return <svg className="rooflineSvg" data-testid="roofline-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={hw.name+' Roofline 模型图'}>
+    {/* Subtle region backgrounds */}
+    <rect x={L} y={T} width={Math.max(0,ridgePx-L)} height={plotH} fill="var(--info)" opacity="0.035"/>
+    <rect x={ridgePx} y={T} width={Math.max(0,W-R-ridgePx)} height={plotH} fill="var(--accent)" opacity="0.035"/>
+
     {yTicks.map(v=><g key={'y'+v}>
       <line x1={L} x2={W-R} y1={yOf(v)} y2={yOf(v)} stroke="var(--border-subtle)" strokeDasharray="3 3"/>
       <text x={L-6} y={yOf(v)+3.5} textAnchor="end" fill="var(--text-secondary)" fontSize="10">{fmtTick(v)}</text>
@@ -46,30 +53,44 @@ function RooflineSvg({hw,rf}){
       <line x1={xOf(v)} x2={xOf(v)} y1={T} y2={H-B} stroke="var(--border-subtle)" strokeDasharray="3 3"/>
       <text x={xOf(v)} y={H-B+14} textAnchor="middle" fill="var(--text-secondary)" fontSize="10">{v}</text>
     </g>)}
-    <text x={L-8} y={12} textAnchor="end" fill="var(--dim)" fontSize="10">GFLOP/s</text>
-    <text x={L+plotW/2} y={H-5} textAnchor="middle" fill="var(--dim)" fontSize="10.5">算术强度 Arithmetic Intensity (FLOPs / Byte)</text>
+    <text x={L-8} y={14} textAnchor="end" fill="var(--dim)" fontSize="10">GFLOP/s</text>
+    <text x={L+plotW/2} y={H-6} textAnchor="middle" fill="var(--dim)" fontSize="10.5">算术强度 Arithmetic Intensity (FLOPs / Byte)</text>
+
+    {/* Inline top legend for beginners */}
+    <g fontSize="9.5" fill="var(--text-secondary)">
+      <circle cx={L+6} cy={12} r="3.5" fill="var(--surface-elevated)" stroke="var(--accent)" strokeWidth="1.8"/>
+      <text x={L+14} y={15}>理论上限 (当前 I)</text>
+      <circle cx={L+108} cy={12} r="4" fill="var(--info)"/>
+      <text x={L+116} y={15}>实测算力</text>
+    </g>
+
+    {/* Region labels */}
+    <text x={memLabelX} y={H-B-8} textAnchor="middle" fill="var(--info)" fontSize="9.5" opacity="0.88">← 带宽受限区 (Memory-Bound)</text>
+    {W-R-ridgePx>50&&<text x={Math.min(W-R-32,Math.max(ridgePx+28,(ridgePx+W-R)*0.5))} y={H-B-8} textAnchor="middle" fill="var(--accent)" fontSize="9.5" opacity="0.88">{W-R-ridgePx>85?'算力受限区 →':'算力受限 →'}</text>}
 
     {/* Ridge point marker */}
-    <line x1={xOf(ridgeX)} x2={xOf(ridgeX)} y1={yOf(peakG)} y2={H-B} stroke="var(--warning)" strokeDasharray="4 3" opacity="0.7"/>
-    <text x={Math.min(W-R-4,xOf(ridgeX)+4)} y={yOf(peakG)+13} fill="var(--warning)" fontSize="10">拐点 I*={rf.ridgePoint.toFixed(1)}</text>
+    <line x1={ridgePx} x2={ridgePx} y1={yOf(peakG)} y2={H-B} stroke="var(--warning)" strokeDasharray="4 3" opacity="0.72"/>
+    <text x={ridgePx>W-R-95?ridgePx-6:ridgePx+5} y={ridgePx>W-R-95?yOf(peakG)+24:yOf(peakG)+14} textAnchor={ridgePx>W-R-95?'end':'start'} fill="var(--warning)" fontSize="10">拐点 I*={rf.ridgePoint.toFixed(1)}</text>
 
     {/* Hardware Roofline Ceiling */}
     <path d={roofPath} fill="none" stroke="var(--accent)" strokeWidth="2.6" strokeLinejoin="round"/>
-    <text x={W-R-4} y={yOf(peakG)-5} textAnchor="end" fill="var(--accent)" fontSize="10.5" fontWeight="600">Peak {rf.peakTflops.toFixed(1)} TFLOPS · BW {rf.peakBw} GB/s</text>
+    <text x={W-R-4} y={Math.max(15,yOf(peakG)-5)} textAnchor="end" fill="var(--accent)" fontSize="10" fontWeight="600">Peak {rf.peakTflops.toFixed(1)} TFLOPS · BW {rf.peakBw} GB/s</text>
 
     {/* Gap from observed to ceiling */}
     <line x1={px} x2={px} y1={pyCeil} y2={pyObs} stroke="var(--info)" strokeWidth="2" strokeDasharray="3 2"/>
     <circle cx={px} cy={pyCeil} r="4" fill="var(--surface-elevated)" stroke="var(--accent)" strokeWidth="2"/>
     <circle cx={px} cy={pyObs} r="5.5" fill="var(--info)" stroke="var(--surface-elevated)" strokeWidth="2"/>
-    <text x={px>W-135?px-8:px+8} y={Math.max(T+14,pyObs-6)} textAnchor={px>W-135?'end':'start'} fill="var(--text-primary)" fontSize="10.5" fontWeight="600">
-      实测 {rf.achievedGflops>=1000?(rf.achievedGflops/1000).toFixed(2)+'T':rf.achievedGflops.toFixed(1)+'G'} ({rf.roofEffPct.toFixed(0)}%)
+    <text x={px>W-155?px-8:px+8} y={Math.max(T+14,pyObs-6)} textAnchor={px>W-155?'end':'start'} fill="var(--text-primary)" fontSize="10.5" fontWeight="600">
+      实测 {rf.achievedGflops>=1000?(rf.achievedGflops/1000).toFixed(2)+'T':rf.achievedGflops.toFixed(1)+'G'}{unlocked?` (${effStr}%)`:''}
     </text>
   </svg>
 }
 
 export default function HeteroMastery({onGoBench}){
+  const {data}=useCatalog()
   const {ask,go,tell}=useNavigation()
   const {active:proj,updateActive}=useProjects()
+  const isPreview=Boolean(data?.system?.teamPreview)
   const [subTab,setSubTab]=useState('roofline') // roofline | ladder | split | scaffold
 
   // === Tab 1: Roofline + Profiler + Diagnostic Gate ===
@@ -85,6 +106,7 @@ export default function HeteroMastery({onGoBench}){
   const [guessLower,setGuessLower]=useState('')
   const [guessReason,setGuessReason]=useState('')
   const [diagResult,setDiagResult]=useState(null)
+  const [revealAnswers,setRevealAnswers]=useState(false)
   const [diagHistory,setDiagHistory]=useStored('mastery-diag-v1',[])
 
   const hw=useMemo(()=>HARDWARE_PROFILES.find(h=>h.id===hwId)||HARDWARE_PROFILES[0],[hwId])
@@ -94,16 +116,17 @@ export default function HeteroMastery({onGoBench}){
     latencyMs:profiler?.totalMs?Number(profiler.totalMs.toFixed(3)):latencyMs,
     launchCount,transferMB:hw.unified?0:transferMB
   }),[hw,precision,flopsM,bytesMB,latencyMs,launchCount,transferMB,profiler])
+  const gateOpen=Boolean(diagResult||revealAnswers)
 
   const loadSample=sample=>{
     setHwId(sample.hwId);setPrecision(sample.precision)
     setFlopsM(sample.flopsM);setBytesMB(sample.bytesMB)
     setLaunchCount(sample.launchCount);setTransferMB(sample.transferMB)
     setProfText(sample.text)
-    setDiagResult(null);setGuessKind('');setGuessLower('');setGuessReason('')
+    setDiagResult(null);setRevealAnswers(false);setGuessKind('');setGuessLower('');setGuessReason('')
     const p=parseProfilerInput(sample.text)
     if(p?.totalMs)setLatencyMs(Number(p.totalMs.toFixed(3)))
-    tell('已载入教学样例：请先在下方「性能破案诊断门」独立做出瓶颈判断！')
+    tell('已载入教学样例：请先在右侧/下方「性能破案诊断门」独立做出瓶颈判断！')
   }
 
   const submitDiagnosis=e=>{
@@ -128,15 +151,25 @@ export default function HeteroMastery({onGoBench}){
   const [subP50,setSubP50]=useState('')
   const [subBw,setSubBw]=useState('')
   const [deployBusy,setDeployBusy]=useState(false)
+  const [deployNotice,setDeployNotice]=useState('')
 
   const ladderHw=useMemo(()=>HARDWARE_PROFILES.find(h=>h.id===ladderHwId)||HARDWARE_PROFILES[0],[ladderHwId])
   const challenge=useMemo(()=>OPTIMIZATION_LADDER.find(c=>c.id===ladderId)||OPTIMIZATION_LADDER[0],[ladderId])
+  const isSpeedupMode=challenge.metricMode==='speedup'
   const challengeRec=ladderScores[challenge.id]||null
 
   const deployLadderToBench=async()=>{
-    setDeployBusy(true)
+    const runner=proj.runner||{mode:'local',localRoot:'',remoteRoot:'~'}
+    const hasTarget=runner.mode==='ssh'?Boolean(runner.sshHost||runner.opsStationId):Boolean(runner.localRoot)
+    if(isPreview||!hasTarget){
+      updateActive({runner:{...runner,runCmd:challenge.runCmd}})
+      setDeployNotice(isPreview
+        ?'协作预览模式已隔离本机文件写入与 SSH 操作。已为你预填压测命令，也可点击「复制脚本」在本机/服务器终端直接运行。'
+        :'实验台尚未连接本机目录或远程 SSH 服务器。已为你预填压测命令，点右侧「前往实验台连接」选好目录后即可一键写入并真卡跑分。')
+      return
+    }
+    setDeployBusy(true);setDeployNotice('')
     try{
-      const runner=proj.runner||{mode:'local',localRoot:'',remoteRoot:'~'}
       const relPath=(proj.workspace?.codeDir&&!/^[A-Za-z]:|^[/~]/.test(proj.workspace.codeDir)?proj.workspace.codeDir.replace(/\/+$/,'')+'/':'')+challenge.filename
       await api('exp-write',{
         mode:runner.mode,localRoot:runner.localRoot,opsStationId:runner.opsStationId||'',
@@ -148,25 +181,38 @@ export default function HeteroMastery({onGoBench}){
       tell(`已将压测脚本写入环境 (${relPath}) 并配置终端命令，正在前往实验台运行！`)
       onGoBench?.()
     }catch(e){
-      updateActive({runner:{...(proj.runner||{}),runCmd:challenge.runCmd}})
-      tell('未连接到实验台目录，已将命令载入实验台（可先连接目录或直接复制脚本）：'+e.message,'warn')
+      updateActive({runner:{...runner,runCmd:challenge.runCmd}})
+      setDeployNotice('写入环境未完成（'+e.message+'）。已将运行命令载入实验台，你也可以点「前往实验台连接」核对连接状态或直接复制脚本。')
     }finally{setDeployBusy(false)}
   }
 
   const recordLadderAttempt=e=>{
     e.preventDefault()
-    const bw=Number(subBw),p50=Number(subP50)
-    if(!Number.isFinite(bw)&&!Number.isFinite(p50))return
-    const pct=Number.isFinite(bw)&&bw>0?Math.min(100,(bw/ladderHw.bw)*100):0
-    let unlocked='未达标'
-    for(const lv of challenge.levels)if(pct>=lv.bwPct)unlocked=lv.lv
+    const primaryVal=Number(subBw),p50=Number(subP50)
+    if(!Number.isFinite(primaryVal)&&!Number.isFinite(p50))return
+    let unlocked='未达标',pct=0
+    if(isSpeedupMode){
+      const sp=Number.isFinite(primaryVal)&&primaryVal>0?primaryVal:0
+      for(const lv of challenge.levels)if(sp>=(lv.targetX||1))unlocked=lv.lv
+      pct=sp
+    }else{
+      pct=Number.isFinite(primaryVal)&&primaryVal>0?Math.min(100,(primaryVal/ladderHw.bw)*100):0
+      for(const lv of challenge.levels)if(pct>=lv.bwPct)unlocked=lv.lv
+    }
     const next={
       ...ladderScores,
-      [challenge.id]:{hw:ladderHw.name,p50:Number.isFinite(p50)?p50:null,bw:Number.isFinite(bw)?bw:null,pct,unlocked,at:Date.now()}
+      [challenge.id]:{
+        hw:ladderHw.name,mode:challenge.metricMode||'bw',
+        p50:Number.isFinite(p50)&&subP50!==''?p50:null,
+        bw:Number.isFinite(primaryVal)&&subBw!==''?primaryVal:null,
+        pct,unlocked,at:Date.now()
+      }
     }
     setLadderScores(next)
     setSubP50('');setSubBw('')
-    tell(`已登记「${challenge.title.slice(0,18)}」实测成绩：带宽利用率 ${pct.toFixed(1)}% → 达成 ${unlocked}！`)
+    tell(isSpeedupMode
+      ?`已登记「${challenge.title.slice(0,18)}」实测成绩：加速比 ${pct.toFixed(2)}× → 达成 ${unlocked}！`
+      :`已登记「${challenge.title.slice(0,18)}」实测成绩：带宽利用率 ${pct.toFixed(1)}% → 达成 ${unlocked}！`)
   }
 
   // === Tab 3: Cloud-Edge Split & Collaborative Inference ===
@@ -214,12 +260,20 @@ export default function HeteroMastery({onGoBench}){
     })
     if(!doc)return
     updateActive({sources:[...(proj.sources||[]),doc]})
-    tell(`已将「${doc.filename}」加入当前项目源码精读，前往源码精读可逐行学习！`)
+    tell(`已将「${doc.filename}」加入本项目并打开源码精读`)
   }
 
   const writeScaffoldToBench=async sc=>{
+    const runner=proj.runner||{mode:'local',localRoot:'',remoteRoot:'~'}
+    const hasTarget=runner.mode==='ssh'?Boolean(runner.sshHost||runner.opsStationId):Boolean(runner.localRoot)
+    if(isPreview||!hasTarget){
+      updateActive({runner:{...runner,runCmd:sc.cmd}})
+      tell(isPreview
+        ?'协作预览模式已隔离写入，已预填运行命令，你可直接点「复制源码」或「加入源码精读」。'
+        :'实验台尚未连接本机目录或 SSH 服务器，请先前往「实验台」连接目录后再一键写入。','warn')
+      return
+    }
     try{
-      const runner=proj.runner||{mode:'local',localRoot:'',remoteRoot:'~'}
       for(const f of sc.files){
         await api('exp-write',{
           mode:runner.mode,localRoot:runner.localRoot,opsStationId:runner.opsStationId||'',
@@ -231,7 +285,7 @@ export default function HeteroMastery({onGoBench}){
       updateActive({runner:{...runner,runCmd:sc.cmd}})
       tell(`已将 ${sc.files.length} 个脚手架文件写入当前实验台环境！`)
       onGoBench?.()
-    }catch(e){tell('请先在实验台连接本机目录或远程 SSH 服务器再写入：'+e.message,'warn')}
+    }catch(e){tell('写入实验台未完成，请先检查连接状态：'+e.message,'warn')}
   }
 
   const maxSplitMs=Math.max(1,...splitEval.rows.map(r=>r.totalMs))
@@ -265,7 +319,14 @@ export default function HeteroMastery({onGoBench}){
             {PRECISION_OPTIONS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </div>
-        <p className="masteryNote">{hw.note}{hw.unified?'（统一内存架构，无独立 PCIe H2D 拷贝）':'（独立显存，PCIe 带宽约 '+hw.pcieBw+' GB/s）'}</p>
+        <div className="hwSpecChips" data-testid="hw-spec-chips">
+          <span>Peak <b>{rf.peakTflops.toFixed(1)} TFLOPS</b></span>
+          <span>显存带宽 <b>{rf.peakBw} GB/s</b></span>
+          <span>拐点 <b>I* = {rf.ridgePoint.toFixed(1)} F/B</b></span>
+          <span>功耗墙 <b>{hw.powerW} W</b></span>
+          <span>{hw.unified?'统一内存 · 零独立 H2D':'独立显存 · PCIe ~'+hw.pcieBw+' GB/s'}</span>
+        </div>
+        <p className="masteryNote">{hw.note}</p>
 
         <div className="roofInputs">
           <label><span>计算量 (MFLOPs)</span><input type="number" min="0.1" step="any" value={flopsM} onChange={e=>setFlopsM(Number(e.target.value))}/></label>
@@ -275,13 +336,20 @@ export default function HeteroMastery({onGoBench}){
           <label><span>H2D/D2H 拷贝 (MB)</span><input type="number" min="0" step="any" disabled={hw.unified} value={hw.unified?0:transferMB} onChange={e=>setTransferMB(Number(e.target.value))}/></label>
         </div>
 
-        <RooflineSvg hw={hw} rf={rf}/>
+        <RooflineSvg hw={hw} rf={rf} unlocked={gateOpen}/>
 
+        <div className="row kpiGateBar">
+          <small>{gateOpen?'已解锁理论下界与硬件利用率（可继续调整参数做敏感性探索）':'为避免剧透右侧诊断门，理论下界与利用率默认锁定'}</small>
+          <div className="push"/>
+          {!diagResult&&<Btn size={12} className="mini" look="outline" icon={revealAnswers?Lock:Eye} data-testid="roofline-reveal-btn" onClick={()=>setRevealAnswers(v=>!v)}>
+            {revealAnswers?'重新隐藏答案':'直接查看参考值'}
+          </Btn>}
+        </div>
         <div className="masteryKpis">
-          <div><small>算术强度 I</small><b>{rf.intensity.toFixed(2)} <i>F/B</i></b></div>
-          <div><small>理论下界 t_min</small><b>{rf.theoreticalLowerMs.toFixed(3)} <i>ms</i></b></div>
-          <div><small>有效带宽利用率</small><b>{rf.bwUtilPct.toFixed(1)}% <i>({rf.achievedBwGBs.toFixed(1)} GB/s)</i></b></div>
-          <div><small>理论可优化空间</small><b className={rf.maxSpeedup>2?'goldText':'mint'}>{rf.maxSpeedup.toFixed(2)}×</b></div>
+          <div><small>算术强度 I (已知线索)</small><b>{rf.intensity.toFixed(2)} <i>F/B</i></b></div>
+          <div className={cx(!gateOpen&&'kpiLocked')}><small>理论下界 t_min</small><b>{gateOpen?<>{rf.theoreticalLowerMs.toFixed(3)} <i>ms</i></>:<span className="kpiMask"><Lock size={12}/>提交诊断解锁</span>}</b></div>
+          <div className={cx(!gateOpen&&'kpiLocked')}><small>有效带宽利用率</small><b>{gateOpen?<>{rf.bwUtilPct.toFixed(1)}% <i>({rf.achievedBwGBs.toFixed(1)} GB/s)</i></>:<span className="kpiMask"><Lock size={12}/>提交诊断解锁</span>}</b></div>
+          <div className={cx(!gateOpen&&'kpiLocked')}><small>理论可优化空间</small>{gateOpen?<b className={rf.maxSpeedup>2?'goldText':'mint'}>{rf.maxSpeedup.toFixed(2)}×</b>:<b><span className="kpiMask"><Lock size={12}/>待核对</span></b>}</div>
         </div>
 
         {/* Real Profiler Trace Parser */}
@@ -339,13 +407,21 @@ export default function HeteroMastery({onGoBench}){
           </div>
           <label className="diagStep">
             <b>2. 估算该算子的理论下界耗时 (ms)</b>
-            <input data-testid="diag-lower-input" type="number" step="any" min="0" placeholder={'提示：max(FLOPs/Peak, Bytes/BW) ≈ ?'} value={guessLower} onChange={e=>setGuessLower(e.target.value)}/>
+            <input data-testid="diag-lower-input" type="number" step="any" min="0" placeholder="按左侧 MFLOPs / MB 与硬件峰值手算，单位 ms" value={guessLower} onChange={e=>setGuessLower(e.target.value)}/>
+            <details className="diagFormulaBox">
+              <summary>新手不会手算？点此展开两步公式（十进制 1 MB = 10⁶ B）</summary>
+              <div className="diagFormulaBody">
+                <code>t_compute = MFLOPs ÷ (Peak_TFLOPS × 1000)</code>（当前 Peak = {rf.peakTflops.toFixed(1)} TFLOPS）<br/>
+                <code>t_memory  = 访存_MB ÷ Peak_BW_GBs</code>（当前 Peak BW = {rf.peakBw} GB/s）<br/>
+                <code>t_min     = max(t_compute, t_memory){hw.unified?'':' + H2D_MB ÷ PCIe_BW'}</code>
+              </div>
+            </details>
           </label>
           <label className="diagStep">
             <b>3. 写一句你的归因依据与首选优化动作</b>
-            <textarea rows={2} placeholder="例如：算术强度远低于拐点，带宽利用率仅 35%，优先合并 LayerNorm+GELU 减少 DRAM 回写…" value={guessReason} onChange={e=>setGuessReason(e.target.value)}/>
+            <textarea rows={2} placeholder="写出你的推理：1) 算术强度 I 与拐点 I* 的对比；2) 首选优化动作（如算子融合 / CUDA Graph / 异步双流）…" value={guessReason} onChange={e=>setGuessReason(e.target.value)}/>
           </label>
-          <Btn data-testid="diagnostic-submit" type="submit" look="primary" icon={CheckCircle2} disabled={!guessKind}>提交我的诊断并核对证据</Btn>
+          <Btn data-testid="diagnostic-submit" type="submit" look="primary" icon={gateOpen?Unlock:CheckCircle2} disabled={!guessKind}>提交我的诊断并核对证据</Btn>
         </form>
 
         {diagResult&&<div className={cx('diagVerdict',diagResult.score>=80?'ok':'warn')} data-testid="diagnostic-result">
@@ -384,7 +460,7 @@ export default function HeteroMastery({onGoBench}){
         <div className="ladderCards">
           {OPTIMIZATION_LADDER.map(c=>{
             const rec=ladderScores[c.id]
-            return <button key={c.id} type="button" className={cx('ladderPick',c.id===challenge.id&&'active')} onClick={()=>setLadderId(c.id)}>
+            return <button key={c.id} type="button" className={cx('ladderPick',c.id===challenge.id&&'active')} onClick={()=>{setLadderId(c.id);setDeployNotice('')}}>
               <div className="row">
                 <b>{c.title}</b>
                 <span className="push"/>
@@ -400,7 +476,7 @@ export default function HeteroMastery({onGoBench}){
           <div className="ladderLevels">
             {challenge.levels.map(lv=>{
               const targetBw=(ladderHw.bw*lv.bwPct/100).toFixed(1)
-              const reached=challengeRec&&challengeRec.pct>=lv.bwPct
+              const reached=challengeRec&&(isSpeedupMode?challengeRec.pct>=(lv.targetX||1):challengeRec.pct>=lv.bwPct)
               return <div key={lv.lv} className={cx('ladderLvRow',reached&&'done')}>
                 <span className="lvTag">{lv.lv}</span>
                 <div>
@@ -408,7 +484,7 @@ export default function HeteroMastery({onGoBench}){
                   <small>{lv.hint}</small>
                 </div>
                 <span className="push"/>
-                <code>≥ {lv.bwPct}% ({targetBw} GB/s)</code>
+                <code>{isSpeedupMode?`≥ ${lv.targetX}× 加速比`:`≥ ${lv.bwPct}% (${targetBw} GB/s)`}</code>
               </div>
             })}
           </div>
@@ -417,6 +493,11 @@ export default function HeteroMastery({onGoBench}){
             <CopyButton label="复制脚本" text={challenge.starterCode}/>
             <CopyButton label="复制命令" text={challenge.runCmd}/>
           </div>
+          {deployNotice&&<div className="masteryInlineNotice" data-testid="ladder-deploy-notice">
+            <Info size={15}/>
+            <span>{deployNotice}</span>
+            {!isPreview&&<Btn size={12} className="mini" look="outline" onClick={()=>onGoBench?.()}>前往实验台连接</Btn>}
+          </div>}
         </div>
       </section>
 
@@ -424,18 +505,28 @@ export default function HeteroMastery({onGoBench}){
         <div className="row masteryHead">
           <Award size={16}/><h3>登记你的真卡实测成绩</h3>
         </div>
-        <p className="masteryNote">在实验台（L20 / 4090 / Jetson / 本机）运行压测脚本后，填入终端打印的 <code>P50</code> 与 <code>Achieved_BW</code>，系统按目标卡硬件峰值带宽自动评定 Lv1–Lv4 达标等级。</p>
+        <p className="masteryNote">{isSpeedupMode
+          ?'在实验台（L20 / 4090 / Jetson / 本机）运行压测脚本后，填入终端打印的 P50 与 Speedup 加速比，系统自动评定 Lv1–Lv4 等级。'
+          :'在实验台（L20 / 4090 / Jetson / 本机）运行压测脚本后，填入终端打印的 P50 与 Achieved_BW，系统按目标卡峰值带宽自动评定 Lv1–Lv4 等级。'}</p>
+        {challenge.formulaHint&&<div className="masteryFormulaPill"><Info size={13}/><span>{challenge.formulaHint}</span></div>}
         <form className="diagForm" onSubmit={recordLadderAttempt}>
           <label className="diagStep"><span>实测 P50 耗时 (ms)</span><input data-testid="ladder-p50-in" type="number" step="any" min="0" placeholder="如 0.142" value={subP50} onChange={e=>setSubP50(e.target.value)}/></label>
-          <label className="diagStep"><span>实测有效带宽 Achieved_BW (GB/s)</span><input data-testid="ladder-bw-in" type="number" step="any" min="0" placeholder={'例如 L20 上 420.5'} value={subBw} onChange={e=>setSubBw(e.target.value)}/></label>
+          <label className="diagStep">
+            <span>{isSpeedupMode?'实测端到端加速比 Speedup (×)':'实测有效带宽 Achieved_BW (GB/s)'}</span>
+            <input data-testid="ladder-bw-in" type="number" step="any" min="0" placeholder={isSpeedupMode?'例如脚本输出的 2.85':'例如 L20 上 420.5'} value={subBw} onChange={e=>setSubBw(e.target.value)}/>
+          </label>
           <Btn data-testid="ladder-record-btn" type="submit" look="primary" icon={Trophy} disabled={!subBw&&!subP50}>评定等级并登记成绩</Btn>
         </form>
 
         {challengeRec&&<div className="diagVerdict ok" data-testid="ladder-status">
           <div className="row"><b>当前最高等级：{challengeRec.unlocked}</b><span className="push"/><span>{challengeRec.hw}</span></div>
-          <small>P50: {challengeRec.p50??'—'} ms · 有效带宽: {challengeRec.bw??'—'} GB/s ({challengeRec.pct.toFixed(1)}% Peak BW)</small>
+          <small>{challengeRec.mode==='speedup'
+            ?`P50: ${challengeRec.p50??'—'} ms · 端到端加速比: ${challengeRec.bw??'—'}×`
+            :`P50: ${challengeRec.p50??'—'} ms · 有效带宽: ${challengeRec.bw??'—'} GB/s (${challengeRec.pct.toFixed(1)}% Peak BW)`}</small>
           <div className="row diagActions">
-            <Btn size={12} className="mini" look="outline" icon={Save} onClick={()=>archiveMasteryNote(`打榜记录 · ${challenge.title}`,`硬件：${challengeRec.hw}，等级：${challengeRec.unlocked}，P50=${challengeRec.p50} ms，BW=${challengeRec.bw} GB/s (${challengeRec.pct.toFixed(1)}%)`)}>记入项目记忆</Btn>
+            <Btn size={12} className="mini" look="outline" icon={Save} onClick={()=>archiveMasteryNote(`打榜记录 · ${challenge.title}`,challengeRec.mode==='speedup'
+              ?`硬件：${challengeRec.hw}，等级：${challengeRec.unlocked}，P50=${challengeRec.p50} ms，Speedup=${challengeRec.bw}×`
+              :`硬件：${challengeRec.hw}，等级：${challengeRec.unlocked}，P50=${challengeRec.p50} ms，BW=${challengeRec.bw} GB/s (${challengeRec.pct.toFixed(1)}%)`)}>记入项目记忆</Btn>
           </div>
         </div>}
 
@@ -454,6 +545,15 @@ export default function HeteroMastery({onGoBench}){
           <div className="push"/>
           <Btn data-testid="split-latex-btn" size={12} className="mini" look={splitLatexOpen?'soft':'outline'} icon={Code2} onClick={()=>setSplitLatexOpen(v=>!v)}>IEEE LaTeX 表</Btn>
           <Btn size={12} className="mini" look="soft" icon={BarChart3} onClick={()=>{updateActive({chart:splitChartSpec});tell('已将当前云边切分对比图同步到项目实验分析！')}}>同步到项目图表</Btn>
+        </div>
+
+        <div className="splitPresets" role="group" aria-label="教学场景预设">
+          <span>经典场景一键对比：</span>
+          {SPLIT_PRESETS.map(p=><button key={p.id} type="button" data-testid={'split-preset-'+p.id} onClick={()=>{
+            setEdgeHwId(p.edgeHwId);setCloudHwId(p.cloudHwId);setNetMbps(p.netMbps)
+            setRttMs(p.rttMs);setCompRatio(p.compRatio);setSplitPrec(p.precision)
+            setStages(p.stages.map(x=>({...x})))
+          }}>{p.label}</button>)}
         </div>
 
         <div className="splitControls">
@@ -480,6 +580,10 @@ export default function HeteroMastery({onGoBench}){
         <div className="splitWinners">
           <div><small>最低端到端时延切分点</small><b className="mint">{splitEval.bestLat.label} · {splitEval.bestLat.totalMs.toFixed(2)} ms</b></div>
           <div><small>最低端侧单次能耗切分点</small><b>{splitEval.bestEnergy.label} · {splitEval.bestEnergy.edgeEnergyMj.toFixed(1)} mJ</b></div>
+        </div>
+        <div className="splitVerdict" data-testid="split-verdict">
+          <p>{splitEval.explanation}</p>
+          <small>{splitEval.energyFormula}</small>
         </div>
 
         {/* Stacked Latency & Energy Breakdown */}
@@ -524,7 +628,7 @@ export default function HeteroMastery({onGoBench}){
         <p className="masteryNote">把你模型的各阶段 FLOPs（MFLOPs）、访存（MB）与切分处激活大小（KB）填入下表，左侧实时重算最优切分点与能耗权衡。</p>
         <div className="stageEditList">
           {stages.map((st,i)=><div key={st.id} className="stageEditRow">
-            <b>S{i} · {st.name.slice(0,16)}</b>
+            <b>S{i} · {st.name}</b>
             <div className="stageEditNums">
               <label><span>MFLOPs</span><input type="number" min="0" value={st.flopsM} onChange={e=>setStages(prev=>prev.map((x,k)=>k===i?{...x,flopsM:Number(e.target.value)}:x))}/></label>
               <label><span>访存 MB</span><input type="number" min="0" step="0.5" value={st.bytesMB} onChange={e=>setStages(prev=>prev.map((x,k)=>k===i?{...x,bytesMB:Number(e.target.value)}:x))}/></label>

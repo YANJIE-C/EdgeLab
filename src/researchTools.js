@@ -52,7 +52,8 @@ export function chartToLatex(chart,{overrides={},caption='',label='tab:ablation'
     `\\textbf{${xHead}}`,
     ...chart.series.map((s,si)=>{
       const arrow=colDirs[si]?'$\\downarrow$':'$\\uparrow$'
-      const unit=chart.unit&&!s.name.includes(chart.unit)?` (${escapeLatex(chart.unit)})`:''
+      const hasOwnUnit=/\([^)]+\)\s*$/.test(s.name)
+      const unit=chart.unit&&!hasOwnUnit&&!s.name.includes(chart.unit)?` (${escapeLatex(chart.unit)})`:''
       return `\\textbf{${escapeLatex(s.name)}${unit}} ${arrow}`
     })
   ].join(' & ')

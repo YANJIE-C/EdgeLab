@@ -30,7 +30,7 @@ void addTime(int total, int delta) {
   ref:(a,b)=>a+b,
   probe:'    int total = initial;\n    addTime(total, delta);\n    return total;',
   observe:'调用者先设置 total，调用后再读它。判题只观察外面的 total，忽略函数里的打印。',
-  tips:['点开“测试怎样调用”。函数执行完，哪一个对象还在？','total 要能改到调用者，delta 只供读取。它们的声明可以不同。','看看演示第 4 行。把给原对象取别名的符号放进第一个形参声明。'],
+  tips:['点开“查看判题方式与调用代码”。函数执行完，哪一个对象还在？','total 要能改到调用者，delta 只供读取。它们的声明可以不同。','看看演示第 4 行。把给原对象取别名的符号放进第一个形参声明。'],
   reason:'调用后读到的还是初始值。想想 total += delta 修改的是调用者的累计器，还是一个新建的形参副本。',
   interview:'两个 int 都按引用传递会更快吗？先说明谁要被修改，再谈拷贝和别名。',
   transfer:'把函数改成只计算新总和并返回，调用方保留旧总和。说出这种接口更适合做哪类实验。'

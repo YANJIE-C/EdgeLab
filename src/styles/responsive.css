@@ -33,12 +33,13 @@
 @media(max-width:819px){
   .studio{grid-template-columns:minmax(0,1fr);grid-template-rows:42px minmax(0,1fr) 48px;--top:42px}
   .studio>.top,.studio>main{grid-column:1}
-  .studio .activity{inset:auto 0 0 0;height:48px;width:100%;display:block;border-top:1px solid var(--border);border-right:0;background:var(--rail)}
+  .studio>.top{container-type:normal}
+  .studio .activity{position:fixed;left:0;right:0;bottom:0;top:auto;height:48px;width:100%;display:block;z-index:35;border-top:1px solid var(--border);border-right:0;background:var(--surface-rail)}
   .activityTools,.homeMark,.studio .learnPath .railToggle,.studio .learnPath .stepper,.studio .pathLesson{display:none}
-  .studio .activity nav{flex-direction:row;align-items:stretch;gap:0;height:100%;padding:0 1px}
-  .studio .activity nav button{flex:1;width:auto;height:100%;border-radius:0;gap:2px;place-items:center;font-size:11px}
-  .studio .activity nav button svg{height:17px;width:17px}
-  .studio .activity nav span{position:static;clip-path:none;display:block;height:auto;width:auto}
+  .studio .activity nav{display:flex;flex-direction:row;align-items:stretch;width:100%;gap:0;height:100%;padding:0 2px}
+  .studio .activity nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1 1 0%;min-width:0;width:0;height:100%;border-radius:0;gap:2px;font-size:11px;white-space:nowrap;overflow:hidden}
+  .studio .activity nav button svg{height:17px;width:17px;flex:none}
+  .studio .activity nav span{position:static;clip-path:none;display:block;height:auto;width:auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   .studio .activity nav button.active:after{inset:-1px 20% auto 20%;height:2px;width:auto}
   .studio .topRight .mobileSettings{display:flex}
   .studio .topRight button,.studio .topRight .btn.square{padding:0;width:30px;justify-content:center;gap:0}
@@ -51,7 +52,7 @@
   .studio .contextPath strong,.studio .contextPath>svg{display:none}
   .studio .contextPath b{padding-left:7px}
 }
-@container topBar (max-width:385px){
+@media(max-width:385px){
   .studio .topRight{gap:2px}
   .studio .topRight button,.studio .topRight .btn.square,.studio .top .quickFind{width:27px;height:30px}
   .studio .activity nav button{font-size:10.5px}
