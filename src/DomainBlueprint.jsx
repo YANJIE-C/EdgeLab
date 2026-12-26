@@ -12,7 +12,7 @@ import {
   buildBlueprintContext,buildBlueprintMarkdown,makeDefaultBlueprint,
   normalizeExperiment,normalizeInterviewCard,normalizeSourceDoc,parseBlueprintReply
 } from './blueprintData'
-import {registerTrainingProject,useProjects} from './projectsStore'
+import {blankFields,registerTrainingProject,useProjects} from './projectsStore'
 import {restoreTrainingTasks,trainingId,trainingName} from '../content/training-project.mjs'
 
 function reorder(list,idx,delta){
@@ -33,12 +33,12 @@ export default function DomainBlueprint({close}){
   const restored=useMemo(()=>training?restoreTrainingTasks(bp.plan):[],[training,bp.plan])
   const missing=restored.length-bp.plan.length
   const [tab,setTab]=useState('setup') // mobile: setup | mentor
-  const [modTab,setModTab]=useState(training?'plan':'profile') // profile | experiments | plan | sources | interviews | lessons
+  const [modTab,setModTab]=useState(training||bp.projectHome?'plan':'profile') // profile | experiments | plan | sources | interviews | lessons
   const [showRules,setShowRules]=useState(false)
 
   // Project create form
   const [creating,setCreating]=useState(false)
-  const [draftTpl,setDraftTpl]=useState('custom')
+  const [draftTpl,setDraftTpl]=useState('blank')
   const [draftName,setDraftName]=useState('')
   const [draftFocus,setDraftFocus]=useState('')
 
@@ -79,7 +79,8 @@ export default function DomainBlueprint({close}){
 
   // Direct AI apply pipeline
   const [preset,setPreset]=useState(null)
-  const [autoApply,setAutoApply]=useState(true)
+  const [mentorProject,openMentor]=useState(null)
+  const [autoApply,setAutoApply]=useState(!bp.projectHome)
   const pendingMode=useRef('update')
   const [detected,setDetected]=useState(null)
   const [appliedInfo,setAppliedInfo]=useState(null)
@@ -108,7 +109,7 @@ export default function DomainBlueprint({close}){
   const applyTemplate=id=>{
     const base=makeDefaultBlueprint(id)
     updateActive({
-      templateId:base.templateId,name:base.name,field:base.field,focus:base.focus,
+      projectHome:false,templateId:base.templateId,name:base.name,field:base.field,focus:base.focus,
       stack:base.stack,hardware:base.hardware,background:base.background,
       goal:base.goal,weeks:base.weeks,dailyMins:base.dailyMins,
       plan:base.plan,experiments:base.experiments,sources:base.sources,interviews:base.interviews
@@ -120,7 +121,9 @@ export default function DomainBlueprint({close}){
 
   const handleCreate=e=>{
     e.preventDefault()
-    const created=createProject(draftTpl,draftName,draftFocus.trim()?{focus:draftFocus.trim()}:{})
+    const created=draftTpl==='blank'
+      ?createProject('custom',draftName,blankFields(draftName.trim()||'我的项目',draftFocus))
+      :createProject(draftTpl,draftName,draftFocus.trim()?{focus:draftFocus.trim()}:{})
     setDraftName('');setDraftFocus('');setCreating(false)
     setPreset(null);setDetected(null);setAppliedInfo(null)
     tell('已新建并切换到研究项目「'+created.name+'」。')
@@ -365,9 +368,11 @@ export default function DomainBlueprint({close}){
   const pct=bp.plan.length?Math.round(doneCount*100/bp.plan.length):0
 
   const launchTask=task=>{
+    openMentor(bp.id)
     pendingMode.current=task.applyMode||'update'
     setPreset(p=>({seq:(p?.seq||0)+1,text:task.prompt(bp),attach:true}))
     setTab('mentor')
+    if(!autoApply)return tell('已载入指令。发送前请核对附加材料，收到回复后可自行决定是否应用。')
     tell(`已载入「${task.label}」指令，点击发送后将自动${task.applyMode==='create'?'新建项目并同步全站':task.applyMode==='lesson'?'本地编译核验并加入实训台':'更新当前项目全套内容'}。`)
   }
 
@@ -425,7 +430,7 @@ export default function DomainBlueprint({close}){
     <div data-testid="blueprint-studio" className={cx('bpStudio withProjects',tab==='mentor'?'showMentor':'showSetup')}>
       <div className="bpMobileTabs" role="tablist" aria-label="视图切换">
         <button type="button" role="tab" aria-selected={tab==='setup'} onClick={()=>setTab('setup')}>项目内容与增删改查</button>
-        <button type="button" role="tab" aria-selected={tab==='mentor'} onClick={()=>setTab('mentor')}>AI 直连建项与重构</button>
+        <button type="button" role="tab" aria-selected={tab==='mentor'} onClick={()=>{setTab('mentor');openMentor(bp.id)}}>AI 直连建项与重构</button>
       </div>
 
       {/* Column 1: Multi-Project Rail */}
@@ -438,11 +443,12 @@ export default function DomainBlueprint({close}){
         {view==='learn'&&!projects.some(p=>p.id===trainingId)&&
           <Btn data-testid="training-restore-project" icon={RotateCcw} className="mini" look="soft"
             title={'重新添加「'+trainingName+'」的默认日程。本机记录保留，任务改动和勾选无法恢复。'}
-            onClick={restoreProject}>重新添加 30 天实战</Btn>}
+            onClick={restoreProject}>{bp.projectHome?'添加 30 天端侧示例':'重新添加 30 天实战'}</Btn>}
 
         {creating&&<form className="bpNewBox" data-testid="bp-create-form" onSubmit={handleCreate}>
           <select aria-label="新项目工科模板" value={draftTpl} onChange={e=>setDraftTpl(e.target.value)}>
-            <option value="custom">空白自定义研究方向</option>
+            <option value="blank">空白项目 · 不添加示例</option>
+            <option value="custom">通用工科示例 · 4 项任务与 2 个实验</option>
             {DOMAIN_TEMPLATES.filter(t=>t.id!=='custom').map(t=><option key={t.id} value={t.id}>{t.short} · {t.field}</option>)}
           </select>
           <input data-testid="bp-new-name" type="text" placeholder="新项目 / 新研究方向名称" value={draftName} onChange={e=>setDraftName(e.target.value)}/>
@@ -710,7 +716,7 @@ export default function DomainBlueprint({close}){
                   <button type="button" className="bpIconAct" title="编辑源码" onClick={()=>openEditSource(doc)}><Pencil size={12}/></button>
                   <button type="button" className="bpDel" title="删除源码" onClick={()=>removeSourceDoc(doc.id)}><Trash2 size={13}/></button>
                 </div>
-              </div>):<div className="bpEmptyMini">当前项目尚未添加专属源码（切到「源码精读」时默认展示内置教学源码）。点击右上「新增源码」或右侧「AI 建新项目全套」即可同步生成！</div>}
+              </div>):<div className="bpEmptyMini">当前项目尚未添加专属源码。点击右上「新增源码」或右侧「AI 建新项目全套」即可同步生成！</div>}
             </div>
           </div>}
 
@@ -747,7 +753,7 @@ export default function DomainBlueprint({close}){
                   <button type="button" className="bpIconAct" title="编辑此题" onClick={()=>openEditInterview(card)}><Pencil size={12}/></button>
                   <button type="button" className="bpDel" title="删除此题" onClick={()=>removeInterviewCard(card.id)}><Trash2 size={13}/></button>
                 </div>
-              </div>):<div className="bpEmptyMini">当前项目尚未添加专属面试题（切到「面试训练」时默认显示端侧题库）。点右上「新增面试题」或让右侧 AI 生成即可同步！</div>}
+              </div>):<div className="bpEmptyMini">当前项目尚未添加专属面试题。点右上「新增面试题」或让右侧 AI 生成即可同步！</div>}
             </div>
           </div>}
 
@@ -843,7 +849,11 @@ export default function DomainBlueprint({close}){
         </div>}
 
         <div className="bpCoachHost">
-          <Coach
+          {bp.projectHome&&mentorProject!==bp.id?<div className="manualProject">
+            <h3>先自己写，也可以请导师帮忙</h3>
+            <p>添加任务、实验和源码无需登录。打开导师后，会查询本机模型状态并准备这个项目的对话。</p>
+            <Btn icon={MessageSquare} look="outline" data-testid="bp-connect-mentor" onClick={()=>openMentor(bp.id)}>打开导师</Btn>
+          </div>:<Coach
             role="refactor"
             scope={'blueprint-'+bp.id}
             context={context}
@@ -857,7 +867,7 @@ export default function DomainBlueprint({close}){
               '重构当前项目的实验计划、源码精读与高频面试题',
               '围绕当前方向生成 1 道 C++17 核心实训题并编译加入实训台'
             ]}
-          />
+          />}
         </div>
       </section>
     </div>

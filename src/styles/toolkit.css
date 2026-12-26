@@ -1,0 +1,107 @@
+/* A single reading surface inside the existing workbench dialog. */
+.modal:has(.kitGuide){height:min(850px,92dvh)}
+.modal:has(.kitGuide)>.modalBody{padding:0;flex:1;display:flex;overflow:hidden}
+.kitGuide{display:grid;grid-template-columns:226px minmax(0,1fr);width:100%;min-height:0;color:var(--text-primary);font-size:14px}
+.kitGuide *{min-width:0}
+.kitGuide svg{flex:none}
+.kitGuide p,.kitGuide small,.kitGuide pre,.kitGuide b,.kitGuide h3,.kitGuide a,.kitGuide span{overflow-wrap:anywhere}
+.kitGuide p{line-height:1.75;color:var(--text-secondary)}
+.kitGuide small{color:var(--text-secondary);line-height:1.7}
+.kitSidebar{display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--border-default);padding:20px 12px;background:var(--surface-rail);overflow:auto}
+.kitIntro{padding:0 9px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.kitIntro span{margin-left:auto;font:12px var(--font-mono);color:var(--text-secondary)}
+.kitIntro progress{width:100%;height:4px;border:0;appearance:none;border-radius:4px;overflow:hidden}
+.kitIntro progress::-webkit-progress-bar{background:var(--border-default)}
+.kitIntro progress::-webkit-progress-value{background:var(--accent)}
+.kitSidebar nav{display:grid;gap:3px}
+.kitTopic{display:flex;align-items:center;border-radius:9px;padding:10px;gap:10px;text-align:left;border:1px solid transparent;color:var(--text-primary)}
+.kitTopic>span{font:12px var(--font-mono);color:var(--text-muted)}
+.kitTopic>div{flex:1;display:grid;gap:2px}
+.kitTopic b{font-size:14px;font-weight:550}
+.kitTopic>small{font:12px var(--font-mono)}
+.kitTopic:hover,.kitLevels button:hover{background:var(--surface-hover)}
+.kitTopic[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-line)}
+.kitTopic[aria-pressed=true] b,.kitTopic[aria-pressed=true]>span,.kitTopic svg{color:var(--accent)}
+.kitBundle{margin-top:8px}
+.kitSidebar>select{display:none}
+.kitSidebar>small{margin-top:auto;padding:0 9px;display:block}
+.kitMain{padding:22px clamp(20px,2.6vw,36px) 32px;outline-offset:-3px}
+.kitBar,.kitRow,.kitLevels,.kitFlow,.kitFlow li,.kitMain h3,.kitLink,.kitStar,.kitGood{display:flex;align-items:center;gap:8px}
+.kitRow,.kitBar{flex-wrap:wrap}
+.kitRow{color:var(--text-secondary);font-size:13px}
+.kitRow .btn,.kitBar .btn,.kitMain>.btn{height:auto;min-height:30px;white-space:normal;font-size:13px;padding:6px 10px;line-height:1.55;max-width:100%;overflow-wrap:anywhere}
+.kitLevels{background:var(--surface-rail);border-radius:9px;border:1px solid var(--border-default);padding:3px;gap:3px;margin-right:auto}
+.kitLevels button{display:flex;align-items:center;gap:3px;justify-content:center;font-size:14px;padding:5px 16px;min-width:76px;border-radius:6px;color:var(--text-secondary)}
+.kitLevels button[aria-pressed=true]{background:var(--surface-elevated);color:var(--accent);font-weight:600;box-shadow:0 1px 5px #0002}
+.kitLead,.kitTask,.kitReading,.kitPractice,.kitProject{display:grid;gap:10px}
+.kitLead{margin-top:19px}
+.kitLead h3,.kitProject h3{font-size:clamp(20px,2vw,24px);line-height:1.45}
+.kitLead p b,.kitTask b,.kitReading h3,.kitPractice h3{color:var(--text-primary)}
+.kitFlow{list-style:none;margin:3px 0;padding:0;gap:6px}
+.kitFlow li{flex:1;gap:6px;color:var(--text-muted)}
+.kitFlow li:first-child{flex:.9}
+.kitFlow span{flex:1;text-align:center;font-size:13px;font-weight:550;background:var(--accent-soft);color:var(--accent);padding:9px 4px;line-height:1.5;border-radius:7px}
+.kitTask{margin:19px 0 10px;padding:15px 18px;background:var(--surface-rail);border:1px solid var(--border-default);border-radius:12px;gap:8px}
+.kitTask>.kitRow:first-child{justify-content:space-between}
+.kitTask>.kitRow:first-child b{font-size:14px}
+.kitMain pre{margin:0;padding:12px 14px;overflow:auto;color:var(--syn-plain);border-radius:8px;background:var(--surface-editor);font:14px/1.65 var(--font-mono);white-space:pre-wrap}
+.kitMain code{font:inherit}
+.kitTask mark{color:var(--accent);background:var(--accent-soft);border-bottom:1px solid var(--accent);padding:0 3px}
+.kitTask form{margin-top:3px}
+.kitTask input{font:14px/1.45 var(--font-mono);padding:7px 10px;background:var(--surface-elevated);flex:1;max-width:360px}
+.kitTask p.kitHint,.kitExample p.kitHint{color:var(--warning);margin-top:6px}
+.kitTask p.kitGood{align-items:flex-start;color:var(--success)}
+.kitTask .kitGood svg{margin-top:4px}
+.kitTask [data-testid=kit-complete] .kitRow{margin-top:9px}
+.kitExample{display:grid;gap:9px;font-size:13px}
+.kitExample>.kitRow span{margin-right:auto;font-size:12px}
+.kitExample summary{color:var(--text-secondary);cursor:pointer;padding:3px 0}
+.kitExample summary:hover,.kitGuide a:hover{text-decoration:underline}
+.kitExample details .kitRow{justify-content:space-between;margin-bottom:6px}
+.kitExample details pre{max-height:340px;white-space:pre;font-size:13px}
+.kitReading,.kitPractice{margin-top:18px;padding-top:17px;border-top:1px solid var(--border-default)}
+.kitReading:focus{outline:none}
+.kitReading>p{font-size:12px;margin-top:-6px}
+.kitSource{padding:11px 14px;border:1px solid var(--border-default);border-radius:9px}
+.kitSource p{margin-top:4px;font-size:13px}
+.kitLink{font-size:14px;font-weight:600;color:var(--accent);gap:5px}
+.kitStar{margin-left:auto;gap:4px;color:var(--text-primary);font:13px var(--font-mono)}
+.kitSource .kitMeta{margin-top:4px;font-size:12px;gap:0 10px}
+.kitMeta span:first-child{margin-right:auto}
+.kitMeta a,.kitSource .kitStatus{color:var(--accent)}
+.kitMeta .btn{font-size:12px;min-height:24px;padding:3px 4px}
+.kitProject{margin-top:16px;gap:18px}
+.kitProject .kitExample{padding:15px;border-radius:12px;background:var(--surface-rail);border:1px solid var(--border-default)}
+@media(max-width:790px){
+  .modal:has(.kitGuide){height:94dvh}
+  .kitGuide{display:flex;flex-direction:column}
+  .kitSidebar{display:flex;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--border-default);flex:none;padding:10px 16px;gap:8px}
+  .kitSidebar>select{display:block;flex:1;font-size:13px}
+  .kitSidebar nav,.kitSidebar>small,.kitIntro b{display:none}
+  .kitIntro{order:2;flex:none;gap:3px;flex-direction:column;padding:0}
+  .kitIntro progress{height:3px;width:64px}
+  .kitMain{padding:14px 16px 26px;flex:1}
+}
+@media(max-width:505px){
+  .kitGuide{font-size:13.5px}
+  .kitGuide p{line-height:1.7}
+  .kitBar{gap:2px}
+  .kitBar [data-testid=kit-jump] svg{display:none}
+  .kitLevels button{font-size:13px;min-width:46px;padding:4px 6px}
+  .kitBar .btn{padding:4px;font-size:12px;gap:3px}
+  .kitLead{margin-top:14px;gap:8px}
+  .kitTask{margin-top:14px;padding:11px}
+  .kitTask input{flex:1 0 100%;width:100%;max-width:none}
+  .kitTask form .btn.primary{flex:1}
+  .kitMain pre{padding:10px 9px;font-size:12.5px}
+  .kitFlow,.kitFlow li{gap:3px;align-items:stretch}
+  .kitFlow span{padding:7px 3px;font-size:12px;display:grid;place-items:center}
+  .kitFlow svg{width:11px;align-self:center}
+  .kitSource{padding:10px}
+  .kitSource>.kitRow{font-size:12px}
+  .kitMeta span:first-child{flex-basis:100%}
+  .kitProject .kitExample{padding:8px}
+  .kitExample>.kitRow span{order:3;width:100%}
+  .kitExample .btn{padding:4px 6px}
+  .trainingTools>.btn[data-testid=training-kit] svg{display:none}
+}

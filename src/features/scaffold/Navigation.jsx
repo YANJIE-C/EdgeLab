@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {BookOpen,ChevronDown,Check,Code2,Compass,Download,FileCode2,FlaskConical,GraduationCap,LayoutGrid,LibraryBig,List,Moon,Sun} from 'lucide-react'
+import {BookOpen,Boxes,FolderPlus,ChevronDown,Check,Code2,Compass,Download,FileCode2,FlaskConical,GraduationCap,LayoutGrid,LibraryBig,List,Moon,Sun} from 'lucide-react'
 import {Mark,cx} from '../../shared'
 import {useCatalog,useNavigation,usePracticeState} from '../../contexts'
 import {units} from '../../../content/scaffold.mjs'
@@ -9,7 +9,7 @@ const actions=[
   ['lab','实验台',FlaskConical],['source','源码精读',FileCode2],['interview','面试训练',BookOpen],
 ]
 export default function Navigation({state,open,mode,track,cppId,locked}){
-  const {go,goLab,theme,switchTheme}=useNavigation()
+  const {go,goLab,openModal,theme,switchTheme}=useNavigation()
   const {desk,index}=state
   const {work}=usePracticeState()
   const {data,stats}=useCatalog()
@@ -63,6 +63,11 @@ export default function Navigation({state,open,mode,track,cppId,locked}){
               <small>{r.transfer?'换题通过':r.passed?'待换题':r.attempts||r.quiz||r.code!==u.starter?'继续练习':u.minutes+' 分钟'}</small>
             </button>
           })}</>}
+          <button type="button" className="studyTheme" data-testid="study-toolkit" onClick={async()=>{
+            show('')
+            if(cpp&&work.doc?.dirty&&!(await work.flush()))return
+            if(await state.flush())openModal('kit-guide')
+          }}><Boxes size={15}/>脚手架<small>入门 / 进阶</small></button>
           <div className="studyMore">
             <button type="button" onClick={()=>select('map')} data-testid="sc-tab-map"><Compass size={15}/>就业路线</button>
             {!cpp&&<button type="button" onClick={()=>select('project')} data-testid="sc-tab-project"><Download size={15}/>联调与下载</button>}
@@ -80,6 +85,11 @@ export default function Navigation({state,open,mode,track,cppId,locked}){
               else go(id)
             }
           }}><I size={16}/>{title}</button>)}
+          <button type="button" data-testid="study-startup" onClick={async()=>{
+            show('')
+            if(cpp&&work.doc?.dirty&&!(await work.flush()))return
+            if(await state.flush())openModal('startup')
+          }}><FolderPlus size={16}/>从空白开始<small>启动设置</small></button>
           <button type="button" className={cx('studyTheme',theme)} onClick={()=>{switchTheme();show('')}}>{theme==='dark'?<Sun size={16}/>:<Moon size={16}/>}{theme==='dark'?'切换浅色':'切换深色'}</button>
         </div>}
       </div>

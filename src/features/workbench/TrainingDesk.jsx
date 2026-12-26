@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react'
-import {ArrowLeft,CalendarCheck2,Download,PanelLeftOpen,Settings2} from 'lucide-react'
+import {ArrowLeft,Boxes,CalendarCheck2,Download,PanelLeftOpen,Settings2} from 'lucide-react'
 import {useCatalog,useJournalState,useNavigation,usePracticeState} from '../../contexts'
 import {Btn,Busy,cx,saveDownload} from '../../shared'
 import {markTrainingTask} from '../../projectsStore'
@@ -78,6 +78,7 @@ export default function TrainingDesk({training}){
           :<span><CalendarCheck2 size={15}/>双传感器分类器 · 电脑 CPU · {days.length} 个练习日</span>}
         {label&&<span className="trainingContext">{label}</span>}
         <span className="push"/>
+        <Btn icon={Boxes} size={14} data-testid="training-kit" onClick={()=>openModal('kit-today')}>脚手架</Btn>
         <Btn icon={Download} size={14} disabled={!!busy||!desk} data-testid="plan-export" onClick={download}>导出项目记录</Btn>
       </div>
       <div className="studyPage trainingPane scroll" ref={pane}>

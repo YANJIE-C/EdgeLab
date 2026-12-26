@@ -1,5 +1,6 @@
 ﻿param(
   [switch] $NoWindow,
+  [switch] $ChooseStart,
   [switch] $Stop,
   [switch] $InstallShortcut,
   [string] $ShortcutDir = '',
@@ -72,6 +73,7 @@ try {
     }
     if (-not $status -or $status.app -ne 'EdgeLab') { throw '本地学习服务未启动，请查看 EdgeLab\.local\service-error.log。' }
   }
+  $entry = if ($ChooseStart) { "$url/#start" } else { "$url/" }
   if (-not $NoWindow) {
     $edge = @(
       (Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft\Edge\Application\msedge.exe'),
@@ -79,12 +81,12 @@ try {
       (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application\msedge.exe')
     ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if ($edge) {
-      Start-Process -FilePath $edge -ArgumentList @("--app=$url/",'--window-size=1490,940','--start-maximized')
+      Start-Process -FilePath $edge -ArgumentList @("--app=$entry",'--window-size=1490,940','--start-maximized')
     } else {
-      Start-Process -FilePath "$url/"
+      Start-Process -FilePath $entry
     }
   }
-  Write-Output "$url/"
+  Write-Output $entry
 } catch {
   if ($NoWindow -or $Stop -or $InstallShortcut) { throw }
   Add-Type -AssemblyName PresentationFramework

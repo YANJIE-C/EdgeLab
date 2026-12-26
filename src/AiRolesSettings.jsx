@@ -3,11 +3,11 @@ import {Btn,cx} from './shared'
 import {AI_ROLES,useAiRoles} from './aiRoles'
 import {effortNames,sync,useAccount} from './features/mentor/session'
 
-export default function AiRolesSettings(){
+export default function AiRolesSettings({autoSync=true}){
   const {roles,setRole}=useAiRoles()
-  const chatgptAcc=useAccount('chatgpt',true)
-  const codexAcc=useAccount('codex',true)
-  const geminiAcc=useAccount('gemini',true)
+  const chatgptAcc=useAccount('chatgpt',autoSync)
+  const codexAcc=useAccount('codex',autoSync)
+  const geminiAcc=useAccount('gemini',autoSync)
   const accounts={chatgpt:chatgptAcc,codex:codexAcc,gemini:geminiAcc}
   const loading=Boolean(chatgptAcc?.loading||codexAcc?.loading||geminiAcc?.loading)
 

@@ -2,6 +2,8 @@ import {existsSync, readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {capture} from './child.mjs'
 import {checkPort} from './pack-port.mjs'
+import {checkSource} from './course-sources.mjs'
+import {runToolkit} from './toolkit.mjs'
 import {checkLesson,closeChecks} from './torch-session.mjs'
 import {home, root, python, childEnv} from './paths.mjs'
 import {atomic, read} from './store.mjs'
@@ -93,6 +95,8 @@ async function run(input,signal){
 
 export async function scaffold(p,signal){
   if(p.project!=null&&p.project!==trainingId)throw Error('未知实训项目。')
+  if(p.op==='source-status')return checkSource(p.answer)
+  if(p.op==='kit-run'||p.op==='kit-archive')return runToolkit(p.answer,p.op==='kit-archive',runtime(),signal)
   const file=join(home,p.project===trainingId?'training-edge30-v1.json':'scaffold-v1.json')
   const state=load(file)
   const {available,disabled}=runtime()

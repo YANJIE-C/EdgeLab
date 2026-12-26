@@ -35,7 +35,7 @@ const tracks=[
 ]
 export default function Path({open}){
   const [focus,set]=useState(0),track=tracks[focus]
-  const {goLab}=useNavigation()
+  const {goLab,openModal}=useNavigation()
   return <div className="scPath" data-testid="sc-map">
     <section className="scMapIntro">
       <div><span className="scTag">从一份能运行的工程开始</span>
@@ -43,6 +43,7 @@ export default function Path({open}){
         <p>PyTorch 提供张量和训练工具。脚手架是你为项目搭出的文件结构、入口和检查步骤。换模型后，数据读取、测试和性能报告依然可以复用。</p></div>
       <Btn look="primary" icon={ArrowRight} onClick={()=>open(0)}>先写第一行</Btn>
     </section>
+    <Btn icon={BookOpen} look="outline" data-testid="path-toolkit" onClick={()=>openModal('kit-guide')}>脚手架 · 入门与进阶</Btn>
     <ol className="scRoute">
       {[
         ['01','先会写','Python 与 PyTorch','从空函数写出数据分批、网络、训练与验证。用虚拟环境隔离依赖，用 Git 保存每次通过测试的版本。','能说清张量每一维、每个文件的用途和权重如何恢复。',['torch'],0,'写第一个函数'],

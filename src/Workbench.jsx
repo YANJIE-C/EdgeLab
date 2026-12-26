@@ -8,10 +8,11 @@ import LessonPane from './features/workbench/Learning'
 import CodePane from './features/workbench/CodePane'
 import AssistantDock from './features/workbench/AssistantDock'
 import TrainingDesk from './features/workbench/TrainingDesk'
+import ProjectHome from './features/workbench/ProjectHome'
 
 const Learning=memo(LessonPane),CourseRail=memo(CourseTree)
 export default function Workbench(){
-  const {view,openModal,focusLesson,assist,training}=useNavigation()
+  const {view,openModal,focusLesson,assist,training,projectHome}=useNavigation()
   const {work}=usePracticeState()
   const {lesson:l}=useCatalog()
   const {settings,changeSettings}=useJournalState()
@@ -25,6 +26,7 @@ export default function Workbench(){
     openExamples:()=>{work.setTab('examples');tab('code')},
     original:()=>work.load(l.id,'original')
   })
+  if(projectHome)return <ProjectHome key={projectHome.id}/>
   if(training?.active)return <TrainingDesk training={training}/>
   if(!work.doc)return <Busy>正在读取本地练习…</Busy>
   const key=l.id+work.doc.review

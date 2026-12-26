@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {useEffect,useMemo,useState} from 'react'
 import {
   Activity,AlertTriangle,Award,BarChart3,BookOpen,CheckCircle2,Code2,Download,Eye,
   FlaskConical,FolderTree,Gauge,HelpCircle,Info,Lock,Network,Play,Save,ShieldCheck,Sparkles,Trophy,Unlock,Wrench,Zap
@@ -88,7 +88,7 @@ function RooflineSvg({hw,rf,unlocked}){
 
 export default function HeteroMastery({onGoBench,startScaffold}){
   const {data}=useCatalog()
-  const {ask,go,tell,goLab}=useNavigation()
+  const {ask,go,tell,goLab,openModal,labNote}=useNavigation()
   const {active:proj,updateActive}=useProjects()
   const isPreview=Boolean(data?.system?.teamPreview)
   const [subTab,setSubTab]=useState(startScaffold?'scaffold':'roofline') // roofline | ladder | split | scaffold
@@ -252,6 +252,14 @@ export default function HeteroMastery({onGoBench,startScaffold}){
   const [scFileIdx,setScFileIdx]=useState(0)
   const [scChecks,setScChecks]=useStored('mastery-scaffold-checks-v1',{})
   const [scNotice,setScNotice]=useState('')
+  useEffect(()=>{
+    if(!FRAMEWORK_SCAFFOLDS.some(s=>s.id===startScaffold))return
+    setSubTab('scaffold')
+    setScId(startScaffold)
+    setScPane('files')
+    setScFileIdx(0)
+    setScNotice('')
+  },[startScaffold,labNote])
   const activeSc=useMemo(()=>FRAMEWORK_SCAFFOLDS.find(s=>s.id===scId)||FRAMEWORK_SCAFFOLDS[0],[scId])
   const activeScFile=activeSc.files[Math.min(scFileIdx,activeSc.files.length-1)]||activeSc.files[0]
   const toggleScCheck=(scaffoldId,idx)=>{
@@ -677,6 +685,7 @@ export default function HeteroMastery({onGoBench,startScaffold}){
           <Wrench size={16}/><h3>五套进阶工程模板</h3>
         </div>
         <p className="masteryNote">还不会从空文件开始？先在普通电脑上搭一个能训练、能导出、能测延迟的小模型。</p>
+        <Btn icon={BookOpen} data-testid="scaffold-guide" onClick={()=>openModal('kit-guide')}>脚手架 · 入门与进阶</Btn>
         <Btn look="soft" data-testid="scaffold-begin" icon={Code2} onClick={()=>goLab('scaffold','torch')}>从 PyTorch 基础开始</Btn>
         <div className="ladderCards">
           {FRAMEWORK_SCAFFOLDS.map(sc=>{

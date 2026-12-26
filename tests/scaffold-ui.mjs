@@ -209,3 +209,5 @@ try{
 
 // Start a fresh workspace with a separate course and user project fixture.
 await import('./training-ui.mjs')
+await import('./toolkit-ui.mjs')
+await import('./startup-ui.mjs')

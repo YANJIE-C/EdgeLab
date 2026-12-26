@@ -57,6 +57,88 @@ export function makeProject(templateId='edge-ai',overrides={}){
   }
 }
 
+// A blank project deliberately overrides the legacy "custom" template. That
+// template is still useful for users who explicitly choose a generic example.
+export function blankFields(name,focus=''){
+  return {name:name.trim().slice(0,80),focus:focus.trim().slice(0,240),projectHome:true,
+    field:'',stack:'',hardware:'',background:'',goal:'自主学习',plan:[],experiments:[],sources:[],interviews:[],lessonIds:[]}
+}
+export function prefersProject(){
+  try{return JSON.parse(localStorage.getItem(PROJECTS_KEY))?.startMode==='project'}
+  catch{return false}
+}
+
+function readSaved(){
+  const raw=localStorage.getItem(PROJECTS_KEY)
+  if(raw!==null){
+    const parsed=JSON.parse(raw)
+    if(!Array.isArray(parsed?.projects)||parsed.projects.some(p=>!p||typeof p.id!=='string'||!p.id.trim()))throw Error('Invalid project data')
+    return parsed
+  }
+  const legacy=localStorage.getItem(BLUEPRINT_KEY)
+  if(legacy!==null){
+    const item=JSON.parse(legacy)
+    const p=normalizeProject(item)
+    if(p&&!item.id)p.id='legacy-project'
+    if(!p)throw Error('Invalid legacy data')
+    return {projects:[{...p,isDefault:p.templateId==='edge-ai'}],activeId:p.id}
+  }
+  // This is the first visit. Do not call loadProjectsState(), which supplies
+  // an Edge AI example when no persisted workspace exists.
+  return {projects:[],activeId:null}
+}
+
+// Apply a single change to the latest list to preserve edits in other tabs.
+export function writeProjectTask(projectId,patch){
+  let state
+  try{state=readSaved()}catch{throw Error('无法读取项目，已保留本次输入。')}
+  const project=state.projects.find(p=>p.id===projectId)
+  if(!project||projectId!==state.activeId)throw Error('项目已切换，请先确认当前项目。')
+  if(!Array.isArray(project.plan))throw Error('任务列表需要先在项目管理中核对。')
+  if(patch.id){
+    const item=project.plan.find(t=>t.id===patch.id)
+    if(!item)throw Error('这项任务已被删除，请刷新项目。')
+    item.done=Boolean(patch.done)
+  }else{
+    const title=String(patch.title||'').trim().slice(0,160)
+    if(!title||project.plan.length>=40)throw Error('请输入任务标题，每个项目最多 40 项。')
+    project.plan.push({id:makeId('task'),title,phase:'自定义',done:false,deliverable:''})
+  }
+  project.updatedAt=Date.now()
+  try{localStorage.setItem(PROJECTS_KEY,JSON.stringify(state))}
+  catch{throw Error('本机空间不足，任务尚未保存。')}
+  window.dispatchEvent(new CustomEvent(PROJECTS_EVENT,{detail:loadProjectsState()}))
+}
+
+export function savedProjects(){
+  try{
+    const {projects,activeId}=readSaved()
+    return projects.map(({id,name})=>({id,name,active:id===activeId}))
+  }
+  catch{return []}
+}
+
+export function chooseStart(mode,{name='',focus='',id}={}){
+  if(!['blank','continue','study'].includes(mode))throw Error('请选择启动方式。')
+  if(mode==='blank'&&!name.trim())throw Error('请填写一个项目名称。')
+  try{
+    const current=readSaved()
+    if(mode==='blank'){
+      const project=makeProject('custom',blankFields(name,focus))
+      current.projects=[project,...current.projects]
+      current.activeId=project.id
+    }else if(mode==='continue'){
+      if(!current.projects.some(p=>p.id===id))throw Error('Missing project')
+      current.activeId=id
+    }else if(!current.projects.length)return
+    current.startMode=mode==='study'?'study':'project'
+    localStorage.setItem(PROJECTS_KEY,JSON.stringify(current))
+    window.dispatchEvent(new CustomEvent(PROJECTS_EVENT,{detail:loadProjectsState()}))
+  }catch{
+    throw Error('没有保存启动选择。请刷新核对已有项目和浏览器存储，原数据已保留。')
+  }
+}
+
 function normalizeProject(raw){
   if(!raw||typeof raw!=='object')return null
   const base=makeDefaultBlueprint(raw.templateId||'edge-ai')
@@ -109,7 +191,7 @@ export function loadProjectsState(){
       const list=Array.isArray(parsed?.projects)?parsed.projects.map(normalizeProject).filter(Boolean):[]
       if(list.length){
         const activeId=list.some(p=>p.id===parsed.activeId)?parsed.activeId:list[0].id
-        return {projects:list,activeId}
+        return {projects:list,activeId,startMode:parsed.startMode==='project'?'project':'study'}
       }
     }
     // Migrate existing single blueprint seamlessly
@@ -132,6 +214,7 @@ export function registerTrainingProject(activate=false,restore=false){
     if(legacy&&!normalizeProject(JSON.parse(legacy)))return false
     const source=raw?JSON.parse(raw):loadProjectsState()
     if(!Array.isArray(source?.projects)||source.projects.some(p=>!p||typeof p.id!=='string'))return false
+    if(!activate&&!restore&&(source.startMode==='project'||source.projects.some(p=>p.projectHome)))return true
     const found=source.projects.some(p=>p.id===trainingId)
     if(source.trainingInstalled&&!found&&!restore)return true
     if(source.trainingInstalled&&found&&(!activate||source.activeId===trainingId))return true
@@ -166,6 +249,7 @@ export function saveProjectsState(state){
   const payload={projects:safeList,activeId}
   try{
     const prior=JSON.parse(localStorage.getItem(PROJECTS_KEY)||'null')
+    if(prior?.startMode)payload.startMode=prior.startMode
     if(prior?.trainingInstalled||list.some(p=>p.id===trainingId))payload.trainingInstalled=true
     localStorage.setItem(PROJECTS_KEY,JSON.stringify(payload))
   }catch{/* An in-memory workspace remains usable when storage is unavailable. */}
@@ -208,7 +292,7 @@ export function useProjects(){
   const deleteProject=id=>{
     const rest=state.projects.filter(p=>p.id!==id)
     if(!rest.length){
-      const fresh=makeProject('edge-ai',{isDefault:true})
+      const fresh=prefersProject()?makeProject('custom',blankFields('我的项目')):makeProject('edge-ai',{isDefault:true})
       commit({projects:[fresh],activeId:fresh.id})
       return
     }
@@ -221,6 +305,7 @@ export function useProjects(){
 
   return {
     projects:state.projects,
+    startMode:state.startMode,
     active,
     activeId:active.id,
     selectProject,

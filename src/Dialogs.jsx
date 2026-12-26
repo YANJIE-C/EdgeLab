@@ -3,6 +3,8 @@ import {useEffect,useState} from 'react'
 import {AlertTriangle,Check,Compass,Cpu,ExternalLink,History,Keyboard,Monitor,Play,Puzzle,RefreshCw,RotateCcw,Settings,ShieldCheck,Sparkles,Type} from 'lucide-react'
 import {api,Btn,Busy,CopyButton,cx,dateLabel,display,Empty,Modal,Toggle} from './shared'
 import {CourseRail} from './features/workbench/CourseRail'
+import ToolkitGuide from './features/scaffold/ToolkitGuide'
+import {StartDialog} from './features/workbench/ProjectStart'
 import Coach from './Coach'
 import Workshop from './Workshop'
 import Hub from './Hub'
@@ -61,7 +63,7 @@ function HistoryBox({close}){
 export default function Dialogs(){
   const {data,lesson:l,refresh}=useCatalog()
   const {journal,settings,changeSettings}=useJournalState()
-  const {modal,openModal,theme,switchTheme,target,tell}=useNavigation()
+  const {modal,openModal,theme,switchTheme,target,tell,projectHome}=useNavigation()
   const {work}=usePracticeState()
   const [shortcutBusy,setShortcutBusy]=useState(false)
   const makeShortcut=async()=>{
@@ -76,6 +78,9 @@ export default function Dialogs(){
   const close=()=>openModal(null)
   if(modal.startsWith('project:')&&data.catalog.projects.some(p=>p.id===modal.slice(8)))return <Workshop initialProject={modal.slice(8)} close={close}/>
   switch(modal){
+    case 'startup':return <StartDialog close={close}/>
+    case 'kit-guide':
+    case 'kit-today':return <ToolkitGuide close={close}/>
     case 'journal-conflict':{
       const c=journal.problem
       if(!c)return null
@@ -107,6 +112,7 @@ export default function Dialogs(){
       <h3>实训台草稿 <CopyButton text={work.doc.code}/></h3><pre className="historyCode">{work.doc.code}</pre><h3>硬盘版本</h3><pre className="historyCode">{work.conflict?.code}</pre></Modal>
     case 'settings':return <Modal title="个性化设置" onClose={close} icon={Settings} foot={<><Btn icon={RotateCcw} onClick={()=>changeSettings({font:16,wrap:true,reduce:false,fold:false,split:46,bottom:43})}>恢复布局</Btn><div className="push"/><Btn onClick={close} look="primary">完成</Btn></>}>
       <div data-testid="settings-list" className="settingsRows">
+        <div><span><b>启动内容</b><small>从空白项目开始、继续已有项目，或打开分步学习</small></span><Btn icon={Compass} data-testid="settings-start" onClick={()=>openModal('startup')}>启动设置</Btn></div>
         <div><span><b>使用教程与快捷键</b><small>各工作区与核心组件分步操作指南（也可按 F1 随时打开）</small></span><Btn icon={Keyboard} onClick={()=>openModal('help')}>打开使用教程</Btn></div>
         <div><span><b>浅色主题</b><small>白天白红 · 夜晚黑蓝，同步切换编辑器、推演图与图标</small></span><Toggle label="浅色主题" value={theme==='light'} onChange={switchTheme}/></div>
         <div className="typoSettingsBlock">
@@ -114,7 +120,7 @@ export default function Dialogs(){
           <TypographyControls/>
         </div>
         <div className="typoSettingsBlock">
-          <AiRolesSettings/>
+          <AiRolesSettings autoSync={!projectHome}/>
         </div>
         <div><span><b>学习工具</b><small>今日安排、研究方向计划、加练和跨课程笔记</small></span><Btn icon={Compass} onClick={()=>openModal('blueprint')}>方向计划</Btn><Btn onClick={()=>openModal('today')}>今日训练</Btn><Btn onClick={()=>openModal('workshop')}>加课</Btn></div>
         <div><span><b>VS Code 工作区</b><small>{data.system.updatePending?'有待完成的更新。可在已打开的编辑器中选择「文件 → 从文件打开工作区」。':'点击「VS Code」会调用本机 VS Code 与已装插件；首次打开请先信任工作区，保存后自动同步回实训台。'}</small></span><CopyButton look="outline" label="复制路径" text={data.system.workspace}/></div>

@@ -135,3 +135,5 @@ try{
   }
   console.log('Scaffold | course files, drafts, stale tabs, hints and reference disclosure OK')
 }finally{stop()}
+
+await import('./toolkit.mjs')

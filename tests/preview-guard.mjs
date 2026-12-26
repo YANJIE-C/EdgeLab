@@ -13,6 +13,8 @@ try{
   ]){
     assert.match((await api(op,payload,false)).error,/协作预览已隔离/,op)
   }
+  assert.equal((await api('scaffold',{op:'source-status',answer:'torchLab'})).ok,false)
+  for(const op of ['kit-run','kit-archive'])assert.match((await api('scaffold',{op,answer:'pack'},false)).error,/关闭/)
   assert.equal((await api('papers')).online,false)
   assert.equal((await api('lesson',{id:'cpp_ref'})).code.includes('addTime'),true)
   console.log('Team preview | local learning enabled, 8 external paths blocked, native library unavailable')

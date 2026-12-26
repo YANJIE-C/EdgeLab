@@ -140,7 +140,7 @@ export function Stepper(){
 }
 
 function ContextPath({review}){
-  const {view,toggleCourses,openModal,training}=useNavigation()
+  const {view,toggleCourses,openModal,training,projectHome}=useNavigation()
   const {data,lesson:l}=useCatalog()
   const {projects,active:proj,selectProject}=useProjects()
   const isBuiltin=isBuiltinProject(proj)
@@ -158,6 +158,7 @@ function ContextPath({review}){
     </button>}
   </div>
   if(view!=='learn')return <div data-testid="lesson-location" className="contextPath"><strong>Edge<span>Lab</span></strong><ChevronRight size={13}/>{(!isBuiltin||projects.length>1)&&<>{projPicker}<ChevronRight size={13}/></>}<b>{views.find(v=>v[0]===view)[1]}</b></div>
+  if(projectHome)return <div data-testid="lesson-location" className="contextPath learnPath ownPath">{projPicker}</div>
   return <div data-testid="lesson-location" className="contextPath learnPath">
     <Btn className="railToggle" icon={PanelLeft} title="切换课程目录 (Ctrl+B)" onClick={toggleCourses}/>
     {isBuiltin?<><RoutePicker/>{projects.length>1&&<div className="workbenchProject">{projPicker}</div>}</>:projPicker}
@@ -169,7 +170,7 @@ function ContextPath({review}){
 }
 
 export default function Top({syncState,conflict,flushCode,review}){
-  const {view,labTab,go,goLab,modal,openModal,tell,fileSync,fileState,theme,switchTheme,assist,toggleAssist,training}=useNavigation()
+  const {view,labTab,go,goLab,modal,openModal,tell,fileSync,fileState,theme,switchTheme,assist,toggleAssist,training,projectHome}=useNavigation()
   const course=view==='learn'&&training?.active
   const {journal}=useJournalState()
   const {rec,data}=useCatalog()
@@ -212,7 +213,7 @@ export default function Top({syncState,conflict,flushCode,review}){
       <span>{data.system.teamPreview?'协作预览 · 搜索学习内容…':'搜索课程、语法、源码、论文…'}</span><kbd>Ctrl K</kbd>
     </Btn>
     <div data-testid="header-actions" className="topRight">
-      {course?<><Btn icon={CalendarCheck2} data-testid="training-today" aria-label="本日计划" title="本日计划与记录" onClick={()=>training.handlers.current.today?.()}><span>本日计划</span></Btn>
+      {projectHome?<Btn icon={Compass} data-testid="project-manage" aria-label="管理项目" title="管理项目" onClick={()=>openModal('blueprint')}><span>管理项目</span></Btn>:course?<><Btn icon={CalendarCheck2} data-testid="training-today" aria-label="本日计划" title="本日计划与记录" onClick={()=>training.handlers.current.today?.()}><span>本日计划</span></Btn>
         <Btn icon={Compass} data-testid="training-manage" aria-label="管理项目" title="管理项目与任务" onClick={()=>openModal('blueprint')}><span>管理项目</span></Btn>
         <Btn icon={Sparkles} data-testid="training-mentor" aria-label="请导师追问" title="请导师追问（Ctrl+I）" onClick={()=>training.handlers.current.ask?.()}><span>导师</span></Btn>
       </>:<>
