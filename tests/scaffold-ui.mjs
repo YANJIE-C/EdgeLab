@@ -206,3 +206,6 @@ try{
   await snap('scaffold-failure',null,null,120)
   throw e
 }finally{await close()}
+
+// Start a fresh workspace with a separate course and user project fixture.
+await import('./training-ui.mjs')

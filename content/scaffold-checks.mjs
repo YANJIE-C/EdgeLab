@@ -1,16 +1,16 @@
 // Entry checks expose one misconception. The exit task uses a different input.
 export const checks={
   pack:{
-    action:'模型要用两路读数判断类别。点一下 B 让它上线，再点一下让它失联。哪两格跟着变？',
-    question:'换个情况。B 在线，刚好测到 0。它的标记应该填几？',
+    action:'模型每次读 A、B 两个数。点 B 切换在线和失联，再试试让 B 实测 0。观察哪两格会变。',
+    question:'B 在线，刚好测到 0。它的标记应该填几？',
     choices:['0，数值为零','1，收到了读数'],
     correct:1,clue:'把记录本上的“缺考”和“考了零分”分开想。标记只回答有没有收到。',
-    reason:'读数描述大小，标记描述有没有观测。这两个信息可以同时保留，真实的零就不会冒充失联。',
-    next:'把这条规则写到 data.py 里，让模型只看到允许使用的读数。',
+    reason:'标记只回答有没有收到。实测零也有观测，标记为 1。',
+    next:'在 data.py 里写一个函数，把旧值挡住，再把标记放到每行末尾。',
     change:'换个方向。A 原来是 7，现在失联了。B 在线，读数恰好是 0。按 A 值、B 值、A 标记、B 标记写出四个数字。',
     input:'四个数字，用空格隔开',answer:[0,0,0,1],
     hint:'前两个位置填模型看得见的数，后两个位置只看是否在线。两个读数相同，标记仍然可以不同。',
-    learn:'两个数值都是 0，A 的标记为 0，B 的为 1。接下来让数据加载器把这些信息和标签一起送进模型。',
+    learn:'A 失联，旧值 7 被挡住。B 在线，测到了 0。两路读数都是 0，只有标记能区分它们。',
     debug:'第一步检查哪一路本该消失。第二步检查末尾的两个标记有没有放反。',
   },
   batches:{
@@ -104,6 +104,18 @@ export const checks={
     learn:'P50 为 1，P95 为 17，均值为 5。三者回答的问题不同。现在可以把全部函数接在一起验证了。',
     debug:'先确认每次都有记录，再检查参数单位。percentile 用 0 到 100，quantile 用 0 到 1。',
   },
+}
+
+export function transferClue(id,input){
+  if(id!=='pack')return checks[id].hint
+  const parts=input.normalize('NFKC').trim().replace(/^\[|\]$/g,'').split(/[\s,、]+/)
+  if(parts.length!==4||!parts.every(v=>/^\d+(?:\.\d+)?$/.test(v)))return '请填四个数字，用空格或逗号隔开。先写 A、B 的读数，再写 A、B 的标记。'
+  const [a,b,ma,mb]=parts.map(Number)
+  if(a!==0)return '第 1 格是 A 的可见值。7 是失联前的旧读数，模型现在还能用它吗？'
+  if(b!==0)return '第 2 格是 B 实际收到的数。先看读数大小，是否在线留给最后一格。'
+  if(ma!==0)return '第 3 格记录 A 是否在线。它过去有读数，这一次还收到了吗？'
+  if(mb!==1)return '第 4 格记录 B 有没有上报。它这次测到了 0，和没收到数据有什么区别？'
+  return checks[id].hint
 }
 
 export function matchAnswer(spec,input){

@@ -6,6 +6,8 @@ import {checks,matchAnswer} from '../content/scaffold-checks.mjs'
 import {serve} from './serve.mjs'
 import {publicCpp} from '../content/cpp.mjs'
 import {predictions} from '../content/cpp-predictions.mjs'
+import {checkEdgePlan} from './edge-plan.mjs'
+import {trainingId} from '../content/training-project.mjs'
 
 // Compare each numeric prompt with the actual public harness input, so that
 // changing the sample requires reviewing the guidance as well.
@@ -30,6 +32,10 @@ try{
   assert.equal(open.units.length,8)
   assert.equal(open.units.filter(r=>r.passed).length,0)
   const first=open.units[0]
+  const project=(op,values,ok)=>call(op,{...values,project:trainingId},ok)
+  await checkEdgePlan(project,cpu)
+  assert.equal((await call('open')).days.length,0)
+  assert.match((await call('open',{project:'unknown'},false)).error,/未知实训项目/)
   assert.match((await call('save',{...first,code:'1'.repeat(4001)},false)).error,/4000/)
   assert.match((await call('check',{id:'unknown'},false)).error,/没有这节/)
   assert.match((await call('project',{},false)).error,/通过八节/)
@@ -106,6 +112,15 @@ try{
     assert.equal(summary.report.checked_rows,72)
     assert.ok(summary.report.max_abs_error<=1e-5)
     assert.equal(summary.report.timings.pytorch.repeats,200)
+    const {probe}=summary.report
+    assert.equal(probe.class_flips,0)
+    assert.equal(probe.checked_rows,72)
+    assert.ok(probe.max_abs_error<=1e-5)
+    for(const path of ['prepared','fresh','reuse']){
+      const t=probe.timings[path]
+      assert.equal(t.repeats,432)
+      assert.ok(t.p95_ms>=t.p50_ms&&t.p50_ms>0&&!t.samples_ms)
+    }
     for(const op of ['archive','sample']){
       const {zip}=await call(op,{revs})
       assert.equal(Buffer.from(zip,'base64').subarray(0,2).toString(),'PK')
@@ -113,6 +128,8 @@ try{
     const edited=await call('save',{...rows[0],code:units[0].starter})
     assert.equal(edited.record.passed,false)
     assert.equal(edited.record.transfer,false)
+    const extra=await project('open')
+    assert.ok(extra.rewrite.passed&&extra.port.passed&&extra.days[0].done)
     assert.match((await call('archive',{revs},false)).error,/通过八节/)
     console.log('CPU project, parity, distributions, exports, invalidation OK')
   }

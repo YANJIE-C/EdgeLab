@@ -3,11 +3,46 @@ import {useEffect,useRef,useState} from 'react'
 import {Boxes,BrainCircuit,CheckCircle2,ChevronDown,ChevronRight,Circle,CircleAlert,CircleCheck,CirclePlay,Compass,Plus,Sparkles,SquareTerminal,Trash2,X} from 'lucide-react'
 import {api,cx,two} from '../../shared'
 import {RoutePicker} from '../../shell/Top'
+import {dailyLabel} from '../../../content/edge-plan.mjs'
 import {isBuiltinProject,useProjects} from '../../projectsStore'
+
+function TrainingList({training,close}){
+  const {days,day,choose}=training
+  const set=days.reduce((groups,d)=>{
+    if(groups.at(-1)?.name!==d.phase)groups.push({name:d.phase,first:d.num,items:[]})
+    groups.at(-1).items.push(d)
+    return groups
+  },[])
+  const current=set.find(g=>g.items.includes(day))?.first
+  const [opened,toggle]=useState([current])
+  const selected=useRef(null)
+  useEffect(()=>{
+    toggle(ids=>ids.includes(current)?ids:[...ids,current])
+    requestAnimationFrame(()=>selected.current?.scrollIntoView({block:'nearest'}))
+  },[current,day?.id])
+  return <div className="trainingList" data-testid="training-list">
+    {set.map(({name,first,items},i)=>{
+      const open=opened.includes(first)
+      return <div key={first} className={cx('unit',open&&'open')}>
+        <button className="unitName" type="button" data-testid={'plan-phase-'+first} aria-expanded={open}
+          onClick={()=>toggle(ids=>open?ids.filter(n=>n!==first):[...ids,first])}>
+          {open?<ChevronDown size={14}/>:<ChevronRight size={14}/>}<span className="unitN">{two(i+1)}</span><span>{name}</span>
+          <small>{items.filter(r=>r.done).length}/{items.length}</small>
+        </button>
+        {open&&<div className="children">{items.map(d=>
+          <button key={d.id} type="button" className={cx('courseItem',day===d&&'selected')} ref={day===d?selected:null}
+            data-testid={'plan-day-'+d.num} aria-current={day===d?'step':undefined}
+            title={'第 '+d.num+' 天 · '+d.title} onClick={async()=>{if(await choose(d.id))close()}}>
+            {d.done?<CircleCheck className="mint" size={15}/>:<small>{two(d.num)}</small>}<span>{d.title}</span>
+          </button>)}</div>}
+      </div>
+    })}
+  </div>
+}
 
 export function CourseRail(){
   const {data,track,lesson:l,stats,rec,refresh,placement:{record:{answers}}}=useCatalog()
-  const {goLesson,goLab,openModal,tell}=useNavigation()
+  const {goLesson,goLab,openModal,tell,training}=useNavigation()
   const {projects,active:proj,selectProject,updateActive}=useProjects()
   const cpp=track===data.cpp
   const isBuiltin=isBuiltinProject(proj)
@@ -38,28 +73,38 @@ export function CourseRail(){
     }catch(e){tell(e.message,'warn')}
   }
 
-  const inProjMode=!isBuiltin&&railScope==='project'
-  const projDone=projLessons.filter(v=>stats.progress[v.id]?.cleared).length
+  const inProjMode=!isBuiltin&&(training?training.active:railScope==='project')
+  const projDone=training?training.days.filter(d=>d.done).length:projLessons.filter(v=>stats.progress[v.id]?.cleared).length
+  const total=training?training.days.length:projLessons.length
+  const switchScope=async builtin=>{
+    if(!training){setRailScope(builtin?'builtin':'project');return}
+    if(!builtin&&training.day)return training.choose(training.day.id)
+    if(await training.handlers.current.beforeLeave?.()===false)return
+    training.regular(builtin)
+  }
 
   return <aside className="courseRail" data-testid="course-rail" aria-label="学习路线">
     <div className="courseTop">
       {showProjBox&&<div className="projCourseTop" data-testid="project-course-section">
         <div className="row projCourseHead">
-          {projects.length>1?<select className="projSyncSelect" aria-label="切换研究项目" value={proj.id} onChange={e=>selectProject(e.target.value)}>
+          {projects.length>1?<select className="projSyncSelect" data-testid="course-project-picker" aria-label="切换研究项目" value={proj.id} onChange={async e=>{
+            const id=e.target.value
+            if(await training?.handlers.current.beforeLeave?.()!==false)selectProject(id)
+          }}>
             {projects.map(p=><option key={p.id} value={p.id}>{p.name||'未命名项目'}</option>)}
           </select>:<b title={proj.name}>{proj.name}</b>}
           <button type="button" className="projCourseBtn" title="规划或生成本项目实训题" onClick={()=>openModal('blueprint')}><Plus size={12}/></button>
         </div>
         {!isBuiltin&&<div className="projModePills" role="group" aria-label="课程视图">
-          <button type="button" data-testid="course-scope-project" className={cx(inProjMode&&'active')} onClick={()=>setRailScope('project')}>本项目 ({projLessons.length})</button>
-          <button type="button" data-testid="course-scope-builtin" className={cx(!inProjMode&&'active')} onClick={()=>setRailScope('builtin')}>内置参考课</button>
+          <button type="button" data-testid="course-scope-project" className={cx(inProjMode&&'active')} onClick={()=>switchScope(false)}>本项目 ({total}{training?' 天':''})</button>
+          <button type="button" data-testid="course-scope-builtin" className={cx(!inProjMode&&'active')} onClick={()=>switchScope(true)}>内置参考课</button>
         </div>}
       </div>}
 
       {inProjMode?<>
         <div className="progressCard staticProjProg">
-          <div className="progressDesc"><span>{proj.field||'当前研究方向'}</span><b>{projDone}<i> / {projLessons.length}</i></b></div>
-          <div className="progress"><span style={{width:(projLessons.length?projDone/projLessons.length*100:0)+'%'}}/></div>
+          <div className="progressDesc"><span>{training?'自评完成 · 每天 '+dailyLabel(proj.dailyMins):proj.field||'当前研究方向'}</span><b data-testid="plan-count">{projDone}<i> / {total}</i></b></div>
+          <div className="progress"><span style={{width:(total?projDone/total*100:0)+'%'}}/></div>
         </div>
       </>:<>
         <div className="railSwitcher"><RoutePicker/></div>
@@ -73,7 +118,7 @@ export function CourseRail(){
 
     <div className="courseList scroll">
       {inProjMode?<>
-        {projLessons.length?<div className="projCourseItems">{projLessons.map(v=>{
+        {training?<TrainingList training={training} close={()=>openModal(null)}/>:projLessons.length?<div className="projCourseItems">{projLessons.map(v=>{
           const p=stats.progress[v.id],isActive=v.id===l.id,Icon=p?.cleared?CircleCheck:isActive?CirclePlay:p?.fails?CircleAlert:Circle
           return <div key={v.id} className="projCourseRow">
             <button type="button" className={cx('courseItem',isActive&&'selected')} onClick={()=>goLesson(v.id)} title={v.title}>

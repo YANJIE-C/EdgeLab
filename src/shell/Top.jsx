@@ -140,12 +140,18 @@ export function Stepper(){
 }
 
 function ContextPath({review}){
-  const {view,toggleCourses,openModal}=useNavigation()
+  const {view,toggleCourses,openModal,training}=useNavigation()
   const {data,lesson:l}=useCatalog()
   const {projects,active:proj,selectProject}=useProjects()
   const isBuiltin=isBuiltinProject(proj)
+  const compact=view==='learn'&&isBuiltin
   const projPicker=<div className="topProjGroup" data-testid="top-project-picker">
-    {projects.length>1?<select className="topProjSelect" aria-label="切换研究项目" value={proj.id} onChange={e=>selectProject(e.target.value)}>
+    {projects.length>1?<select className="topProjSelect" aria-label="切换研究项目" value={compact?'':proj.id} title={'切换项目 · '+proj.name}
+      onChange={async e=>{
+        const id=e.target.value
+        if(await training?.handlers.current.beforeLeave?.()!==false)selectProject(id)
+      }}>
+      {compact&&<option value="" disabled>项目</option>}
       {projects.map(p=><option key={p.id} value={p.id}>{p.name||'未命名项目'}</option>)}
     </select>:<button type="button" className="topProjBadge" title="管理研究项目与方向" onClick={()=>openModal('blueprint')}>
       <Compass size={13}/><span>{proj.name||'当前项目'}</span>
@@ -154,15 +160,17 @@ function ContextPath({review}){
   if(view!=='learn')return <div data-testid="lesson-location" className="contextPath"><strong>Edge<span>Lab</span></strong><ChevronRight size={13}/>{(!isBuiltin||projects.length>1)&&<>{projPicker}<ChevronRight size={13}/></>}<b>{views.find(v=>v[0]===view)[1]}</b></div>
   return <div data-testid="lesson-location" className="contextPath learnPath">
     <Btn className="railToggle" icon={PanelLeft} title="切换课程目录 (Ctrl+B)" onClick={toggleCourses}/>
-    {isBuiltin?<RoutePicker/>:projPicker}
+    {isBuiltin?<><RoutePicker/>{projects.length>1&&<div className="workbenchProject">{projPicker}</div>}</>:projPicker}
     {isBuiltin&&l.id!=='playground'&&<span className="pathUnit">第 {two((l.stage??l.unit)+1)} 章 · {data.units[l.unit]}</span>}
-    <b className="pathLesson" title={l.title}>{l.title}{review?' · 默写':''}</b>
+    {training?.active?<b className="pathLesson" data-testid="training-crumb">{training.day?'第 '+training.day.num+' 天 · '+training.day.title:'项目计划'}</b>
+      :<b className="pathLesson" title={l.title}>{l.title}{review?' · 默写':''}</b>}
     {isBuiltin&&<Stepper/>}
   </div>
 }
 
 export default function Top({syncState,conflict,flushCode,review}){
-  const {view,labTab,go,goLab,modal,openModal,tell,fileSync,fileState,theme,switchTheme,assist,toggleAssist}=useNavigation()
+  const {view,labTab,go,goLab,modal,openModal,tell,fileSync,fileState,theme,switchTheme,assist,toggleAssist,training}=useNavigation()
+  const course=view==='learn'&&training?.active
   const {journal}=useJournalState()
   const {rec,data}=useCatalog()
   const {isCustom}=useTypography()
@@ -204,10 +212,15 @@ export default function Top({syncState,conflict,flushCode,review}){
       <span>{data.system.teamPreview?'协作预览 · 搜索学习内容…':'搜索课程、语法、源码、论文…'}</span><kbd>Ctrl K</kbd>
     </Btn>
     <div data-testid="header-actions" className="topRight">
+      {course?<><Btn icon={CalendarCheck2} data-testid="training-today" aria-label="本日计划" title="本日计划与记录" onClick={()=>training.handlers.current.today?.()}><span>本日计划</span></Btn>
+        <Btn icon={Compass} data-testid="training-manage" aria-label="管理项目" title="管理项目与任务" onClick={()=>openModal('blueprint')}><span>管理项目</span></Btn>
+        <Btn icon={Sparkles} data-testid="training-mentor" aria-label="请导师追问" title="请导师追问（Ctrl+I）" onClick={()=>training.handlers.current.ask?.()}><span>导师</span></Btn>
+      </>:<>
       <Btn icon={CalendarCheck2} data-testid="today" className="todayBtn" title="今日训练" aria-label="今日训练" onClick={()=>openModal('today')}><span>今日训练</span></Btn>
       <Btn icon={Plus} data-testid="add-lesson" className="addLesson" title="给自己加一课" aria-label="加课" onClick={()=>openModal('workshop')}><span>加课</span></Btn>
       <button className={cx('save',state)} onClick={sync} aria-label={label} title={label+' · 点击保存或重试'}><Icon className={state==='saving'?'spin':''} size={15}/><span>{label}</span></button>
       {view==='learn'&&<Btn icon={Sparkles} size={15} className="toggleAssist" title="导师、语法与源码对照 (Ctrl+I)" aria-label="导师与语法速查" aria-description="同时提供 SENSORLAB 源码对照" aria-expanded={!!assist} onClick={toggleAssist}><span>导师 / 语法</span></Btn>}
+      </>}
       <Btn data-testid="mobile-settings" icon={Settings} className="mobileSettings" title="个性化设置" size={18} onClick={()=>openModal('settings')}/>
     </div>
   </header>

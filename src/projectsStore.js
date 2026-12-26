@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {trainingId,trainingSpec} from '../content/training-project.mjs'
 import {BLUEPRINT_KEY,DOMAIN_TEMPLATES,makeDefaultBlueprint,normalizeExperiment,normalizeInterviewCard,normalizeSourceDoc} from './blueprintData'
 
 export const PROJECTS_KEY='edge:projects:v2'
@@ -122,12 +123,52 @@ export function loadProjectsState(){
   return {projects:[first],activeId:first.id}
 }
 
+// Register the course once, only when the workbench is used. Preserve the
+// original project objects and selection, including fields added by other tools.
+export function registerTrainingProject(activate=false,restore=false){
+  try{
+    const raw=localStorage.getItem(PROJECTS_KEY)
+    const legacy=!raw&&localStorage.getItem(BLUEPRINT_KEY)
+    if(legacy&&!normalizeProject(JSON.parse(legacy)))return false
+    const source=raw?JSON.parse(raw):loadProjectsState()
+    if(!Array.isArray(source?.projects)||source.projects.some(p=>!p||typeof p.id!=='string'))return false
+    const found=source.projects.some(p=>p.id===trainingId)
+    if(source.trainingInstalled&&!found&&!restore)return true
+    if(source.trainingInstalled&&found&&(!activate||source.activeId===trainingId))return true
+    const projects=found?source.projects:[...source.projects,makeProject('custom',trainingSpec())]
+    const payload={...source,projects,activeId:activate?trainingId:source.activeId,trainingInstalled:true}
+    localStorage.setItem(PROJECTS_KEY,JSON.stringify(payload))
+    window.dispatchEvent(new CustomEvent(PROJECTS_EVENT,{detail:loadProjectsState()}))
+    return true
+  }catch{return false}
+}
+
+// Write only the chosen task onto the latest project list. Never restore
+// a task deleted in another window while the notebook was being saved.
+export function markTrainingTask(id,done){
+  const state=JSON.parse(localStorage.getItem(PROJECTS_KEY)||'null')
+  const project=state?.projects?.find(p=>p.id===trainingId)
+  const task=project?.plan?.find(d=>d.id===id)
+  if(!task)throw Error('这条任务已移除。笔记已另存到练习档案。')
+  if(Boolean(task.done)!==done){
+    task.done=done
+    project.updatedAt=Date.now()
+    localStorage.setItem(PROJECTS_KEY,JSON.stringify(state))
+    window.dispatchEvent(new CustomEvent(PROJECTS_EVENT,{detail:loadProjectsState()}))
+  }
+  return project.plan
+}
+
 export function saveProjectsState(state){
   const list=state.projects.map(normalizeProject).filter(Boolean)
   const safeList=list.length?list:[makeProject('edge-ai')]
   const activeId=safeList.some(p=>p.id===state.activeId)?state.activeId:safeList[0].id
   const payload={projects:safeList,activeId}
-  try{localStorage.setItem(PROJECTS_KEY,JSON.stringify(payload))}catch{/* ignore */}
+  try{
+    const prior=JSON.parse(localStorage.getItem(PROJECTS_KEY)||'null')
+    if(prior?.trainingInstalled||list.some(p=>p.id===trainingId))payload.trainingInstalled=true
+    localStorage.setItem(PROJECTS_KEY,JSON.stringify(payload))
+  }catch{/* An in-memory workspace remains usable when storage is unavailable. */}
   window.dispatchEvent(new CustomEvent(PROJECTS_EVENT,{detail:payload}))
   return payload
 }
@@ -149,6 +190,7 @@ export function useProjects(){
   const commit=next=>setState(saveProjectsState(next))
 
   const selectProject=id=>{
+    if(location.hash.startsWith('#learn/')&&id!==state.activeId)history.replaceState(null,'','#learn')
     if(state.projects.some(p=>p.id===id))commit({...state,activeId:id})
   }
   const createProject=(templateId='edge-ai',customName='',extra={})=>{

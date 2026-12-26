@@ -1,0 +1,37 @@
+.packCase,.packCase>button,.packAxis,.packAxis button,.packShape,.packMath>div,.packShape>div>div,.studySmall>.correct{display:flex;align-items:center;gap:8px}
+.packCase{margin-top:21px;flex-wrap:wrap;gap:12px}
+.packCase>button,.packAxis button{border-radius:8px;min-height:36px;font-weight:600;padding:6px 11px;background:var(--surface-base);color:var(--accent);border:1px solid var(--accent-line)}
+.packCase button:hover,.packAxis button:hover,.packAxis button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.packCase>span,.packMath small,.packShape span,.packImport{font-size:13px;color:var(--text-secondary)}
+.packCase>span{flex:1 1 155px}
+.studySmall>.correct{color:var(--success);font-size:14px}
+.studySmall>.correct svg{flex:none}
+.studyDecision:has(.packTrace) h2{margin-bottom:7px}
+.packTrace>p,.studyWrite .packTrace p{font-size:14px;line-height:1.65}
+.packMath{border:1px solid var(--sc-rule);border-radius:10px;padding:4px 13px;margin:12px 0 4px;background:var(--surface-rail)}
+.packMath>div{flex-wrap:wrap;gap:3px 14px;padding:6px 0}
+.packMath small{flex:0 0 64px}
+.packMath code{font-size:14px}
+.packMath>div:last-child{border-top:1px dashed var(--border-strong);color:var(--accent)}
+.studyDecision .packCreate,.studyWrite .packCreate{border:0;padding:9px 0}
+.packCreate>.packExample{display:block;padding:10px 12px;background:var(--surface-rail);font-size:13px;border-radius:7px;white-space:pre-wrap;margin-top:10px}
+.packCreate summary{color:var(--text-secondary)}
+.packAxis{margin:9px 0 12px;flex-wrap:wrap;gap:6px}
+.packAxis button{color:var(--text-secondary);font-size:13px;justify-content:center;flex:1 1 125px;gap:5px;border-color:var(--border-strong)}
+.packAxis button[aria-pressed=true]{border-color:var(--accent)}
+.packShape{gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.packShape span{flex:1 1 132px}
+.packShape b{display:block;color:var(--text-primary)}
+.packShape>div>div{gap:4px;margin:3px 0}
+.packShape code{border-radius:6px;font-size:16px;text-align:center;color:var(--text-primary);background:var(--surface-elevated);border:1px solid var(--sc-rule);width:36px;line-height:34px}
+.packShape code.flag{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
+.packImport{display:block;margin-top:6px}
+.studyWrite .scTask>code{display:block;margin-top:7px;color:var(--accent)}
+.studyMismatch>p{margin-bottom:8px}
+.studyMismatch>p code{display:inline;padding:2px 5px;white-space:nowrap}
+@container scaffold (max-width:470px){
+  .packShape code{width:30px;line-height:29px}
+  .packCase{gap:6px;margin-top:11px}
+  .packMath>div{gap:0 6px}
+  .packMath code{font-size:12px}
+}

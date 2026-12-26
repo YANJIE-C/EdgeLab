@@ -1,5 +1,6 @@
 import {useState} from 'react'
-import {ArrowRight,Radio,RadioTower} from 'lucide-react'
+import {ArrowRight} from 'lucide-react'
+import {PackReview} from './PackLab'
 import {cx} from '../../shared'
 
 export default function See({id}){
@@ -9,24 +10,9 @@ export default function See({id}){
   const chunk=Array.from({length:Math.ceil(5/k)},(_,i)=>Math.min(5-i*k,k))
   const weight=0.75**steps
   const samples=[1,1,1,1,slow]
+  if(id==='pack')return <PackReview/>
   return <div className="scDemo" data-testid="sc-demo">
-    {id==='pack'?<>
-      <strong>点击传感器，模拟断开或恢复</strong>
-      <div className="scInputs">{[[a,toggleA,3],[b,toggleB,8]].map(([visible,flip,value],i)=>{
-        const I=visible?RadioTower:Radio
-        return <button key={i} aria-pressed={visible} data-testid={'sc-sensor-'+i} type="button" onClick={()=>flip(!visible)}>
-          <I size={16}/><b>{i?'B':'A'} · {value}</b><span>{visible?'在线':'缺失'}</span></button>
-      })}</div>
-      <svg className="studyWire" aria-hidden="true" viewBox="0 0 400 46" preserveAspectRatio="none">
-        <path className={a?'':'cut'} d="M96 0 C96 23 47 20 47 46 M96 0 C96 23 254 19 254 46"/>
-        <path className={b?'':'cut'} d="M304 0 C304 28 146 13 146 46 M304 0 C304 23 353 20 353 46"/>
-      </svg>
-      <div className="scBits" aria-live="polite">
-        <div><span>{a?3:0}</span><span>{b?8:0}</span><small>可见值</small></div>
-        <div><span>{+a}</span><span>{+b}</span><small>标记</small></div>
-      </div>
-      {!a&&!b&&<p>两路都不可见。实际服务可拒答或等待新数据，模型分数不代表有可靠证据。</p>}
-    </>:id==='batches'?<>
+    {id==='batches'?<>
       <strong>5 条记录怎样分批？</strong>
       <label>每批最多 {k} 条<input type="range" min="1" max="4" value={k} onChange={e=>pick(+e.target.value)}/></label>
       <div className="scChunks">{chunk.map((n,i)=><div key={i}>{Array.from({length:n},(_,j)=><i key={j}/>)}</div>)}</div>

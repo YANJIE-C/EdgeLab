@@ -1,32 +1,40 @@
 import {useEffect,useRef,useState} from 'react'
-import {AlertCircle,ArrowLeft,ArrowRight,BookOpen,Check,CircleCheck,FileCode2,FilePlus2,HelpCircle,Lightbulb,MessageSquare,Play,RotateCcw,Save,Square,Terminal,Undo2} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BookOpen,CircleCheck,FileCode2,FilePlus2,HelpCircle,Lightbulb,MessageSquare,Play,RotateCcw,Save,Square,Undo2} from 'lucide-react'
 import {Btn,Busy,CopyButton,cx} from '../../shared'
 import {useCatalog,useNavigation,useJournalState,usePracticeState} from '../../contexts'
 import Editor from '../../Editor'
 import {units} from '../../../content/scaffold.mjs'
-import {checks} from '../../../content/scaffold-checks.mjs'
+import {checks,transferClue} from '../../../content/scaffold-checks.mjs'
+import {Sensors,TensorTrace,originalPair} from './PackLab'
 import {useScaffold} from './useScaffold'
 import Path from './Path'
 import See from './See'
 import Project from './Project'
+import Feedback from './Feedback'
 import Navigation from './Navigation'
 import StudyHeader from './StudyHeader'
 import {useStudyStep} from './useStudyStep'
 import {askTutor} from './askTutor'
 import CppSession from './CppSession'
 import '../../styles/scaffold.css'
+import '../../styles/pack.css'
+import '../../styles/edge-plan.css'
 
 function Preview({state,step}){
   const {unit:u,row,action,busy}=state
   const q=checks[u.id]
   const [pick,set]=useState(row.quiz?q.correct:null)
+  const [pair,setPair]=useState(originalPair)
+  const sensor=u.id==='pack',trace=sensor&&row.quiz
   return <div className="studyPair" data-testid="study-preview">
     <section className="studyScene">
       <div className="studySmall">手动试一试</div>
-      <p>{q.action}</p><See id={u.id}/>
+      <p>{q.action}</p>{sensor?<Sensors pair={pair} setPair={setPair}/>:<See id={u.id}/>}
       <details className="scWords"><summary><HelpCircle size={15}/>这一步解决什么问题？</summary><p>{u.why}</p></details>
     </section>
     <section className="studyDecision">
+      {trace?<><div className="studySmall" data-testid="study-reason"><span className="correct"><CircleCheck size={15}/> {q.reason}</span></div>
+        <h2>怎样把两张表交给模型？</h2><TensorTrace pair={pair}/></>:<>
       <div className="studySmall">先判断，再动手</div>
       <h2>{q.question}</h2>
       {q.choices.map((text,i)=><button key={text} type="button" data-testid={'study-pick-'+i} aria-pressed={pick===i}
@@ -36,7 +44,7 @@ function Preview({state,step}){
       </button>)}
       <div aria-live="polite" data-testid="study-reason">
         {pick!==null&&<p className={cx('studyWhy',row.quiz?'correct':'retry')}>{row.quiz?q.reason:q.clue}</p>}
-      </div>
+      </div></>}
       <div className="studyBottom">
         <Btn icon={ArrowRight} data-testid="study-write" disabled={!!busy} look={row.quiz?'primary':''} onClick={()=>step('write')}>
           {row.quiz?'动手写代码':'我会了，直接写代码'}</Btn>
@@ -45,17 +53,17 @@ function Preview({state,step}){
   </div>
 }
 
-function Recall({state,step,open}){
+function Recall({state,step,open,finish}){
   const {unit:u,row,busy,action,index,choose,desk}=state
   const q=checks[u.id]
-  const [answer,type]=useState(''),[tried,set]=useState(false),[reveal,see]=useState(false)
+  const [answer,type]=useState(''),[tried,set]=useState(''),[reveal,see]=useState(false)
   const left=desk.units.findIndex(r=>!r.passed)
   const nextIndex=index<units.length-1?index+1:left
   const submit=async e=>{
     e.preventDefault()
     if(busy||!answer.trim()||row.transfer)return
     const ok=await action('transfer',answer)
-    if(ok!==undefined)set(true)
+    if(ok!==undefined)set(answer)
   }
   return <div className="studyPair" data-testid="study-recall">
     <section className="studyScene">
@@ -70,50 +78,20 @@ function Recall({state,step,open}){
       {row.transfer?<div role="status" data-testid="study-proof"><p className="studyWhy correct">{q.learn}</p></div>:
         <form onSubmit={submit}>
           <label>{q.input}<input autoComplete="off" value={answer} onChange={e=>type(e.target.value)} maxLength={80} data-testid="study-input"/></label>
-          {tried&&<div role="status"><p className="studyWhy retry">{q.hint}</p>
+          {tried===answer&&tried&&<div role="status"><p className="studyWhy retry" data-testid="study-clue">{transferClue(u.id,tried)}</p>
             {!reveal&&<Btn icon={Lightbulb} data-testid="study-explain" onClick={()=>see(true)}>看推导</Btn>}
             {reveal&&<p>{q.learn}</p>}
           </div>}
           <div className="studyBottom"><Btn type="submit" look="primary" busy={busy==='transfer'} disabled={!answer.trim()} data-testid="study-check">核对答案</Btn>
             <Btn onClick={()=>step('write')} icon={ArrowLeft}>返回代码</Btn></div>
         </form>}
-      {row.transfer&&<div className="studyBottom"><Btn icon={ArrowRight} look="primary" data-testid="study-continue"
-        onClick={()=>nextIndex<0?open('project'):choose(nextIndex)}>
-        {nextIndex<0?'运行整个工程':'下一节 · '+units[nextIndex].title}</Btn></div>}
+      {row.transfer&&<div className="studyBottom">
+        <Btn icon={ArrowRight} look="primary" data-testid="study-continue"
+          onClick={()=>finish?finish():nextIndex<0?open('project'):choose(nextIndex)}>
+          {finish?'记录今天的结果':nextIndex<0?'运行整个工程':'下一节 · '+units[nextIndex].title}</Btn></div>}
     </section>
   </div>
 }
-function Compare({result:r,unit}){
-  if(!r.expected)return null
-  if(unit.id==='pack'&&r.expected.length===4&&r.actual?.length===4){
-    return <div className="studyMismatch" data-testid="study-mismatch">
-      <div><span>位置</span>{['A 值','B 值','A 标记','B 标记'].map(k=><span key={k}>{k}</span>)}</div>
-      {[['实际',r.actual],['预期',r.expected]].map(([key,row])=>
-        <div key={key}><span>{key}</span>{row.map((n,i)=>
-          <code key={i} className={r.expected[i]!==r.actual[i]?'mismatch':''}>{n}</code>)}</div>)}
-    </div>
-  }
-  return <div className="scDiff">{r.actual&&<span>实际 <code>{JSON.stringify(r.actual)}</code></span>}<span>预期 <code>{JSON.stringify(r.expected)}</code></span></div>
-}
-function Feedback({state,next,gotoLine,anchor}){
-  const {result:r,desk,row,busy}=state
-  const passed=r?.ok||(!r&&row.passed)
-  return <section className={cx('scConsole',passed&&'good',r&&!r.ok&&'miss')} aria-live="polite" ref={anchor} data-testid="sc-feedback" tabIndex={-1}>
-    <div className="scConsoleHead">
-      {passed?<CircleCheck size={16}/>:r?<AlertCircle size={16}/>:<Terminal size={16}/>}
-      <b>{busy==='check'?'正在本机检查…':passed?'测试通过':r?r.environment?'检查运行环境':'再试一次':'测试结果'}</b>
-      {r?.line&&<button data-testid="sc-goto" type="button" onClick={()=>gotoLine(r.line,r.column)}>定位第 {r.line} 行</button>}
-      {passed&&<Btn look="primary" size={14} icon={ArrowRight} onClick={next} data-testid="sc-next">
-        换个例子试试</Btn>}
-    </div>
-    {busy==='check'?<p>首次运行要加载本机环境。接着练会复用它，空闲 90 秒后释放。可以随时停止。</p>
-      :r?<><p>{r.message}{r.raw&&<code> · {r.raw}</code>}</p>
-        <Compare result={r} unit={state.unit}/>
-        {r.checks?.length>0&&<ul>{r.checks.map(v=><li key={v}><Check size={13}/>{v}</li>)}</ul>}</>
-      :<p>{passed?'已保存这版实现的通过记录。改动后请重新检查。':desk.available?'按 Ctrl + Enter 运行。使用本机 CPU，在练习区只执行本节允许的操作。':'可以先写代码、保存或查看提示。运行测试需要 Python 环境。'}</p>}
-  </section>
-}
-
 function Write({state,step}){
   const {unit:u,row,desk,busy,edit,action,saving,result,solution,hideSolution,flush,conflict}=state
   const {ask}=useNavigation()
@@ -122,6 +100,8 @@ function Write({state,step}){
   const blocked=Boolean(conflict||busy)
   const next=()=>step('recall')
   const diagnose=result&&!result.ok&&result.line
+  const signature=u.starter.split('\n')[0]
+  const hasSignature=row.code.split('\n')[0].replace(/\s/g,'')===signature.replace(/\s/g,'')
   const markers=diagnose?[{line:Math.min(result.line,row.code.split('\n').length),column:result.column||1,message:result.message,severity:'error'}]:[]
   const gotoLine=(n,c=1)=>{
     editor.current?.setPosition({lineNumber:n,column:c})
@@ -158,18 +138,19 @@ function Write({state,step}){
       <details className="scWords" open><summary><HelpCircle size={15}/>看懂这几行语法</summary>
         {u.terms.map(([word,detail])=><div key={word}><code>{word}</code><p>{detail}</p></div>)}
       </details>
-      <details className="scWords"><summary>回看图解</summary><See id={u.id}/></details>
+      <details className="scWords"><summary>{u.id==='pack'?'用图解对照张量和拼接方向':'回看图解'}</summary><See id={u.id}/></details>
       <details className="scWords"><summary>为什么这样写？</summary><p>{u.why}</p><p>{u.boundary}</p></details>
     </div>
     <div className="scLab">
       <div className="scTask"><p>{!row.code.trim()?'从函数头开始，下一行缩进四个空格。':u.id==='pack'&&row.code!==u.starter?'把失联那一路的数值变为零，保留在线读数。再把两个标记拼在每一行的末尾。':u.task}</p>
-        {!row.code.trim()&&<code data-testid="study-signature">{u.starter.split('\n')[0]}</code>}</div>
+        {!hasSignature&&<code data-testid="study-signature">{signature}</code>}
+        {u.id==='pack'&&<small className="packImport">本页已导入 torch，直接写函数。单独建文件时先写 <code>import torch</code>。</small>}</div>
       <div className="scEditor">
         <div className="scToolbar"><FileCode2 size={15}/><b>{u.file}</b><span>Python</span><span className="push"/>
           <button type="button" title="立即保存草稿" onClick={()=>{flush()}} disabled={blocked} data-testid="sc-save"><Save size={13}/>{saving}</button>
         </div>
         <div className="scMonaco" data-testid="sc-editor" style={{'--lines':Math.max(6,u.starter.split('\n').length)}}>
-          <Editor handle={editor} filename={u.file} language="python" wrap={true} font={15} value={row.code}
+          <Editor handle={editor} filename={'guided/'+u.file} language="python" wrap={true} font={15} value={row.code}
             markers={markers} ariaLabel="脚手架 Python 编辑器" onChange={changeCode}
             save={()=>{flush()}} run={()=>{if(desk.available)action('check')}}/>
         </div>
@@ -202,10 +183,10 @@ function Write({state,step}){
 }
 
 
-function Session({state,open}){
+export function Session({state,open,finish}){
   const {unit:u,row,index,busy,conflict}=state
   const start=row.passed?'recall':row.quiz||row.attempts||row.hint||row.code!==u.starter?'write':'see'
-  const [phase,set]=useStudyStep(u.id,start,row.passed)
+  const [phase,set]=useStudyStep(state.project?state.project+'-'+u.id:u.id,start,row.passed)
   const step=next=>{
     if(busy||conflict)return
     if(next!=='write')state.flush()
@@ -216,7 +197,7 @@ function Session({state,open}){
     <StudyHeader course="PyTorch · 双传感器分类器" total={units.length} minutes={u.minutes} index={index}
       title={screen==='see'?u.question:screen==='write'?u.title:'换个条件，还能做对吗？'} screen={screen}
       locked={busy||conflict} step={step} seen={row.quiz} passed={row.passed} applied={row.transfer}/>
-    {screen==='see'?<Preview state={state} step={step}/>:screen==='write'?<Write state={state} step={step}/>:<Recall state={state} step={step} open={open}/>}
+    {screen==='see'?<Preview state={state} step={step}/>:screen==='write'?<Write state={state} step={step}/>:<Recall state={state} step={step} open={open} finish={finish}/>}
   </article>
 }
 

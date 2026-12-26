@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs'
 import {join, dirname} from 'node:path'
 import {spawnSync} from 'node:child_process'
+import {packCases} from '../content/pack-port.mjs'
 import {root, childEnv, python} from '../core/paths.mjs'
 import {FRAMEWORK_SCAFFOLDS as templates,OPTIMIZATION_LADDER as ladder} from '../src/heteroEngine.js'
 
@@ -56,6 +57,7 @@ if(existsSync(bash)){
   }
 }
 if(cpu){
+  console.log(py([join(root,'tests','run_probe.py'),JSON.stringify(packCases)]).trim().split('\n').at(-1))
   // These are this repo's static teaching templates. Never run submitted sources.
   const sizes=[['--M','16','--K','32','--runs','8'],['--B','1','--T','2','--D','8'],[],[]]
   const runs=ladder.map((row,i)=>[row.filename,...sizes[i]])

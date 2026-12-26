@@ -11,6 +11,8 @@ import {joinTracks,linkedId,placement,firstLesson,recommendation} from './tracks
 import {usePractice} from './usePractice'
 import {useJournal} from './useJournal'
 import Workbench from './Workbench'
+import {useTraining} from './features/workbench/useTraining'
+import {registerTrainingProject} from './projectsStore'
 import Dialogs from './Dialogs'
 import Source from './Source'
 import Lab from './Lab'
@@ -69,6 +71,7 @@ const Workspace=memo(function Workspace({scopes,id,Page}){
 
 function Application({initial}){
   const [initRoute]=useState(parseHashRoute)
+  const training=useTraining(initial.spaceId,linkedId(initial))
   const [data,setData]=useState(initial),[stats,onStats]=useState({progress:initial.progress,log:initial.log})
   const [saved,setSaved]=useState(initial.saved)
   const [view,setView]=useState(initRoute.view),[modal,openModal]=useState(null)
@@ -117,7 +120,7 @@ function Application({initial}){
     const patch=placement(data,journal.settings,id)
     if(patch)changeSettings(patch)
   }
-  const work=usePractice({onStats,tell,openModal,remember,first,journal,spaceId:initial.spaceId,defer:focused})
+  const work=usePractice({onStats,tell,openModal,remember,first,journal,spaceId:initial.spaceId,defer:focused||Boolean(training?.active)})
   const lesson=data.lessons.find(v=>v.id===(work.doc?.id||first))||data.free
   const track=(lesson.cpp||(lesson===data.free&&settings.route==='cpp'))?data.cpp:data.edge
   const toggleCourses=()=>{
@@ -127,6 +130,7 @@ function Application({initial}){
   const rec=useMemo(()=>recommendation(data,track,lesson,stats.progress),[data,track,lesson,stats.progress])
   const go=k=>{
     if(!views.some(v=>v[0]===k))return
+    if(k==='learn'&&!registerTrainingProject())tell('项目列表暂时无法更新。原有记录已保留，请检查浏览器存储。','warn')
     if(k!==view)work.flush()
     if(focused&&k!=='lab'){
       // Do not start an invisible experiment bench when exiting the guided lesson.
@@ -143,6 +147,7 @@ function Application({initial}){
     if(modal!=='conflict')openModal(null)
     if(review)focusPart(null)
     if((id!==lesson.id||review)&&!await work.load(id,review?'review':'lesson'))return
+    if(training)training.regular(true)
     if(part)work.setExpanded(false)
     if(id!==lesson.id||part||review)setAssist(null)
     focusPart(part?{id,part}:null)
@@ -173,11 +178,11 @@ function Application({initial}){
     [data,track,stats,onStats,lesson,rec,placementQuiz,reloadCatalog])
   const journalState=useMemo(()=>({journal,notes,saveNote,pages,rememberPage,saved,pin:pinPaper,settings,changeSettings}),
     [settings,notes,pages,saved,pinPaper,journal.input,journal.meta,journal.tags,journal.status,journal.problem])
-  const navigation=useMemo(()=>({...actions,theme,assist,setAssist,focusLesson,fileRequest,setFileState,fileState,fileSync,
+  const navigation=useMemo(()=>({...actions,training,theme,assist,setAssist,focusLesson,fileRequest,setFileState,fileState,fileSync,
     labTab,setLabTab,labNote,paperRequest,interviewRequest,sourceRange,showRange,view,modal,openModal,material,setMaterial,target}),
-    [actions,theme,assist,focusLesson,fileRequest,fileState,labTab,labNote,paperRequest,interviewRequest,sourceRange,view,modal,material,target])
+    [actions,training,theme,assist,focusLesson,fileRequest,fileState,labTab,labNote,paperRequest,interviewRequest,sourceRange,view,modal,material,target])
   const scopes={catalog,journal:journalState,navigation,practice:{work}}
-  const live=useLatest({data,view,modal,assist,work,openModal,...actions})
+  const live=useLatest({data,view,training,modal,assist,work,openModal,...actions})
   useEffect(()=>{
     const key=e=>{
       const {modal,work,view,openModal}=live.current
@@ -193,13 +198,17 @@ function Application({initial}){
       }
       if(view==='learn'&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&/^[bi]$/i.test(e.key)){
         e.preventDefault();e.stopPropagation()
-        if(!e.repeat)(e.key.toLowerCase()==='b'?live.current.toggleCourses:live.current.toggleAssist)()
+        if(!e.repeat){
+          if(e.key.toLowerCase()==='b')live.current.toggleCourses()
+          else if(live.current.training?.active)live.current.training.handlers.current.ask?.()
+          else live.current.toggleAssist()
+        }
         return
       }
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();e.stopPropagation();openModal('search');return}
       if(e.key==='F1'){e.preventDefault();openModal('help')}
       if(e.altKey&&/^[1-6]$/.test(e.key)){e.preventDefault();live.current.go(views[+e.key-1][0])}
-      if(view==='learn'&&!e.target.closest('textarea,input,.monaco-editor,select,.mentor,.inlineSandbox')){
+      if(view==='learn'&&!live.current.training?.active&&!e.target.closest('textarea,input,.monaco-editor,select,.mentor,.inlineSandbox')){
         if(e.ctrlKey&&e.key==='Enter'){e.preventDefault();work.run()}
         if(e.ctrlKey&&e.key.toLowerCase()==='s'){e.preventDefault();work.flush(true)}
       }
@@ -207,6 +216,10 @@ function Application({initial}){
     const linked=()=>{
       const id=linkedId(live.current.data)
       if(id){live.current.goLesson(id);return}
+      if(location.hash==='#learn/edge30'){
+        registerTrainingProject(true)
+        live.current.training?.regular(false)
+      }
       if(!location.hash||location.hash==='#'){live.current.goLab('scaffold');return}
       if(location.hash){
         const route=parseHashRoute()
@@ -219,9 +232,9 @@ function Application({initial}){
     return()=>{window.removeEventListener('keydown',key,true);window.removeEventListener('hashchange',linked)}
   },[])
   useEffect(()=>{
-    const titleText=view==='learn'?lesson.title:view==='lab'&&labTab==='bench'?'多项目实验台':view==='lab'&&labTab==='scaffold'?'分步学习':view==='lab'&&labTab==='mastery'?'异构加速营':views.find(v=>v[0]===view)[1]
+    const titleText=view==='learn'?(training?.active?training.project.name:lesson.title):view==='lab'&&labTab==='bench'?'多项目实验台':view==='lab'&&labTab==='scaffold'?'分步学习':view==='lab'&&labTab==='mastery'?'异构加速营':views.find(v=>v[0]===view)[1]
     document.title=titleText+' · EdgeLab'+(data.system.teamPreview?' · 协作预览':'')
-  },[view,labTab,lesson,data.system.teamPreview])
+  },[view,labTab,lesson,data.system.teamPreview,training])
   const visited=useRef(new Set([initRoute.view]))
   visited.current.add(view)
   return <LabProviders scopes={scopes}>
@@ -243,7 +256,10 @@ function Application({initial}){
 const root=createRoot(document.getElementById('root'))
 async function start(){
   applyTypography(loadTypography())
-  try{const d=joinTracks(await api('init'));root.render(<Boundary><Application initial={d}/></Boundary>)}
+  try{
+    const d=joinTracks(await api('init'))
+    if(parseHashRoute().view==='learn')registerTrainingProject(location.hash==='#learn/edge30')
+    root.render(<Boundary><Application initial={d}/></Boundary>)}
   catch(e){root.render(<Empty title="暂时无法连接实训台" action={<Btn look="primary" onClick={()=>location.reload()}>重新连接</Btn>}>{e.message}</Empty>)}
 }
 start()

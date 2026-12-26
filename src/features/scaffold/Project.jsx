@@ -3,7 +3,7 @@ import {ArrowRight,CheckCircle2,Download,FileCode2,Play,Square} from 'lucide-rea
 import {Btn,saveDownload} from '../../shared'
 import {units} from '../../../content/scaffold.mjs'
 
-function Summary({report:r}){
+function Summary({report:r,training}){
   const high=Math.max(...r.train_loss,0.01)
   return <div className="scSummary" data-testid="sc-report">
     <div className="scBanner"><CheckCircle2 size={18}/><strong>八个函数已连通</strong><span className="push"/>
@@ -29,6 +29,17 @@ function Summary({report:r}){
         {['mean_ms','p50_ms','p95_ms'].map(k=><td key={k}>{Number(r.timings[key][k]).toFixed(5)}</td>)}</tr>)}</tbody>
     </table>
     <p>预热 20 次，正式 200 次。仅包含输入就绪后的同步 CPU 调用和 Python 接口开销。换成板子、网络链路或其他负载需要重新测。后端版本为 torch {r.torch} 和 onnxruntime {r.ort}。</p>
+    {training&&r.probe&&<details className="scWords" data-testid="probe-summary"><summary>第 22 天 · 加上预处理，还要花多久？</summary>
+      <p>这里单独做一组 CPU 对照。72 条合成输入经特征和分数核验，分类翻转 {r.probe.class_flips} 次。每条路径预热 20 次，轮换顺序各测 432 次。</p>
+      <table><caption>同一 ONNX Runtime 会话 · 毫秒</caption>
+        <thead><tr><th>计时范围</th><th>P50</th><th>P95</th></tr></thead>
+        <tbody>{[['prepared','已有特征'],['fresh','新建再填入'],['reuse','复用再填入']].map(([key,title])=>
+          <tr key={key}><th>{title}</th>{['p50_ms','p95_ms'].map(k=>
+            <td key={k}>{Number(r.probe.timings[key][k]).toFixed(5)}</td>)}</tr>)}</tbody>
+      </table>
+      <p>后两行从读数开始，到推理返回结束。同步 CPU 调用包含 Python 接口，不含加载、磁盘或网络。前一张表反复用同一条输入，不能跨表换算加速比。</p>
+      <p>下载工程后用 edge_probe.py 留存原始样本，再重复两轮。复用只适用于这段串行处理，并发时要为不同请求隔离写入区。</p>
+    </details>}
   </div>
 }
 export default function Project({state,open}){
@@ -51,7 +62,7 @@ export default function Project({state,open}){
         {busy==='project'?<Btn icon={Square} onClick={cancel}>停止</Btn>:<Btn look="outline" icon={Download} data-testid="sc-download-own" busy={busy==='archive'} disabled={left>=0||!desk.canDownload||!!busy} onClick={()=>action('archive')}>下载我的工程</Btn>}
       </div>
       {left>=0&&<p>八节通过后解锁个人工程包。你可以提前下载下方参考工程，独立练习。</p>}
-      {report&&<Summary report={report}/>}
+      {report&&<Summary report={report} training={!!state.project}/>}
     </section>
     <aside>
       <h3>运行环境</h3>

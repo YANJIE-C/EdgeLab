@@ -1,13 +1,14 @@
 import {existsSync, readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {capture} from './child.mjs'
+import {checkPort} from './pack-port.mjs'
 import {checkLesson,closeChecks} from './torch-session.mjs'
 import {home, root, python, childEnv} from './paths.mjs'
 import {atomic, read} from './store.mjs'
 import {units} from '../content/scaffold.mjs'
 import {checks,matchAnswer} from '../content/scaffold-checks.mjs'
 
-const file=join(home,'scaffold-v1.json')
+import {trainingId} from '../content/training-project.mjs'
 const kit=join(root,'examples','edge_starter')
 const worker=join(root,'tools','torch_lesson.py')
 const byId=new Map(units.map(u=>[u.id,u]))
@@ -20,8 +21,8 @@ function runtime(){
   const disabled=process.env.EDGELAB_TEAM_PREVIEW==='1'||process.env.EDGELAB_NO_RUNNER==='1'
   return {path,disabled,available:!disabled&&existsSync(path)}
 }
-function load(){
-  if(!existsSync(file))return {}
+function load(file){
+  if(!existsSync(file))return {file,units:{},days:[],rewrite:null,port:null}
   try{
     const doc=JSON.parse(read(file))
     if(doc?.format!==1||!Array.isArray(doc.units))throw Error()
@@ -31,16 +32,33 @@ function load(){
         !Number.isInteger(r.hint)||r.hint<0||r.hint>3||!Number.isSafeInteger(r.attempts))throw Error()
       entries[r.id]=r
     }
-    return entries
+    // The project has a dedicated file. Old single-course profiles predate notes.
+    const {days=[],rewrite=null,port=null}=doc
+    if(!Array.isArray(days)||days.length>70||new Set(days.map(item=>item.day)).size!==days.length||
+      days.some(item=>!validNote(item)||!Number.isSafeInteger(item.rev)))throw Error()
+    for(const attempt of [rewrite,port]){
+      if(attempt!==null&&(!Number.isSafeInteger(attempt.rev)||typeof attempt.passed!=='boolean'||
+        typeof attempt.code!=='string'||attempt.code.length>4000))throw Error()
+    }
+    return {file,units:entries,days,rewrite,port}
   }catch{throw Error('脚手架草稿读取失败，原文件仍保留。请检查学习备份。')}
 }
+function validNote({day,note,done}){
+  return ((Number.isInteger(day)&&day>=1&&day<=30)||(typeof day==='string'&&/^custom:[\w-]{1,60}$/.test(day)))&&typeof note==='string'&&note.length<=1600&&
+    typeof done==='boolean'&&(!done||Boolean(note.trim()))
+}
+function persist({file,units,days,rewrite,port}){
+  const data={format:1,units:Object.values(units)}
+  if(file===join(home,'training-edge30-v1.json'))Object.assign(data,{days,rewrite,port})
+  atomic(file,JSON.stringify(data,null,1),true)
+}
 function save(state,record){
-  state[record.id]=record
-  atomic(file,JSON.stringify({format:1,units:Object.values(state)},null,1),true)
+  state.units[record.id]=record
+  persist(state)
   return record
 }
 function started(state,unit){
-  return state[unit.id]||{id:unit.id,code:unit.starter,rev:0,hint:0,attempts:0,passed:false,revealed:false,quiz:false,transfer:false}
+  return state.units[unit.id]||{id:unit.id,code:unit.starter,rev:0,hint:0,attempts:0,passed:false,revealed:false,quiz:false,transfer:false}
 }
 function conflict(record){
   return {conflict:true,record,message:'另一个窗口已更新本节。先复制当前草稿，再载入最新版本。'}
@@ -74,19 +92,49 @@ async function run(input,signal){
 }
 
 export async function scaffold(p,signal){
-  const state=load()
+  if(p.project!=null&&p.project!==trainingId)throw Error('未知实训项目。')
+  const file=join(home,p.project===trainingId?'training-edge30-v1.json':'scaffold-v1.json')
+  const state=load(file)
   const {available,disabled}=runtime()
   if(p.op==='open'){
     return {available,disabled,canDownload:!disabled&&Boolean(available||python),
-      units:units.map(u=>started(state,u)),readme:readKit('README.md')}
+      units:units.map(u=>started(state,u)),readme:readKit('README.md'),days:state.days,rewrite:state.rewrite,port:state.port}
+  }
+  if(['note','rewrite','port'].includes(p.op)&&p.project!==trainingId)throw Error('请先在实训台选择对应项目。')
+  if(p.op==='note'){
+    const draft=p.answer
+    if(!draft||!validNote(draft))throw Error('请选择第 1 到 30 天，记录最多 1600 字。完成前先写一句自己的验证结果。')
+    const {day,note,done,rev}=draft
+    const previous=state.days.find(item=>item.day===day)
+    if(!previous&&state.days.length>=70)throw Error('项目实战记录已满，请先导出备份。')
+    if((previous?.rev??0)!==rev)return {stale:true,days:state.days}
+    const item={day,note,done,rev:rev+1}
+    state.days=state.days.filter(d=>d.day!==day).concat(item)
+    persist(state)
+    return {ok:true,days:state.days}
+  }
+  if(p.op==='rewrite'||p.op==='port'){
+    const key=p.op
+    if(disabled)throw Error('当前环境已关闭专项测试。')
+    const {code,rev}=p.answer||{}
+    if(typeof code!=='string'||code.length>4000)throw Error('请写一个不超过 4000 字符的 pack 函数。')
+    if((state[key]?.rev??0)!==rev)return {stale:true,[key]:state[key]}
+    const result=key==='port'?await checkPort(code):await run({op:'check',unit:'pack',code,rewrite:true},signal)
+    const fresh=load(file)
+    if((fresh[key]?.rev??0)!==rev)return {stale:true,[key]:fresh[key]}
+    if(!result.environment&&!signal?.aborted){
+      fresh[key]={code,rev:rev+1,passed:result.ok}
+      persist(fresh)
+    }
+    return {ok:result.ok,[key]:fresh[key],result}
   }
   if(p.op==='sample')return run({op:'archive'},signal)
   if(p.op==='project'||p.op==='archive'){
     const all=units.map(u=>started(state,u))
     if(all.some(r=>!r.passed||p.revs?.[r.id]!==r.rev))throw Error('先通过八节测试。其他窗口改过练习时，请刷新后再试。')
     const result=await run({op:p.op,sources:Object.fromEntries(all.map(r=>[r.id,r.code]))},signal)
-    const fresh=load()
-    if(all.some(r=>fresh[r.id]?.rev!==r.rev))throw Error('运行期间有代码变动，请用最新草稿再验证一次。')
+    const fresh=load(file)
+    if(all.some(r=>fresh.units[r.id]?.rev!==r.rev))throw Error('运行期间有代码变动，请用最新草稿再验证一次。')
     return result
   }
   const unit=byId.get(p.id)
@@ -115,7 +163,7 @@ export async function scaffold(p,signal){
   }
   if(p.op==='check'){
     const result=await run({op:'check',unit:p.id,code:record.code},signal)
-    const latest=load(),current=started(latest,unit)
+    const latest=load(file),current=started(latest,unit)
     if(current.rev!==record.rev)return conflict(current)
     if(result.environment)return {record,result}
     return {record:save(latest,{...record,rev:record.rev+1,attempts:record.attempts+1,passed:result.ok,transfer:Boolean(result.ok&&record.transfer)}),result}

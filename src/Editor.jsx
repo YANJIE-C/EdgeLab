@@ -58,8 +58,7 @@ export default function Editor(props){
       model,theme:applyPalette(),fontFamily:codeStack||getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim(),
       fontWeight:String(typo.codeWeight||400),
       fontSize:font,lineHeight:Math.round(font*1.74),fontLigatures:false,tabSize:4,insertSpaces:true,
-      // Disposing Monaco 0.52 while its 50 ms word scan is pending can reject an orphaned promise.
-      // Keep selected-text highlighting and skip this background scan for fast-changing files.
+      // Keep selected-text highlighting, skipping automatic scans in the file and bench editors.
       occurrencesHighlight:(filename.startsWith('library/')||filename.startsWith('bench/'))?'off':'singleFile',selectionHighlight:true,
       automaticLayout:true,readOnly,domReadOnly:readOnly,scrollBeyondLastLine:false,scrollBeyondLastColumn:4,
       minimap:{enabled:false},lineNumbersMinChars:readOnly?4:3,glyphMargin:false,lineDecorationsWidth:14,

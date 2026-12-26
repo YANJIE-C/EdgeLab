@@ -12,7 +12,8 @@ import {
   buildBlueprintContext,buildBlueprintMarkdown,makeDefaultBlueprint,
   normalizeExperiment,normalizeInterviewCard,normalizeSourceDoc,parseBlueprintReply
 } from './blueprintData'
-import {useProjects} from './projectsStore'
+import {registerTrainingProject,useProjects} from './projectsStore'
+import {restoreTrainingTasks,trainingId,trainingName} from '../content/training-project.mjs'
 
 function reorder(list,idx,delta){
   const to=idx+delta
@@ -24,12 +25,15 @@ function reorder(list,idx,delta){
 }
 
 export default function DomainBlueprint({close}){
-  const {go,goLab,goLesson,tell}=useNavigation()
+  const {view,go,goLab,goLesson,tell}=useNavigation()
   const {data,refresh}=useCatalog()
   const {projects,active:bp,selectProject,createProject,updateActive,deleteProject}=useProjects()
 
+  const training=bp.id===trainingId
+  const restored=useMemo(()=>training?restoreTrainingTasks(bp.plan):[],[training,bp.plan])
+  const missing=restored.length-bp.plan.length
   const [tab,setTab]=useState('setup') // mobile: setup | mentor
-  const [modTab,setModTab]=useState('profile') // profile | experiments | plan | sources | interviews | lessons
+  const [modTab,setModTab]=useState(training?'plan':'profile') // profile | experiments | plan | sources | interviews | lessons
   const [showRules,setShowRules]=useState(false)
 
   // Project create form
@@ -89,6 +93,18 @@ export default function DomainBlueprint({close}){
   const lessonIds=bp.lessonIds||[]
   const q=searchQ.trim().toLowerCase()
 
+  const restoreProject=()=>{
+    if(!registerTrainingProject(true,true))return tell('无法添加项目，请检查浏览器存储。','warn')
+    setModTab('plan');setSearchQ('');setPreset(null);setAppliedInfo(null)
+    tell('已重新添加默认日程。本机保存的练习记录仍可查看。')
+  }
+  const restoreDays=()=>{
+    if(restored.length>40)return tell('项目最多放 40 条任务。请先腾出 '+(restored.length-40)+' 个位置。','warn')
+    patch({plan:restored})
+    setSearchQ('')
+    tell('已补回 '+missing+' 个练习。已有任务和勾选已保留。')
+  }
+
   const applyTemplate=id=>{
     const base=makeDefaultBlueprint(id)
     updateActive({
@@ -116,7 +132,7 @@ export default function DomainBlueprint({close}){
   const moveTask=(idx,d)=>patch({plan:reorder(bp.plan,idx,d)})
   const addTask=e=>{
     e.preventDefault()
-    if(!newTitle.trim())return
+    if(!newTitle.trim()||bp.plan.length>=40)return
     patch({plan:[...bp.plan,{id:'m_'+Date.now(),phase:newPhase.trim()||'自定义',title:newTitle.trim(),deliverable:newDeliv.trim(),done:false}]})
     setNewTitle('');setNewDeliv('')
   }
@@ -373,7 +389,7 @@ export default function DomainBlueprint({close}){
   </>}>
     {/* Clear 4-Step Workflow Order + Collapsible Generation Rules */}
     <div className="bpGuideBar" data-testid="bp-guide-bar">
-      <div className="bpSteps">
+      {training?<span>调序后笔记会跟着任务移动。修改每日时长请打开「方向画像」。勾选表示自评完成。</span>:<div className="bpSteps">
         <span className="bpStep"><i>1</i>选 / 建项目</span>
         <em>→</em>
         <span className="bpStep"><i>2</i>右侧 AI 生成全套四件套</span>
@@ -381,7 +397,7 @@ export default function DomainBlueprint({close}){
         <span className="bpStep"><i>3</i>中间 6 栏增删改查微调</span>
         <em>→</em>
         <span className="bpStep"><i>4</i>实训 / 源码 / 实验 / 面试全站联动</span>
-      </div>
+      </div>}
       <div className="push"/>
       <Btn data-testid="bp-toggle-rules" size={12} className="mini" look={showRules?'soft':'outline'} icon={HelpCircle} onClick={()=>setShowRules(v=>!v)}>
         {showRules?'收起规则说明':'查看生成规则与顺序'}
@@ -418,6 +434,11 @@ export default function DomainBlueprint({close}){
           <b>全部项目（{projects.length}）</b>
           <Btn data-testid="bp-new-project" icon={FolderPlus} className="mini" look="primary" onClick={()=>setCreating(v=>!v)}>新建项目</Btn>
         </div>
+
+        {view==='learn'&&!projects.some(p=>p.id===trainingId)&&
+          <Btn data-testid="training-restore-project" icon={RotateCcw} className="mini" look="soft"
+            title={'重新添加「'+trainingName+'」的默认日程。本机记录保留，任务改动和勾选无法恢复。'}
+            onClick={restoreProject}>重新添加 30 天实战</Btn>}
 
         {creating&&<form className="bpNewBox" data-testid="bp-create-form" onSubmit={handleCreate}>
           <select aria-label="新项目工科模板" value={draftTpl} onChange={e=>setDraftTpl(e.target.value)}>
@@ -492,7 +513,9 @@ export default function DomainBlueprint({close}){
         <div className="bpModBody scroll">
           {/* TAB 1: Profile */}
           {modTab==='profile'&&<>
-            <div className="bpSection">
+            {training?<div className="bpSection">
+              <div className="bpSecHead"><b>项目日程</b><small>修改每日投入时长会同步分配四段练习时间。可在「阶段任务」中调整顺序或补回缺少的练习。</small></div>
+            </div>:<div className="bpSection">
               <div className="bpSecHead">
                 <b>快速套用工科模板</b>
                 <small>会同步加载该方向的默认计划、实验、源码与面试题</small>
@@ -502,7 +525,7 @@ export default function DomainBlueprint({close}){
                   className={cx(bp.templateId===t.id&&'active')} aria-pressed={bp.templateId===t.id}
                   onClick={()=>applyTemplate(t.id)}>{t.short}</button>)}
               </div>
-            </div>
+            </div>}
 
             <div className="bpSection bpFormGrid">
               <label className="bpField span2">
@@ -617,7 +640,9 @@ export default function DomainBlueprint({close}){
             <div className="bpCrudHead">
               <label className="bpSearchIn"><Search size={13}/><input type="search" placeholder="搜索阶段任务或交付物…" value={searchQ} onChange={e=>setSearchQ(e.target.value)}/></label>
               <span className="bpProgressBadge">{doneCount}/{bp.plan.length} · {pct}%</span>
-              <Btn size={12} icon={RotateCcw} className="mini" title="恢复当前模板默认" onClick={()=>applyTemplate(bp.templateId)}>重置模板</Btn>
+              {training?(missing>0&&<Btn size={12} data-testid="training-restore-days" icon={RotateCcw} className="mini"
+                title="找回移除的练习，保留现有任务的改动和相对顺序" onClick={restoreDays}>补回 {missing} 个练习</Btn>)
+                :<Btn size={12} icon={RotateCcw} className="mini" title="恢复当前模板默认" onClick={()=>applyTemplate(bp.templateId)}>重置模板</Btn>}
             </div>
             <div className="progress"><span style={{width:pct+'%'}}/></div>
             <div className="bpPlanList" data-testid="bp-plan-list">
@@ -648,7 +673,7 @@ export default function DomainBlueprint({close}){
               <input className="bpPhaseIn" type="text" placeholder="阶段" value={newPhase} onChange={e=>setNewPhase(e.target.value)}/>
               <input className="bpTitleIn" type="text" placeholder="添加新任务，如：实现卡尔曼增益一维标量核验" value={newTitle} onChange={e=>setNewTitle(e.target.value)}/>
               <input className="bpDelivIn" type="text" placeholder="可核验交付（选填）" value={newDeliv} onChange={e=>setNewDeliv(e.target.value)}/>
-              <Btn type="submit" icon={Plus} look="primary" className="mini" disabled={!newTitle.trim()}>添加</Btn>
+              <Btn type="submit" icon={Plus} look="primary" className="mini" disabled={!newTitle.trim()||bp.plan.length>=40}>{bp.plan.length>=40?'已满 40 条':'添加'}</Btn>
             </form>
           </div>}
 

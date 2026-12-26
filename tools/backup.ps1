@@ -49,7 +49,7 @@ Register-EdgeLabTree (Join-Path $homeDir 'code-trash') '.local/code-trash' 'tras
 Register-EdgeLabFolder (Join-Path $homeDir 'documents') '.local/documents' '*.pdf'
 Register-EdgeLabFolder $practice 'practice' '*.cpp'
 Register-EdgeLabFolder (Join-Path $practice 'review') 'practice/review' '*.cpp'
-foreach ($name in @('scaffold-v1.json','scaffold-v1.json.bak','progress.json', 'progress.json.bak','mentor-library.json','mentor-library.json.bak','mentor-native.json','mentor-native.json.bak','library.json','library.json.bak', '学习记录.md')) {
+foreach ($name in @('scaffold-v1.json','scaffold-v1.json.bak','training-edge30-v1.json','training-edge30-v1.json.bak','progress.json', 'progress.json.bak','mentor-library.json','mentor-library.json.bak','mentor-native.json','mentor-native.json.bak','library.json','library.json.bak', '学习记录.md')) {
   Register-EdgeLabFile (Join-Path $homeDir $name) ('.local/' + $name)
 }
 foreach ($name in @('courses', 'checks', 'measurements')) {

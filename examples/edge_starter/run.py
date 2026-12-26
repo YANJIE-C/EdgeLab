@@ -39,6 +39,8 @@ def run(out, epochs=8, seed=23):
     cpu = np.concatenate([predict(restored, row[None]).numpy() for row in features])
     actual = np.concatenate([infer(session, row[None]) for row in features])
     np.testing.assert_allclose(cpu, actual, atol=1e-5, rtol=1e-5)
+    # 固定同一套输入和 PyTorch 基准分数，换一台机器也无需重新训练。
+    np.savez(out / "cases.npz", x=x.numpy(), mask=mask.numpy(), features=features.numpy(), scores=cpu)
     groups = {}
     for name, pattern in (("both", [1, 1]), ("only_a", [1, 0]), ("only_b", [0, 1])):
         selected = (mask == torch.tensor(pattern)).all(dim=1)

@@ -32,6 +32,7 @@ export default function Navigation({state,open,mode,track,cppId,locked}){
   const toggle=key=>event=>{last.current=event.currentTarget;show(v=>v===key?'':key)}
   const select=target=>{show('');open(target)}
   const done=desk.units.filter(r=>r.passed).length
+  const applied=desk.units.filter(r=>r.transfer).length
   const cppDone=data.cpp.filter(l=>stats.progress[l.id]?.cleared).length
   return <header className="studyNav"><div className="studyBrand"><Mark size={29}/><b>EdgeLab</b><span>端侧推理</span></div>
     <nav ref={ref} aria-label="学习与工具">
@@ -53,13 +54,13 @@ export default function Navigation({state,open,mode,track,cppId,locked}){
                   <span>{stats.progress[l.id]?.cleared?<Check size={15}/>:String(data.cpp.indexOf(l)+1).padStart(2,'0')}</span>
                   <b>{l.title}</b><small>{l.mins} 分钟</small></button>)}
               </details>
-            })}</>:<><header><b>双传感器分类器</b><small>{done} / {units.length} 通过</small></header>
+            })}</>:<><header><b>双传感器分类器</b><small data-testid="study-counts">代码 {done}/{units.length} · 换题 {applied}/{units.length}</small></header>
           {units.map((u,i)=>{
             const r=desk.units[i]
             return <button type="button" key={u.id} data-testid={'sc-unit-'+u.id} onClick={()=>select(i)}
               aria-current={i===index?'step':undefined}>
               <span>{r.passed?<Check size={15}/>:String(i+1).padStart(2,'0')}</span><b>{u.title}</b>
-              <small>{r.transfer?'换题通过':r.passed?'测试通过':r.attempts||r.quiz||r.code!==u.starter?'继续练习':u.minutes+' 分钟'}</small>
+              <small>{r.transfer?'换题通过':r.passed?'待换题':r.attempts||r.quiz||r.code!==u.starter?'继续练习':u.minutes+' 分钟'}</small>
             </button>
           })}</>}
           <div className="studyMore">

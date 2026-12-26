@@ -52,7 +52,7 @@ function Example({l,step,seen,remember}){
 function Code({l,step,passed}){
   const {work}=usePracticeState()
   const {stats}=useCatalog()
-  const {ask,go}=useNavigation()
+  const {ask,goLesson}=useNavigation()
   const d=work.doc,r=d.old?null:d.result
   const brief=briefs[l.id]||l
   const hint=stats.progress[l.id]?.hints||0
@@ -126,13 +126,13 @@ function Code({l,step,passed}){
       {hint>0&&<div className="scHints" ref={hintPanel}>{l.tips.slice(0,hint).map((t,i)=><p key={i}><b>L{i+1}</b><Inline>{t}</Inline></p>)}<p>本次使用了提示，会沿用实训台的复习规则。</p></div>}
       <details className="scWords studyExtra"><summary>更多练习工具</summary>
         <p>这里与完整实训台共用代码、提示和测试记录。打开实训台后可查看调用代码、修改输入、独立默写或使用 VS Code。</p>
-        <Btn icon={ChevronRight} disabled={locked} onClick={async()=>{if(await work.flush())go('learn')}} data-testid="cpp-advanced">打开完整实训台</Btn>
+        <Btn icon={ChevronRight} disabled={locked} onClick={async()=>{if(await work.flush())await goLesson(l.id)}} data-testid="cpp-advanced">在完整实训台打开这道题</Btn>
       </details>
     </div>
   </div>
 }
 
-function Lesson({l,open}){
+function Lesson({l,open,finish}){
   const {data,stats}=useCatalog(),{work}=usePracticeState()
   const d=work.doc,p=stats.progress[l.id],index=data.cpp.findIndex(k=>k.id===l.id)
   const passed=Boolean(!d.old&&d.result?.status==='pass')
@@ -169,13 +169,13 @@ function Lesson({l,open}){
         <section className="studyDecision">
           <Decision l={l} openWhy={openWhy}/>
           {applied&&<div className="studyBottom"><Btn icon={ArrowRight} look="primary" data-testid="cpp-continue"
-            onClick={()=>open(next?next.id:'code')}>{next?'下一节 · '+next.title:'回到 PyTorch 工程'}</Btn></div>}
+            onClick={()=>finish?finish():open(next?next.id:'code')}>{finish?'回到今日任务':next?'下一节 · '+next.title:'回到 PyTorch 工程'}</Btn></div>}
         </section>
       </div>}
   </article>
 }
 
-export default function CppSession({id,open}){
+export default function CppSession({id,open,finish}){
   const {lesson}=useCatalog(),{work}=usePracticeState()
   const attempted=useRef(null)
   const [failed,retry]=useState(false)
@@ -188,5 +188,5 @@ export default function CppSession({id,open}){
     work.load(id,'lesson',true).then(ok=>{if(!ok)retry(true)})
   },[id,ready,work])
   if(!ready)return failed?<div className="scAlert" role="alert">无法读取练习，原草稿还在。<Btn onClick={()=>{attempted.current=null;retry(false)}}>重试</Btn></div>:<Busy>加载 C++ 练习…</Busy>
-  return <Lesson l={lesson} open={open} key={id+String(work.doc.review)}/>
+  return <Lesson l={lesson} open={open} finish={finish} key={id+String(work.doc.review)}/>
 }

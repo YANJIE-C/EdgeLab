@@ -2,7 +2,6 @@ import {useEffect,useRef,useState} from 'react'
 import {api,saveDownload} from '../../shared'
 import {units} from '../../../content/scaffold.mjs'
 
-const post=(op,data={},signal)=>api('scaffold',{op,...data},signal,op==='save')
 function remember(key,value){
   try{
     if(value===null)localStorage.removeItem(key)
@@ -13,7 +12,8 @@ function read(key){
   try{return JSON.parse(localStorage.getItem(key))}catch{return null}
 }
 
-export function useScaffold(space){
+export function useScaffold(space,project){
+  const post=(op,data={},signal)=>api('scaffold',{op,...data,project},signal,op==='save')
   const prefix='edgelab:torch:v1:'+space+':'
   const [desk,setDesk]=useState(null),[index,setIndex]=useState(0),[busy,changeBusy]=useState('')
   const [error,warn]=useState(''),[conflict,block]=useState(null),[saving,status]=useState('已保存')
@@ -135,6 +135,12 @@ export function useScaffold(space){
       const revs=Object.fromEntries(latest.current.units.map(r=>[r.id,r.rev]))
       const reply=await post(op,{id:unit.id,rev:rec.rev,revs,answer},ctrl.signal)
       if(reply.conflict){hold(reply.record);status('保存冲突');return}
+      if(op==='note'||op==='rewrite'||op==='port'){
+        const change=op==='note'?{days:reply.days}:{[op]:reply[op]}
+        latest.current={...latest.current,...change}
+        setDesk(latest.current)
+        return reply
+      }
       if(reply.record)update(reply.record)
       if(op==='check')show(reply.result)
       if(op==='solution')explain(reply.code)
@@ -152,11 +158,12 @@ export function useScaffold(space){
     }catch(e){warn(e.name==='AbortError'?'已停止，本次不计结果。':e.message)}
     finally{lock.current=false;request.current=null;changeBusy('')}
   }
-  return {desk,unit,row,index,edit,choose,action,busy,solution,hideSolution:()=>explain(''),result,report,
+  return {desk,unit,row,index,space,project,edit,choose,action,busy,solution,hideSolution:()=>explain(''),result,report,
     error,saving,flush,conflict,recover,cancel:()=>request.current?.abort()}
 }
 function validReport(data){
   return Array.isArray(data?.train_loss)&&data.train_loss.length===8&&data.train_loss.every(Number.isFinite)
     &&['pytorch','ort'].every(k=>Number.isFinite(data.timings?.[k]?.p50_ms)&&Number.isFinite(data.timings?.[k]?.p95_ms))
+    &&(!data.probe||['prepared','fresh','reuse'].every(k=>Number.isFinite(data.probe.timings?.[k]?.p50_ms)&&Number.isFinite(data.probe.timings?.[k]?.p95_ms)))
     &&Number.isFinite(data.max_abs_error)&&data.validation?.both&&data.validation?.only_a&&data.validation?.only_b
 }

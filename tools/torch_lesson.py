@@ -99,10 +99,14 @@ def parse(unit, code):
         line = getattr(n, "lineno", 1)
         if isinstance(n, ast.Pass) or (isinstance(n, ast.Constant) and n.value is Ellipsis):
             raise Guide("这里还留着占位符。先把这一处换成你的第一行实现。", line)
+        if unit == "pack" and isinstance(n, (ast.If, ast.IfExp)):
+            raise Guide("if 要求一个真假值。这里的 mask 有多行多列，每个位置都有自己的开关。想想怎样用 0 和 1 逐格控制读数。", line)
         require(isinstance(n, allowed) and (not isinstance(n, ast.FunctionDef) or n is fn),
                 "练习区只支持本节的短函数和列出的 API。自由写法可以在下载的工程里运行。", line)
         if isinstance(n, ast.Call):
             name = call_name(n.func)
+            if unit == "pack" and name == "torch.where":
+                raise Guide("PyTorch 支持 torch.where 按条件选值。本练习区只检查有限数值上的乘法与拼接。可在下载的工程中验证 where 写法。", line)
             require(name in CALLS[unit], f"这节的可用调用里没有 {name[:38]}。检查对象、函数名和括号。", line)
             require(all(k.arg for k in n.keywords) and len({k.arg for k in n.keywords}) == len(n.keywords),
                     "每个参数只写一次，直接传值。", line)
@@ -139,6 +143,7 @@ class Exercise:
         self.env = dict(zip(UNITS[self.name][1].split(), values), **kwargs)
         self.events = []
         self.assignments = {}
+        self.joins = []
         try:
             return self.block(self.fn.body)[1]
         except Guide:
@@ -188,6 +193,11 @@ class Exercise:
             return value[0]
         if isinstance(expr, ast.BinOp):
             a, b = ev(expr.left), ev(expr.right)
+            if self.name == "pack" and torch.is_tensor(a) != torch.is_tensor(b):
+                scalar = b if torch.is_tensor(a) else a
+                if isinstance(expr.op, ast.Mult) and type(scalar) in (int, float) and scalar == 0:
+                    raise Guide("乘以同一个 0 会把在线的读数也清空。第一行 A 应保留 3，只有 B 要变 0。哪张表能为每格提供不同的开关？", expr.lineno)
+                raise Guide("这里要用两张同形状的表逐格运算。单个数字会对所有位置做同一种改动。", expr.lineno)
             require(self.name == "pack" and torch.is_tensor(a) and torch.is_tensor(b)
                     and a.shape == b.shape and a.numel() <= 2000, TIPS[self.name], expr.lineno)
             return a * b if isinstance(expr.op, ast.Mult) else a + b
@@ -204,9 +214,24 @@ class Exercise:
         env = self.env
         check = lambda good: require(good, TIPS[self.name], expr.lineno)
         if name in {"torch.cat", "torch.concat", "torch.stack"}:
+            require(a and type(a[0]) in (list, tuple) and len(a[0]) == 2,
+                    "把两张表放在同一个列表里，例如 [读数表, 标记表]。拼接方向 dim 是另一个参数。", expr.lineno)
             check(len(a) in (1, 2) and set(kw) <= {"dim"} and type(a[0]) in (list, tuple)
                   and len(a[0]) == 2 and all(torch.is_tensor(t) and t.numel() <= 1000 for t in a[0]))
-            return (torch.stack if name == "torch.stack" else torch.cat)(*a, **kw)
+            axis = a[1] if len(a) == 2 else kw.get("dim", 0)
+            require(type(axis) is int and not (len(a) == 2 and kw),
+                    "dim 只写一次。二维表沿第 0 维增加行，沿第 1 维增加列。", expr.lineno)
+            if name != "torch.stack" and a[0][0].ndim == 2:
+                require(-2 <= axis <= 1, "二维表的维度从 0 开始编号，只有行和列。", expr.lineno)
+            out = (torch.stack if name == "torch.stack" else torch.cat)(*a, **kw)
+            # Capture the actual operands at the call site, before any reassignment.
+            parts = expr.args[0]
+            lines = [expr.lineno, expr.lineno]
+            if isinstance(parts, (ast.List, ast.Tuple)):
+                for i, arg in enumerate(parts.elts):
+                    lines[i] = self.assignments.get(arg.id, arg.lineno) if isinstance(arg, ast.Name) else arg.lineno
+            self.joins.append((out, expr.lineno, lines))
+            return out
         if name == "torch.mul":
             check(len(a) == 2 and not kw and all(torch.is_tensor(t) for t in a) and a[0].shape == a[1].shape)
             return torch.mul(*a)
@@ -274,7 +299,7 @@ class Exercise:
         raise Guide(TIPS[self.name], expr.lineno)
 
 
-def verify(ex):
+def verify(ex, rewrite=False):
     name = ex.name
     checked = []
 
@@ -288,18 +313,47 @@ def verify(ex):
         m = torch.tensor([[1., 0.], [1., 1.], [0., 1.], [0., 0.]])
         out = ex(x, m)
         test(torch.is_tensor(out), "返回张量", "函数需要用 return 交出结果。")
+        join_line, lines = next(((line, parts) for result, line, parts in ex.joins if result is out),
+                                (ex.line, [ex.line, ex.line]))
+        ex.line = join_line
+        if out.shape == (4, 2):
+            hint = "每条记录只交出了两列。还需要把标记接在读数右边。"
+        elif out.shape == (8, 2):
+            hint = "行数翻倍了。cat 省略 dim 时默认沿第 0 维向下接。要保留同一条记录，应该沿哪一维向右接？"
+        elif out.ndim == 3:
+            hint = "多出了一维。stack 新建维度，cat 能在已有的列方向接长每一行。"
+        else:
+            hint = "对整批的每一行同时操作。每条记录有两列读数和两列标记。"
         test(out.shape == (4, 4), "4 行输入仍是 4 行，列数从 2 变为 4",
-             f"实际形状 {list(out.shape)}，期望 [4, 4]。拼接应沿列进行，stack 会多出一个维度。")
+             f"实际形状 {list(out.shape)}，期望 [4, 4]。{hint}")
         expected = torch.tensor([[3., 0., 1., 0.], [0., 0., 1., 1.], [0., -2., 0., 1.], [0., 0., 0., 0.]])
         for i, desc in enumerate(("屏蔽 B", "区分真实的零", "屏蔽 A", "两路缺失的编码")):
-            if not torch.equal(out[i, :2], expected[i, :2]) and torch.equal(out[i, 2:], m[i]):
-                visible = ex.env.get("visible")
-                if torch.is_tensor(visible) and torch.equal(visible, out[:, :2]):
-                    ex.line = ex.assignments["visible"]
-            test(torch.equal(out[i], expected[i]), desc,
-                 f"{desc}未通过。先看前两列是否留下了缺失值，再看末两列是否保留了 mask。",
-                 actual=out[i].tolist(), expected=expected[i].tolist())
+            values_ok = torch.equal(out[i, :2], expected[i, :2])
+            flags_ok = torch.equal(out[i, 2:], m[i])
+            if torch.equal(out[:, :2], m) and torch.equal(out[:, 2:], expected[:, :2]):
+                ex.line, hint = join_line, "两组列放反了。先读数，再标记。检查拼接列表里的先后顺序。"
+            elif not flags_ok:
+                ex.line, hint = lines[1], "最后两列要保留输入的标记。标记说明是否收到数据，与数值大小无关。"
+            else:
+                ex.line = lines[0]
+                col = 0 if out[i, 0] != expected[i, 0] else 1
+                why = "在线，保留原读数" if m[i, col] else "缺失，旧读数要被屏蔽"
+                hint = f"第 {i + 1} 条的 {'AB'[col]} {why}。请检查读数和标记之间的运算。"
+            test(values_ok and flags_ok, desc, f"{desc} 未通过。{hint}",
+                 actual=out[i].tolist(), expected=expected[i].tolist(),
+                 inputs={"x": x[i].tolist(), "mask": m[i].tolist()})
         test(torch.equal(ex(x[:1], m[:1]), expected[:1]), "单条请求也适用", "确认 batch=1 仍然返回一个二维张量。")
+        if rewrite:
+            # Counterfactual pair: identical clean values but different observability.
+            for x, mask, desc in (
+                ([[9., 0.], [9., 0.]], [[1., 0.], [1., 1.]], "同样的零，保留两种状态"),
+                ([[-3., 7., 0.], [6., -4., 2.]], [[1., 0., 1.], [0., 1., 1.]], "三路输入，两条记录得到 2 × 6"),
+            ):
+                x, mask = torch.tensor(x), torch.tensor(mask)
+                actual = ex(x, mask)
+                expected = torch.cat((x * mask, mask), 1)
+                test(torch.is_tensor(actual) and torch.equal(actual, expected), desc,
+                     f"换到 {x.shape[1]} 路后输出不符。每行先放全部处理后的读数，再放同一行的全部标记。")
     elif name == "batches":
         x = torch.arange(10).reshape(5, 2).float()
         y = torch.arange(5)
@@ -398,14 +452,19 @@ def project_report(units):
             if hasattr(module, name):
                 setattr(module, name, ex)
     with TemporaryDirectory() as root:
-        report = project.run(Path(root) / "trial")
+        import edge_probe
+        folder = Path(root) / "trial"
+        report = project.run(folder)
+        report["probe"] = edge_probe.run(folder)
+        for timing in report["probe"]["timings"].values():
+            del timing["samples_ms"]
     for timing in report["timings"].values():
         del timing["samples_ms"]
     return {"ok": True, "report": report, "message": "八个函数已连通，结果来自本机 CPU 和合成样本。"}
 
 
 def archive(sources):
-    files = {file for file, _ in UNITS.values()} | {"run.py", "test_project.py", "README.md", "requirements.txt"}
+    files = {file for file, _ in UNITS.values()} | {"run.py", "test_project.py", "edge_probe.py", "README.md", "requirements.txt"}
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
         for file in sorted(files):
@@ -427,7 +486,7 @@ def main(job):
     if job["op"] == "check":
         ex = Exercise(job["unit"], job["code"])
         load_torch()
-        return verify(ex)
+        return verify(ex, rewrite=job.get("rewrite") is True)
     if job["op"] == "project":
         units = {name: Exercise(name, job["sources"][name]) for name in UNITS}
         load_torch()
