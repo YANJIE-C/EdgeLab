@@ -42,10 +42,10 @@ import './styles/xray.css'
 import {applyTypography,loadTypography} from './typography'
 
 const Top=memo(Header)
-const LAB_TABS=new Set(['bench','mastery','analysis','cache','compare','devices','record'])
+const LAB_TABS=new Set(['bench','scaffold','mastery','analysis','cache','compare','devices','record'])
 function parseHashRoute(){
   const raw=decodeURIComponent((location.hash||'').replace(/^#\/?/,''))
-  if(!raw)return {view:'learn',labTab:'cache'}
+  if(!raw||raw==='study'||raw.startsWith('study/'))return {view:'lab',labTab:'scaffold'}
   const [head,sub]=raw.split('/')
   if(head==='lab')return {view:'lab',labTab:LAB_TABS.has(sub)?sub:'bench'}
   if(views.some(v=>v[0]===head))return {view:head,labTab:'cache'}
@@ -76,6 +76,15 @@ function Application({initial}){
   const [fileRequest,setFileRequest]=useState(null),[fileState,setFileState]=useState('ready'),fileSync=useRef(null)
   const goFile=request=>{setFileRequest({...request});go('files')}
   const [interviewRequest,startInterview]=useState(null),[paperRequest,readPaper]=useState(null),[labTab,setLabTab]=useState(initRoute.labTab)
+  const focused=view==='lab'&&labTab==='scaffold'
+  const lastFocus=useRef(focused)
+  useLayoutEffect(()=>{
+    if(focused===lastFocus.current)return
+    lastFocus.current=focused
+    const url=parseHashRoute()
+    const pointsToStudy=url.view==='lab'&&url.labTab==='scaffold'
+    if(focused!==pointsToStudy)history.pushState(null,'',focused?'#study':view==='lab'?'#lab/'+labTab:'#'+view)
+  },[focused,view,labTab])
   const [sourceRange,showRange]=useState([121,128]),[target,openTarget]=useState(null)
   const [toast,notify]=useState(null),toastTime=useRef(null)
   const tell=(text,kind='ok')=>{
@@ -108,7 +117,7 @@ function Application({initial}){
     const patch=placement(data,journal.settings,id)
     if(patch)changeSettings(patch)
   }
-  const work=usePractice({onStats,tell,openModal,remember,first,journal,spaceId:initial.spaceId})
+  const work=usePractice({onStats,tell,openModal,remember,first,journal,spaceId:initial.spaceId,defer:focused})
   const lesson=data.lessons.find(v=>v.id===(work.doc?.id||first))||data.free
   const track=(lesson.cpp||(lesson===data.free&&settings.route==='cpp'))?data.cpp:data.edge
   const toggleCourses=()=>{
@@ -119,6 +128,11 @@ function Application({initial}){
   const go=k=>{
     if(!views.some(v=>v[0]===k))return
     if(k!==view)work.flush()
+    if(focused&&k!=='lab'){
+      // Do not start an invisible experiment bench when exiting the guided lesson.
+      visited.current.delete('lab')
+      setLabTab('bench')
+    }
     if(view==='files'&&k!==view)fileSync.current?.()
     if(k!=='learn')work.setExpanded(false)
     setView(k)
@@ -193,7 +207,8 @@ function Application({initial}){
     const linked=()=>{
       const id=linkedId(live.current.data)
       if(id){live.current.goLesson(id);return}
-      if(location.hash&&location.hash!=='#'){
+      if(!location.hash||location.hash==='#'){live.current.goLab('scaffold');return}
+      if(location.hash){
         const route=parseHashRoute()
         if(route.view==='lab')live.current.goLab(route.labTab)
         else live.current.go(route.view)
@@ -204,14 +219,14 @@ function Application({initial}){
     return()=>{window.removeEventListener('keydown',key,true);window.removeEventListener('hashchange',linked)}
   },[])
   useEffect(()=>{
-    const titleText=view==='learn'?lesson.title:view==='lab'&&labTab==='bench'?'多项目实验台':view==='lab'&&labTab==='mastery'?'异构加速营':views.find(v=>v[0]===view)[1]
+    const titleText=view==='learn'?lesson.title:view==='lab'&&labTab==='bench'?'多项目实验台':view==='lab'&&labTab==='scaffold'?'分步学习':view==='lab'&&labTab==='mastery'?'异构加速营':views.find(v=>v[0]===view)[1]
     document.title=titleText+' · EdgeLab'+(data.system.teamPreview?' · 协作预览':'')
   },[view,labTab,lesson,data.system.teamPreview])
   const visited=useRef(new Set([initRoute.view]))
   visited.current.add(view)
   return <LabProviders scopes={scopes}>
-    <div data-testid="studio" className={cx('app studio',settings.reduce&&'reduced')}>
-      <Top syncState={work.status} conflict={!!work.conflict} flushCode={flushCode} review={!!work.doc?.review}/>
+    <div data-testid="studio" className={cx('app studio',focused&&'isStudy',settings.reduce&&'reduced')}>
+      {!focused&&<Top syncState={work.status} conflict={!!work.conflict} flushCode={flushCode} review={!!work.doc?.review}/>}
       {journal.problem&&modal!=='journal-conflict'&&<button className="journalWarning" onClick={()=>openModal('journal-conflict')}>检测到另一份修改 · 核对版本</button>}
       <main>
         {views.map(([id],i)=>{

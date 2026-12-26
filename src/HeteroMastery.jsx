@@ -86,12 +86,12 @@ function RooflineSvg({hw,rf,unlocked}){
   </svg>
 }
 
-export default function HeteroMastery({onGoBench}){
+export default function HeteroMastery({onGoBench,startScaffold}){
   const {data}=useCatalog()
-  const {ask,go,tell}=useNavigation()
+  const {ask,go,tell,goLab}=useNavigation()
   const {active:proj,updateActive}=useProjects()
   const isPreview=Boolean(data?.system?.teamPreview)
-  const [subTab,setSubTab]=useState('roofline') // roofline | ladder | split | scaffold
+  const [subTab,setSubTab]=useState(startScaffold?'scaffold':'roofline') // roofline | ladder | split | scaffold
 
   // === Tab 1: Roofline + Profiler + Diagnostic Gate ===
   const [hwId,setHwId]=useState('orin-nano')
@@ -247,7 +247,7 @@ export default function HeteroMastery({onGoBench}){
   const splitLatex=useMemo(()=>splitLatexOpen?chartToLatex(splitChartSpec,{label:'tab:cloud_edge_split'}):'',[splitLatexOpen,splitChartSpec])
 
   // === Tab 4: Industrial Framework Scaffolds Mastery Studio ===
-  const [scId,setScId]=useState(FRAMEWORK_SCAFFOLDS[0].id)
+  const [scId,setScId]=useState(startScaffold||FRAMEWORK_SCAFFOLDS[0].id)
   const [scPane,setScPane]=useState('files') // files | why | pitfalls | check
   const [scFileIdx,setScFileIdx]=useState(0)
   const [scChecks,setScChecks]=useStored('mastery-scaffold-checks-v1',{})
@@ -674,9 +674,10 @@ export default function HeteroMastery({onGoBench}){
     {subTab==='scaffold'&&<div className="scaffoldStudio" data-testid="scaffold-studio">
       <aside className="labPanel masteryCard scaffoldRail">
         <div className="row masteryHead">
-          <Wrench size={16}/><h3>五大工业级脚手架精通路线</h3>
+          <Wrench size={16}/><h3>五套进阶工程模板</h3>
         </div>
-        <p className="masteryNote">不只是复制粘贴：逐套吃透目录结构、编译参数、排错套路与大厂面试高频追问，真正具备独立搭工程与部署上线能力。</p>
+        <p className="masteryNote">还不会从空文件开始？先在普通电脑上搭一个能训练、能导出、能测延迟的小模型。</p>
+        <Btn look="soft" data-testid="scaffold-begin" icon={Code2} onClick={()=>goLab('scaffold','torch')}>从 PyTorch 基础开始</Btn>
         <div className="ladderCards">
           {FRAMEWORK_SCAFFOLDS.map(sc=>{
             const done=scDoneCount(sc),total=(sc.checklist||[]).length

@@ -44,7 +44,10 @@ export function useLibrary({provider,scope,visible,space,workspaceKey='',workspa
       let saved
       try{saved=JSON.parse(getPref(key,'null'))}catch{}
       const last=ready?[projectId,chat?.id]:saved
-      const targetPid=boundId||(all.find(g=>g.id===last?.[0])?.id)||all[0]?.id||''
+      // The most recently edited project can be an unrelated research workspace.
+      // Only reuse a different destination after the learner chose it for this topic.
+      const fallback=scope.startsWith('study:')?all.find(g=>!g.workspaceKey&&!g.dedicated):all[0]
+      const targetPid=boundId||(all.find(g=>g.id===last?.[0])?.id)||fallback?.id||''
       const selected=rows.find(c=>c.id===last?.[1]&&c.projectId===targetPid)||
         rows.find(c=>c.projectId===targetPid&&c.scope===scope)||
         (!boundId&&rows.find(c=>c.id===last?.[1]&&c.projectId===last?.[0]))||

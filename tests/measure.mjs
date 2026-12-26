@@ -67,7 +67,7 @@ try{
   const raw=readFileSync(await (await downloaded).path(),'utf8')
   assert.deepEqual(fromFile(raw),converted)
   const other=await agent.newPage()
-  await other.goto(url);await open(other)
+  await other.goto(url+'/#learn');await open(other)
   await other.locator('.savedRun').first().click()
   await other.getByText('载入表单',{exact:true}).click()
   assert.equal(await other.getByLabel('优化组延迟').inputValue(),converted.b)

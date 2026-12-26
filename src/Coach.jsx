@@ -137,7 +137,8 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
       inspect(false);follow.current=true
       const destination=[space,provider,scope,projectId,target.id].join('/')
       draft(destination,input)
-      await startRun({provider,projectId,chatId:target.id,version:target.version,text:input.trim(),material,model,effort,...(workspaceKey?{workspaceKey}:{})},[key,destination])
+      const contextKey=scope.startsWith('study:')?{fromStudy:true}:workspaceKey?{workspaceKey}:{}
+      await startRun({provider,projectId,chatId:target.id,version:target.version,text:input.trim(),material,model,effort,...contextKey},[key,destination])
     }finally{sending.current=false}
   }
   useEffect(()=>{
@@ -332,7 +333,8 @@ function MentorPane({provider,choose,visible,scope,space,activeProj,autoBind,...
 }
 export default function Coach({scope='general',role='mentor',context,lead='先说你的判断，我会用一个小例子帮你验证，再说它在工程里什么时候适用。',suggestions,initial='',defaultAttach=false,preset=null,onReply=null,onLatestReply=null,visible=true,compact=false}){
   const {data}=useCatalog()
-  const {active:activeProj}=useProjects()
+  const {active:workspace}=useProjects()
+  const activeProj=scope.startsWith('study:')?null:workspace
   const autoBind=Boolean(activeProj&&!isBuiltinProject(activeProj))
   const space=data.spaceId||'default'
   const [roleCfg]=useRoleConfig(role)

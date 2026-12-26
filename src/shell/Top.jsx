@@ -162,7 +162,7 @@ function ContextPath({review}){
 }
 
 export default function Top({syncState,conflict,flushCode,review}){
-  const {view,labTab,go,modal,openModal,tell,fileSync,fileState,theme,switchTheme,assist,toggleAssist}=useNavigation()
+  const {view,labTab,go,goLab,modal,openModal,tell,fileSync,fileState,theme,switchTheme,assist,toggleAssist}=useNavigation()
   const {journal}=useJournalState()
   const {rec,data}=useCatalog()
   const {isCustom}=useTypography()
@@ -183,7 +183,7 @@ export default function Top({syncState,conflict,flushCode,review}){
   const due=rec.due.length+rec.undone.length+rec.decisions.length
   return <header className="top" data-testid="studio-header">
     <div className="activity" data-testid="activity-bar">
-      <button className="homeMark" onClick={()=>go('learn')} title="EdgeLab · 回到实训台" aria-label="EdgeLab 主页"><Mark size={26}/></button>
+      <button className="homeMark" data-testid="study-back" onClick={()=>goLab('scaffold')} title="回到当前学习任务" aria-label="EdgeLab 主页"><Mark size={23}/><span>学习</span></button>
       <nav data-testid="workspace-nav" aria-label="工作区">{views.map(([k,label,I],i)=><button key={k} aria-label={label} aria-keyshortcuts={'Alt+'+(i+1)} data-key={'Alt+'+(i+1)}
         className={cx(k===view&&'active')} onClick={()=>go(k)} aria-current={k===view?'page':undefined}>
         <I size={19}/><span>{label}</span></button>)}</nav>

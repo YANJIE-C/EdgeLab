@@ -7,7 +7,7 @@ import {isBuiltinProject,useProjects} from '../../projectsStore'
 
 export function CourseRail(){
   const {data,track,lesson:l,stats,rec,refresh,placement:{record:{answers}}}=useCatalog()
-  const {goLesson,openModal,tell}=useNavigation()
+  const {goLesson,goLab,openModal,tell}=useNavigation()
   const {projects,active:proj,selectProject,updateActive}=useProjects()
   const cpp=track===data.cpp
   const isBuiltin=isBuiltinProject(proj)
@@ -119,6 +119,7 @@ export function CourseRail(){
       </>}
     </div>
     <div className="railFoot">
+      <button type="button" data-testid="rail-scaffold" onClick={()=>{openModal(null);goLab('scaffold')}}><Boxes size={17}/><span>脚手架入门</span><kbd>PyTorch</kbd></button>
       <button onClick={()=>openModal('growth')}><BrainCircuit size={17}/><span>复习与错题</span>{(rec.due.length+rec.undone.length+rec.decisions.length)>0?<b>{rec.due.length+rec.undone.length+rec.decisions.length}</b>:<ChevronRight size={14}/>}</button>
       <button className={cx(l.id==='playground'&&'active')} onClick={()=>goLesson('playground')}><SquareTerminal size={17}/><span>自由练习</span><kbd>C++</kbd></button>
     </div>

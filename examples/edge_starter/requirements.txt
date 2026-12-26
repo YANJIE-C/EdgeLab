@@ -1,0 +1,6 @@
+# Tested on CPython 3.12, x86-64, CPU. Use compatible device packages for ARM / JetPack.
+torch==2.16.0
+numpy==2.5.5
+onnx==1.24.0
+onnxscript==0.7.2
+onnxruntime==1.32.0

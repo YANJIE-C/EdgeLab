@@ -188,7 +188,9 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
     const paper=special?confirmPaper(p,chat):null
     const prompt=paper?.prompt||[material?'【本次材料】\n'+material:'','【我的问题】\n'+text].filter(Boolean).join('\n\n')
     const memKey=validMemoryKey(p.workspaceKey)?p.workspaceKey:(validMemoryKey(project.workspaceKey)?project.workspaceKey:'')
-    const memory=!special&&memKey?readProjectMemory(memKey):''
+    // Check the saved topic too, including when the conversation is reopened elsewhere.
+    const study=chat.scope?.startsWith('study:')||p.fromStudy===true
+    const memory=!special&&!study&&memKey?readProjectMemory(memKey):''
     busy.add(chat.id)
     const title=chat.auto?Array.from(text.replace(/\s+/gu,' ')).slice(0,29).join(''):chat.title
     let started=false,lastWrite=0,previous=''
@@ -204,7 +206,7 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
         started=true
       }
       const result=await talk({project:{...project},chat:cardWithId(chat),model:p.model,effort:p.effort,prompt,memory,
-        paperReading:special,title:special?'Nature Paper X-Ray · 论文精读':project.name===deskName?title:project.name+' · '+title},
+        paperReading:special,title:special?'Nature Paper X-Ray · 论文精读':(study||project.name===deskName)?title:project.name+' · '+title},
         {signal,onStarted,onText:value=>{
           if(signal?.aborted||now()-lastWrite<(special?150:65))return
           // Long readings can span tens of thousands of characters. Re-sending

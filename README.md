@@ -1,17 +1,20 @@
-# EdgeLab · 多工科研究、实训与实验一体化本地工作台
+# EdgeLab · 端侧推理分步实训
 
-EdgeLab 是一套面向研究生与工程开发者的**本地优先（Local-First）工科实训与科研工作台**。  
-它默认内置「C++17 回炉 + 端侧轻量化推理」完整实训体系，并支持按**任意工科研究方向**（机器人/SLAM、嵌入式/RTOS、视觉/多模态、通信/DSP、HPC/体系结构、自动驾驶等）创建多个并行项目，按需接入你本机的 **Codex**、**Gemini**、**VS Code**、**Zotero** 与 **远程 SSH GPU/Linux 服务器**。
+打开 EdgeLab，先做一个小练习。点一下传感器 B，观察失联会改变哪两格，再用 Python 修改一行代码。也可以打开 **课程目录 → C++ 基础**，从为什么 5 除以 2 会得到 2 开始。
+
+每节按 **看例子 → 动手写 → 换题验证** 进行。八个 PyTorch 函数会拼成一份能训练、导出 ONNX、比较推理结果的[小工程](examples/edge_starter/README.md)。[阅读入门说明和本机环境配置](docs/GUIDED_STUDY.md)。
+
+原有工作区在 **工具** 里。完整实训台、论文库、代码库、源码精读、面试训练和实验台仍可独立使用。
 
 ---
 
 ## 从一篇论文开始
 
-在 **论文库 → X-Ray 精读** 选取本地 PDF 或 Zotero 附件。先核对文字和页码，预览后分别向 Codex 或 Gemini 提问。读完可以逐节对照推导，跳回原文，写入笔记或转成一道练习。参见 [精读、对读和发送范围](docs/PAPER_XRAY.md) 与 [上游技能许可](plugins/nature-skills/ORIGIN.md)。
+在 **工具 → 论文库 → X-Ray 精读** 选取本地 PDF 或 Zotero 附件。先核对文字和页码，预览后分别向 Codex 或 Gemini 提问。读完可以逐节对照推导，跳回原文，写入笔记或转成一道练习。参见 [精读、对读和发送范围](docs/PAPER_XRAY.md) 与 [上游技能许可](plugins/nature-skills/ORIGIN.md)。
 
 ## 没有 VS Code / Zotero / Codex / GPU 也能用吗？
 
-**完全可以！零外置软件也能直接跑起来。** EdgeLab 内置了 **WASM Clang C++17 编译器（`@yowasp/clang`）** 与 **Monaco 代码编辑器**，**只需要 Node.js >= 20** 就能开箱使用全部核心功能；VS Code、Zotero、Codex / Gemini 与远程 SSH 均为**按需解锁的可选增强**：
+安装项目依赖后，使用内置 Monaco 编辑器和 WASM Clang 就能进行 C++17 实训。PyTorch 代码测试另需兼容的 Python 环境。VS Code、Zotero、双导师与远程设备按需配置。
 
 | 使用档位 | 需要安装的软件 | 可用能力 |
 | --- | --- | --- |

@@ -25,6 +25,9 @@ try{
   await api('review',{id})
   const {record:quiz}=await api('placement',{op:'append',index:0,value:null,base:0,version:1})
   await api('settings',{theme:'light',pdfFilter:'night',drawerOpen:true,sessionMode:'review'})
+  const first=(await api('scaffold',{op:'open'})).units[0]
+  const edited=(await api('scaffold',{...first,op:'save',hint:2,code:'# temporary example\n'+first.code})).record
+  const {record:guided}=await api('scaffold',{...edited,op:'quiz',answer:1})
   await api('snapshot')
   const room=await api('mentor-library',{provider:'codex',op:'list'})
   const thread=await api('mentor-library',{provider:'codex',op:'create-chat',projectId:room.projects[0].id,scope:'code-synthetic',title:'备份恢复模拟',rev:room.rev})
@@ -44,6 +47,9 @@ try{
   assert(pdf.pdf)
   shellRun(['-File','tools/backup.ps1'])
   shellRun(['-Command',"$ErrorActionPreference='Stop';$zip=Get-ChildItem -LiteralPath (Join-Path $env:EDGELAB_HOME 'backups') -Filter '*.zip' -File | Select-Object -First 1;[IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName,$env:EDGELAB_TEST_RESTORE)"])
+  const readTraining=suffix=>JSON.parse(readFileSync(join(recovered,'.local','scaffold-v1.json'+suffix),'utf8'))
+  assert.deepEqual(readTraining('').units,[guided])
+  assert.deepEqual(readTraining('.bak').units,[edited])
   const files=readdirSync(recovered,{recursive:true,withFileTypes:true}).filter(d=>d.isFile())
   assert(files.every(d=>/\.(?:cpp|json|bak|md|py|pdf)$/.test(d.name)||d.name==='content'))
   assert.equal(readdirSync(join(recovered,'practice','我的代码','自定义','空目录')).length,0)

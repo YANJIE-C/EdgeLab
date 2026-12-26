@@ -4,6 +4,7 @@ import Recorder from './Recorder'
 import ExperimentBench from './ExperimentBench'
 import ProjectAnalysis from './ProjectAnalysis'
 import HeteroMastery from './HeteroMastery'
+import Scaffold from './features/scaffold/Scaffold'
 import {isBuiltinProject,useProjects} from './projectsStore'
 import {BarChart3,Code2,ArrowDownToLine,Binary,Compass,Cpu,FileCode2,FlaskConical,Gauge,GitCompareArrows,Info,Layers,LineChart,MemoryStick,NotebookPen,Play,RefreshCw,Server,Sparkles,Terminal} from 'lucide-react'
 import {api,Btn,cx,dateLabel,Label,Note,range,saveDownload,Switcher,two} from './shared'
@@ -188,6 +189,7 @@ export default function Lab(){
     note.current.scrollIntoView({block:'nearest'})
   },[labNote])
 
+  if(tab==='scaffold')return <Scaffold/>
   const effectiveTab=!isBuiltin&&!showRefDemos&&(tab==='cache'||tab==='compare')?'analysis':tab
   const labTabs=isBuiltin||showRefDemos
     ?[['bench','实验台',Server],['mastery','异构加速营',Gauge],['analysis','项目分析',BarChart3],['cache','缓存推演',LineChart],['compare','性能对照',GitCompareArrows],['devices','GPU 设备',Cpu],['record','记录实验',NotebookPen]]
@@ -220,7 +222,7 @@ export default function Lab(){
         <Note label="实验笔记" id={'lab:'+linked.id} meta={{title:linked.title}} placeholder="写下实验条件、观察和仍待验证的猜测。本课笔记会同步关联。"/>
       </details>}
       {bench?<ExperimentBench topCollapsed={topCollapsed} onToggleTop={()=>setTopCollapsed(v=>!v)}/>
-        :effectiveTab==='mastery'?<HeteroMastery onGoBench={()=>set('bench')}/>
+        :effectiveTab==='mastery'?<HeteroMastery startScaffold={labNote?.id} onGoBench={()=>set('bench')}/>
         :effectiveTab==='analysis'?<ProjectAnalysis onGoBench={()=>set('bench')} onOpenRef={!isBuiltin?()=>{setShowRefDemos(true);set('cache')}:null}/>
         :effectiveTab==='cache'?<CacheLab/>
         :effectiveTab==='compare'?<CompareLab/>

@@ -52,7 +52,7 @@ try{
   await p.locator('[data-testid=cpp-rationale]').waitFor()
   assert(Object.values((await api('init')).progress).every(t=>!t.attempts))
   const other=await agent.newPage()
-  await other.goto(url)
+  await other.goto(url+'/#learn')
   await other.locator('[data-testid=learning-pane] h1').waitFor()
   await other.keyboard.press('Control+b')
   await other.locator('[data-testid=dialog] [data-testid=start-course]').click()

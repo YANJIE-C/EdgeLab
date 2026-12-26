@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {api,useLatest} from './shared'
 
-export function usePractice({onStats,tell,openModal,first,remember,journal,spaceId}){
+export function usePractice({onStats,tell,openModal,first,remember,journal,spaceId,defer=false}){
   const [doc,set]=useState(null),ref=useRef(null),[pending,setPending]=useState(false)
   const [running,setRunning]=useState(false),[status,setStatus]=useState('ready')
   const [conflict,setConflict]=useState(null),editor=useRef(null),[tab,setTab]=useState('tests')
@@ -146,9 +146,14 @@ export function usePractice({onStats,tell,openModal,first,remember,journal,space
       tell('已同步 VS Code 中的新版本')
     }catch{}
   }
-  const watch=useLatest(sync)
+  const watch=useLatest(sync),started=useRef(false)
   useEffect(()=>{
+    // Opening a Python example must not create a C++ file or start polling it.
+    if(defer||pending||ref.current||started.current)return
+    started.current=true
     load(first,'lesson',true)
+  },[defer,pending,first])
+  useEffect(()=>{
     const focus=()=>watch.current()
     const retry=()=>{if(failed.current&&ref.current?.dirty&&!conf.current)flush()}
     window.addEventListener('online',retry)

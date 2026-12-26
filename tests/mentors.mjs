@@ -37,6 +37,39 @@ assert.match(readProjectMemory('proj_hydro'),/HBV-LSTM/)
 appendProjectMemory('proj_hydro','Softplus 输出恒正且可微','核心结论')
 assert.match(readProjectMemory('proj_hydro'),/Softplus/)
 assert.match(composeInstructions(chatModeRole,readProjectMemory('proj_hydro')),/MEMORY\.md/)
+// Even if the learner explicitly files a lesson in a bound project, the
+// conversation title and instructions must not add its name or MEMORY.md.
+{
+  const calls=[]
+  const isolated=createMentorStore({file:join(tmp,'study.json'),bridge:()=>({codex:'test',gemini:'test'}),
+    talk:async({prompt,title,memory},{onStarted})=>{
+      const nativeId=randomUUID()
+      calls.push({prompt,title,memory})
+      onStarted(nativeId)
+      return {nativeId,reply:'回想一下输入。'}
+    },
+  })
+  for(const provider of ['codex','chatgpt','gemini']){
+    const project=await isolated.library({op:'ensure-project',provider,name:'水文模拟',workspaceKey:'proj_hydro'})
+    const projectId=project.ensuredId
+    for(const [scope,key,fromStudy] of [
+      ['study:torch-starter-pack',''],['study:guided-cpp_values','proj_hydro'],['code-aa','',true],['code-aa',''],
+    ]){
+      const {rev}=await isolated.library({op:'list',provider})
+      const {chat}=await isolated.library({op:'create-chat',provider,scope,projectId,rev})
+      await isolated.send({provider,projectId,chatId:chat.id,version:chat.version,text:'请给一个反例',model:'offline',
+        fromStudy,...(key?{workspaceKey:key}:{})},new AbortController().signal)
+      const sent=calls.at(-1)
+      if(scope.startsWith('study:')||fromStudy){
+        assert.equal(sent.memory,'')
+        assert.equal(sent.title,'请给一个反例')
+        assert.equal(sent.prompt,'【我的问题】\n请给一个反例')
+      }else assert.match(sent.memory,/HBV-LSTM/)
+    }
+  }
+  assert.equal(calls.length,12)
+  console.log('Study mentor | no implicit project title or memory, standard project memory preserved')
+}
 const file=join(tmp,'db.json'),scope='code-aa',provider='codex',nativeId=randomUUID()
 let calls=0,releaser
 const talk=async({project,chat,prompt},{onStarted,signal,onText})=>{

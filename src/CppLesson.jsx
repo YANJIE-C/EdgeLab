@@ -8,7 +8,7 @@ import {api,Btn,callText,CopyButton,cx,fmt,Inline} from './shared'
 import {principles} from './principles'
 import {demoSource,observationSource,standalone} from '../content/cpp-program.mjs'
 
-export function Trace({l,openWhy,active}){
+export function Trace({l,openWhy,active,guided=false}){
   const [i,select]=useState(0),[playing,play]=useState(false)
   const [info,result]=useState(null),[busy,setBusy]=useState(false)
   const {view,goFile}=useNavigation()
@@ -17,10 +17,10 @@ export function Trace({l,openWhy,active}){
   const all=demoSource(l)
   useEffect(()=>{
     if(!playing)return
-    if(!active||last||view!=='learn'){play(false);return}
+    if(!active||last||(!guided&&view!=='learn')){play(false);return}
     const id=setTimeout(()=>select(i+1),2300)
     return ()=>clearTimeout(id)
-  },[i,last,playing,view,active])
+  },[i,last,playing,view,active,guided])
   const run=async()=>{
     play(false);setBusy(true);result(null)
     try{const data=await api('cpp-demo',{id:l.id});result(data);select(n-1)}
@@ -41,7 +41,7 @@ export function Trace({l,openWhy,active}){
         <TraceVisual l={l} i={i} row={row} prev={prev}/>
         <p><CornerDownRight size={15}/><span><Inline>{row[1]}</Inline></span></p>
       </div>
-      <div className="traceFoot">
+      {!guided&&<><div className="traceFoot">
         <Btn icon={Play} size={13} busy={busy} onClick={run} title="用本机 Clang 运行这段示例，不改右侧作业，也不计分">编译演示</Btn>
         <Btn icon={FilePlus2} size={14} title="把演示和 main 另存到代码库，独立修改和运行" onClick={()=>goFile(standalone(l))}>改演示</Btn>
         <div className="push"/>
@@ -50,9 +50,9 @@ export function Trace({l,openWhy,active}){
       {info?.error&&<div className="notice warn">{info.error}</div>}
       <details className="traceRaw"><summary>完整演示代码</summary>
         <pre>{all}</pre><CopyButton text={all} label="复制函数"/>
-      </details>
+      </details></>}
     </div>
-    <button className="traceLearn" onClick={openWhy}><Lightbulb size={17}/><span><b>为什么这样写</b><Inline>{l.why.split('。')[0]+'。'}</Inline></span><ChevronRight size={16}/></button>
+    {!guided&&<button className="traceLearn" onClick={openWhy}><Lightbulb size={17}/><span><b>为什么这样写</b><Inline>{l.why.split('。')[0]+'。'}</Inline></span><ChevronRight size={16}/></button>}
   </>
 }
 

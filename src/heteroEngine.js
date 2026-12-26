@@ -331,9 +331,10 @@ def bench(M=1024, K=2048, runs=300):
             _ = torch.nn.functional.linear(x, w)
             times.append((time.perf_counter() - t0) * 1000)
 
-    times.sort()
-    p50 = times[len(times)//2]
-    p95 = times[int(len(times)*0.95)]
+    import numpy as np
+    p50, p95 = np.percentile(times, [50, 95])
+    if p50 <= 0:
+        raise RuntimeError("Timer resolution is insufficient. Increase the workload.")
     bw_gbs = (bytes_moved / (p50 / 1000.0)) / 1e9
     print(f"Device: {device}")
     print(f"P50: {p50:.4f} ms")
@@ -361,7 +362,7 @@ if __name__ == "__main__":
       {lv:'Lv1',name:'未融合 Eager 基线',bwPct:18,hint:'4 次独立核发射与中间张量显存往返'},
       {lv:'Lv2',name:'torch.compile / Triton 单核融合',bwPct:50,hint:'一次读入片上寄存器/SRAM 完成统计与激活输出'},
       {lv:'Lv3',name:'手写 CUDA Welford + Warp Shuffle',bwPct:72,hint:'单遍 Welford 方差 + __shfl_down_sync 消除共享内存同步瓶颈'},
-      {lv:'Lv4',name:'float4 向量化 + 融合残差连接',bwPct:85,hint:'Residual + LayerNorm + GELU 一步到位，达到显存极限'}
+      {lv:'Lv4',name:'float4 向量化 + 融合残差连接',bwPct:85,hint:'合并残差、归一化和激活，测试向量化前后的时延与访存量'}
     ],
     filename:'bench_fused_norm.py',
     runCmd:'python bench_fused_norm.py --B 16 --T 64 --D 512',
@@ -382,12 +383,19 @@ def bench(B=16, T=64, D=512, runs=200):
         _ = eager(x, res)
     if device == "cuda":
         torch.cuda.synchronize()
-    t0 = time.perf_counter()
+    import numpy as np
+    times = []
     for _ in range(runs):
+        t0 = time.perf_counter()
         _ = eager(x, res)
-    if device == "cuda":
-        torch.cuda.synchronize()
-    p50 = (time.perf_counter() - t0) * 1000 / runs
+        if device == "cuda":
+            torch.cuda.synchronize()
+        times.append((time.perf_counter() - t0) * 1000)
+    p50, p95 = np.percentile(times, [50, 95])
+    if p50 <= 0:
+        raise RuntimeError("Timer resolution is insufficient. Increase the workload.")
+    print(f"Device: {device} | synchronized wall time")
+    print(f"P95: {p95:.4f} ms")
     # Ideal fused traffic: read x + res, write out = 3 * numel * elem_size
     bytes_ideal = 3 * x.numel() * x.element_size()
     bw = (bytes_ideal / (p50 / 1000.0)) / 1e9
@@ -413,9 +421,9 @@ if __name__ == "__main__":
     desc:'轻量化端侧模型（如工业传感器多模态小网络）每层计算仅几微秒，Python 逐层发射开销往往占 60%–80%，CUDA Graph 可一次性消除。',
     levels:[
       {lv:'Lv1',name:'原生 Python Eager 逐层发射',bwPct:15,targetX:1.0,hint:'每步触发数十次 cudaLaunchKernel，建立可复现基线'},
-      {lv:'Lv2',name:'torch.cuda.CUDAGraph 静态图录制',bwPct:55,targetX:2.0,hint:'固定输入输出显存地址，消除中间同步，单次 replay() 提交整图'},
+      {lv:'Lv2',name:'torch.cuda.CUDAGraph 静态图录制',bwPct:55,targetX:2.0,hint:'固定输入输出地址，单次 replay() 提交整图。数据依赖和必要的同步仍存在'},
       {lv:'Lv3',name:'静态图 + 滑窗 Ring Buffer 缓存复用',bwPct:75,targetX:3.5,hint:'避免历史窗口重复输入投影，静态地址原地覆写新槽'},
-      {lv:'Lv4',name:'C++ / TensorRT 零 Python 运行时',bwPct:88,targetX:5.0,hint:'脱离 Python GIL 与框架调度，端到端 P99 抖动收敛到亚毫秒'}
+      {lv:'Lv4',name:'C++ / TensorRT 零 Python 运行时',bwPct:88,targetX:5.0,hint:'测量移除部分框架调度前后的尾延迟，保持输入和计时范围一致'}
     ],
     filename:'bench_cuda_graph.py',
     runCmd:'python bench_cuda_graph.py --layers 12 --dim 64 --runs 500',
@@ -423,36 +431,43 @@ if __name__ == "__main__":
 
 def bench(layers=12, dim=64, runs=500):
     if not torch.cuda.is_available():
-        print("P50: 0.5000 ms\\nAchieved_BW: 12.00 GB/s\\nNote: CUDA unavailable")
+        print("Skipped: CUDA unavailable. No GPU result.")
         return
     net = nn.Sequential(*[nn.Sequential(nn.Linear(dim, dim), nn.GELU()) for _ in range(layers)]).cuda().half().eval()
     x = torch.randn(1, dim, device="cuda", dtype=torch.float16)
 
-    # 1. Eager baseline
-    for _ in range(30):
-        with torch.inference_mode(): _ = net(x)
-    torch.cuda.synchronize()
-    t0 = time.perf_counter()
-    for _ in range(runs):
-        with torch.inference_mode(): _ = net(x)
-    torch.cuda.synchronize()
-    eager_ms = (time.perf_counter() - t0) * 1000 / runs
+    import numpy as np
 
-    # 2. CUDA Graph capture & replay
-    static_x = x.clone()
+    def sample(fn):
+        times = []
+        for _ in range(runs):
+            t0 = time.perf_counter()
+            fn()
+            torch.cuda.synchronize()
+            times.append((time.perf_counter() - t0) * 1000)
+        return np.percentile(times, [50, 95])
+
+    # Static input. Warm up on a side stream before capture.
     g = torch.cuda.CUDAGraph()
-    with torch.inference_mode(), torch.cuda.graph(g):
-        static_y = net(static_x)
-    torch.cuda.synchronize()
-    t1 = time.perf_counter()
-    for _ in range(runs):
+    side = torch.cuda.Stream()
+    side.wait_stream(torch.cuda.current_stream())
+    with torch.inference_mode():
+        with torch.cuda.stream(side):
+            for _ in range(30):
+                _ = net(x)
+        torch.cuda.current_stream().wait_stream(side)
+        with torch.cuda.graph(g, stream=side):
+            graph_out = net(x)
         g.replay()
-    torch.cuda.synchronize()
-    graph_ms = (time.perf_counter() - t1) * 1000 / runs
+        torch.testing.assert_close(graph_out, net(x))
+        torch.cuda.synchronize()
+        eager_ms, eager_tail = sample(lambda: net(x))
+        graph_ms, graph_tail = sample(g.replay)
 
-    print(f"Eager_P50: {eager_ms:.4f} ms")
-    print(f"P50: {graph_ms:.4f} ms")
-    print(f"Speedup: {eager_ms/max(graph_ms,1e-6):.2f}x")
+    print("Device: cuda | synchronous wall time, fixed input")
+    print(f"Eager_P50: {eager_ms:.4f} ms | Eager_P95: {eager_tail:.4f} ms")
+    print(f"P50: {graph_ms:.4f} ms | P95: {graph_tail:.4f} ms")
+    print(f"Speedup: {eager_ms/graph_ms:.2f}x")
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -469,11 +484,11 @@ if __name__ == "__main__":
     bound:'Transfer Bound',
     metricMode:'speedup',
     targetMetric:'相对单流串行的流水线吞吐加速比 (Speedup ×)',
-    formulaHint:'Speedup (×) = Serial_Total ÷ Pipe_Total，压测脚本运行后直接打印 Speedup 与 P50。',
-    desc:'独立 GPU 端侧推理中，Pageable 内存同步拷贝会卡住计算流；使用 Pinned Memory + 双 CUDA Stream 异步 ping-pong 可隐藏传输延迟。',
+    formulaHint:'Speedup (×) = 串行整批 P50 ÷ 双流整批 P50。每个样本覆盖所有分块的 H2D 与计算，不含回传。',
+    desc:'使用相同的页锁定输入和异步拷贝，将单流与双流的整批耗时作对照。传输与计算能否重叠要看硬件、数据量和调度。',
     levels:[
-      {lv:'Lv1',name:'默认单流同步 H2D → Compute → D2H',bwPct:25,targetX:1.0,hint:'传输与计算严格串行，GPU 周期性空转'},
-      {lv:'Lv2',name:'Pinned Memory (pin_memory=True) + non_blocking',bwPct:50,targetX:1.3,hint:'DMA 引擎异步直传，拷贝带宽翻倍'},
+      {lv:'Lv1',name:'单流依次 H2D → 计算',bwPct:25,targetX:1.0,hint:'每个分块依次提交到同一条流，测量整批基线'},
+      {lv:'Lv2',name:'Pinned Memory (pin_memory=True) + non_blocking',bwPct:50,targetX:1.3,hint:'用时间线确认拷贝是否真的与计算重叠'},
       {lv:'Lv3',name:'双 CUDA Stream Ping-Pong 流水线',bwPct:72,targetX:1.65,hint:'Stream 0 算第 k 帧的同时 Stream 1 搬第 k+1 帧'},
       {lv:'Lv4',name:'异构 CPU 预处理 + GPU 多流零拷贝队列',bwPct:86,targetX:2.0,hint:'消除锁竞争，端到端吞吐与 P99 尾延迟双优'}
     ],
@@ -483,35 +498,38 @@ if __name__ == "__main__":
 
 def bench(chunks=32, mb=8):
     if not torch.cuda.is_available():
-        print("P50: 2.0000 ms\\nAchieved_BW: 10.00 GB/s\\nNote: CUDA unavailable")
+        print("Skipped: CUDA unavailable. No GPU result.")
         return
     n = (mb * 1024 * 1024) // 4
     host_bufs = [torch.randn(n, dtype=torch.float32).pin_memory() for _ in range(chunks)]
     streams = [torch.cuda.Stream(), torch.cuda.Stream()]
 
-    # Serial single-stream
-    torch.cuda.synchronize()
-    t0 = time.perf_counter()
-    for b in host_bufs:
-        d = b.cuda()
-        _ = d.mul_(1.01).add_(0.5)
-    torch.cuda.synchronize()
-    serial_ms = (time.perf_counter() - t0) * 1000
+    import numpy as np
 
-    # Dual-stream overlapped pipeline
-    torch.cuda.synchronize()
-    t1 = time.perf_counter()
-    for i, b in enumerate(host_bufs):
-        st = streams[i % 2]
-        with torch.cuda.stream(st):
-            d = b.to("cuda", non_blocking=True)
-            _ = d.mul_(1.01).add_(0.5)
-    torch.cuda.synchronize()
-    pipe_ms = (time.perf_counter() - t1) * 1000
+    # One entire pass is a sample. Both versions use the same pinned data.
+    def measure(active):
+        torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        for i, b in enumerate(host_bufs):
+            with torch.cuda.stream(streams[i % active]):
+                d = b.to("cuda", non_blocking=True)
+                d.mul_(1.01).add_(0.5)
+        torch.cuda.synchronize()
+        return (time.perf_counter() - t0) * 1000
 
-    print(f"Serial_Total: {serial_ms:.3f} ms")
-    print(f"P50: {pipe_ms:.3f} ms")
-    print(f"Speedup: {serial_ms/max(pipe_ms,1e-6):.2f}x")
+    for _ in range(3):
+        measure(1)
+        measure(2)
+    serial, pipe = [], []
+    for step in range(30):
+        for active in ((1, 2) if step % 2 else (2, 1)):
+            (serial if active == 1 else pipe).append(measure(active))
+    serial_ms = np.median(serial)
+    pipe_ms, p95 = np.percentile(pipe, [50, 95])
+    print(f"All {chunks} chunks | H2D + compute | no D2H")
+    print(f"Serial_P50: {serial_ms:.3f} ms")
+    print(f"P50: {pipe_ms:.3f} ms | P95: {p95:.3f} ms")
+    print(f"Speedup: {serial_ms/pipe_ms:.2f}x")
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -643,28 +661,28 @@ export const FRAMEWORK_SCAFFOLDS=[
     id:'pytorch_cuda_ext',
     title:'PyTorch C++ / CUDA 自定义算子扩展（pybind11 + ATen）',
     tag:'PyTorch Ext',
-    level:'求职必会 · 算子接入',
-    desc:'工业界与论文开源最常用的自定义 CUDA 算子接入脚手架：用 pybind11 + ATen 把手写 CUDA 融合核无缝暴露给 Python，并附精度一致性 + cudaEvent 测速脚本。',
-    tree:['custom_ext/','├── fused_scale.cu      # CUDA 核 + ATen 张量校验 + pybind11 导出','├── setup.py            # CUDAExtension 构建脚本（指定 sm 架构与 -O3）','└── test_and_bench.py   # 数值一致性 (allclose) + cudaEvent 实测加速比'],
+    level:'进阶 · 算子接入',
+    desc:'把缩放与限幅合并成一次 CUDA 调用。用 pybind11 和 ATen 接到 Python，检查有限 FP32 输入上的输出误差，再用 CUDA 事件逐次计时。',
+    tree:['custom_ext/','├── fused_scale.cu      # CUDA 核 + ATen 张量校验 + pybind11 导出','├── setup.py            # CUDAExtension 构建脚本（使用当前环境架构与 -O3）','└── test_and_bench.py   # 检查误差、报告延迟分位数和有效带宽'],
     whyLines:[
-      {code:'TORCH_CHECK(x.is_cuda(), ...)',why:'在 C++ 入口第一时间拦住 CPU 张量或非法 dtype，避免传错指针直接触发 GPU Illegal Memory Access 崩溃。'},
-      {code:'auto xc = x.contiguous();',why:'transpose/permute 后的 PyTorch 张量内存不连续！不先 contiguous() 直接取 data_ptr<float>() 会按错误 stride 读乱数据。'},
-      {code:'const float* __restrict__ x',why:'告诉 nvcc 输入输出指针不重叠，编译器才敢用只读缓存 (LDG) 和指令重排把带宽打满。'},
+      {code:'TORCH_CHECK(x.is_cuda(), ...)',why:'先确认设备，再单独检查 FP32 数据类型，防止 CUDA 核读取不符合约定的地址或元素。'},
+      {code:'auto xc = x.contiguous();',why:'维度置换可能产生非连续视图。这个核按连续下标读取数据，所以先取连续布局。另一种选择是让核按原始步长索引。'},
+      {code:'const float* __restrict__ x',why:'当前输入和新分配的输出不重叠。这个承诺可以为编译器提供优化空间，实际访存表现要测量。'},
       {code:'PYBIND11_MODULE(TORCH_EXTENSION_NAME, m)',why:'自动与 setup.py 里 CUDAExtension("edgelab_custom_ops", ...) 的模块名对齐，避免改名后 import 报符号缺失。'}
     ],
     pitfalls:[
-      {err:'nvcc fatal: Unsupported gpu architecture \'compute_89\'',fix:'CUDA Toolkit 版本过旧不支持 4090/L20 (sm_89)。升级 CUDA ≥ 11.8 或在 setup.py 中设置 TORCH_CUDA_ARCH_LIST="8.6;8.9"。'},
+      {err:'nvcc 不支持目标架构',fix:'先核对目标卡的计算能力和 nvcc 支持列表。升级到支持该架构的工具链，指定 TORCH_CUDA_ARCH_LIST 不能让旧编译器自动支持新架构。'},
       {err:'ImportError: undefined symbol: _ZN3c10...',fix:'编译扩展时的 PyTorch/g++ ABI 与运行环境不一致。删掉 build/ 与 *.so 后在目标 conda 环境中重跑 python setup.py build_ext --inplace。'},
-      {err:'算子跑通但实测比 PyTorch Eager 还慢',fix:'Batch=1 小张量未做 float4 向量化或没关掉同步调试 print；同时检查是否漏加 extra_compile_args={"nvcc": ["-O3", "--use_fast_math"]}。'}
+      {err:'算子结果正确但调用更慢',fix:'比较相同输入上的时间线，检查非连续张量整理、输出分配和启动成本。改变浮点近似选项需要重新验证误差。'}
     ],
     checklist:[
       '能独立手写出 CUDAExtension 的 setup.py 并指定 extra_compile_args 与目标架构',
-      '理解为什么调用 data_ptr<T>() 前必须检查 is_cuda() 和 contiguous()',
-      '会用 torch.allclose(ref, out, atol=1e-5) + cudaEvent 做数值正确性与性能双验收',
-      '知道如何用 c10::cuda::getCurrentCUDAStream() 让自定义核跑在 PyTorch 当前流上（支持 CUDA Graph）'
+      '能解释当前核对设备、类型和布局的要求，区分指针本身和核的索引方式',
+      '会先核对最大误差和输出形状，再逐次记录 CUDA 事件并汇总分位数',
+      '知道如何获取当前设备的当前流，单独检查图捕获是否兼容'
     ],
     interviews:[
-      {q:'手写 PyTorch CUDA Extension 时，为什么不能直接写 kernel<<<grid, block>>> 而不传 stream？',a:'默认不传 stream 会落到默认流 (0)，当外部使用多 CUDA Stream 或 torch.cuda.graph() 捕获时，默认流会引发隐式全局同步甚至捕获失败！正确做法是把 c10::cuda::getCurrentCUDAStream().stream() 作为第 4 个参数传入 <<<grid, block, 0, stream>>>。'},
+      {q:'为什么不直接让 kernel 在默认流上执行？',a:'调用者可能在另一条流准备输入，默认流的依赖行为不能代替显式的流约定。先用 CUDAGuard 切到输入设备，再把当前流传入启动参数。'},
       {q:'如果输入可能是 FP16 或 FP32，ATen 扩展怎么写才不写死 float？',a:'使用 AT_DISPATCH_FLOATING_TYPES_AND_HALF(xc.scalar_type(), "fused_scale", [&]{ ... data_ptr<scalar_t>() ... }); 宏在编译期自动实例化 float/double/at::Half 模板。'}
     ],
     files:[
@@ -672,6 +690,9 @@ export const FRAMEWORK_SCAFFOLDS=[
         path:'custom_ext/fused_scale.cu',
         content:`#include <torch/extension.h>
 #include <c10/cuda/CUDAStream.h>
+#include <c10/cuda/CUDAGuard.h>
+#include <c10/cuda/CUDAException.h>
+#include <climits>
 #include <cuda_runtime.h>
 
 __global__ void fused_scale_clamp_kernel(
@@ -687,10 +708,14 @@ __global__ void fused_scale_clamp_kernel(
 torch::Tensor fused_scale_clamp(torch::Tensor x, double alpha, double hi) {
   TORCH_CHECK(x.is_cuda(), "x must be a CUDA tensor");
   TORCH_CHECK(x.scalar_type() == torch::kFloat32, "expect FP32 tensor");
+  TORCH_CHECK(x.numel() <= INT_MAX, "Example uses 32-bit indexing");
+  TORCH_CHECK(hi >= 0.0, "Expected a nonnegative cap");
+  const c10::cuda::CUDAGuard guard(x.device());
   auto xc = x.contiguous();
   auto y = torch::empty_like(xc);
   int n = static_cast<int>(xc.numel());
-  int block = 256, grid = (n + block - 1) / block;
+  if (n == 0) return y;
+  int block = 256, grid = 1 + (n - 1) / block;
   cudaStream_t stream = c10::cuda::getCurrentCUDAStream().stream();
   fused_scale_clamp_kernel<<<grid, block, 0, stream>>>(
       xc.data_ptr<float>(), y.data_ptr<float>(),
@@ -717,7 +742,7 @@ setup(
             sources=["fused_scale.cu"],
             extra_compile_args={
                 "cxx": ["-O3", "-std=c++17"],
-                "nvcc": ["-O3", "--use_fast_math", "-lineinfo"],
+                "nvcc": ["-O3", "-lineinfo"],
             },
         )
     ],
@@ -736,16 +761,21 @@ assert torch.allclose(ref, out, atol=1e-6), "Numeric mismatch!"
 
 for _ in range(30):
     _ = edgelab_custom_ops.fused_scale_clamp(x, 2.0, 1.0)
-s, e = torch.cuda.Event(True), torch.cuda.Event(True)
+import numpy as np
+s, e = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
 torch.cuda.synchronize()
-s.record()
+times = []
 for _ in range(200):
-    _ = edgelab_custom_ops.fused_scale_clamp(x, 2.0, 1.0)
-e.record()
-torch.cuda.synchronize()
-p50 = s.elapsed_time(e) / 200
+    s.record()
+    out = edgelab_custom_ops.fused_scale_clamp(x, 2.0, 1.0)
+    e.record()
+    e.synchronize()
+    times.append(s.elapsed_time(e))
+p50, p95 = np.percentile(times, [50, 95])
+if p50 <= 0:
+    raise RuntimeError("Timer resolution is insufficient. Increase the workload.")
 bw = (2 * x.numel() * 4 / (p50 / 1000)) / 1e9
-print(f"OK | P50: {p50:.4f} ms | Achieved_BW: {bw:.1f} GB/s")
+print(f"GPU events | P50: {p50:.4f} ms | P95: {p95:.4f} ms | Effective BW: {bw:.1f} GB/s")
 `
       }
     ],
@@ -756,18 +786,18 @@ print(f"OK | P50: {p50:.4f} ms | Achieved_BW: {bw:.1f} GB/s")
     title:'CMake + 纯 C++17 / CUDA 独立推理工程（脱离 Python 部署）',
     tag:'CMake + CUDA',
     level:'端侧工程化 · Jetson/Linux',
-    desc:'真正落地到 Jetson Orin、工控机或大厂 C++ 推理服务时的标准 CMake 工程脚手架：零 Python 依赖、RAII 显存与流管理、多架构 SM 编译开关与 cudaEvent 精确计时。',
-    tree:['cpp_cuda_app/','├── CMakeLists.txt      # 现代 CMake 3.18+ 原生 CUDA 支持与目标架构配置','└── src/main.cu         # RAII DeviceBuf + CUDA Graph 重放 + 错误检查宏'],
+    desc:'从一个缩放与激活核开始，学习 CMake 怎样组织主机和设备代码、怎样管理缓冲区，并用逐次 CUDA 事件观察延迟分布。',
+    tree:['cpp_cuda_app/','├── CMakeLists.txt      # CMake 3.18+ 与目标架构配置','└── src/main.cu         # RAII 缓冲区、数值抽查和 CUDA 事件'],
     whyLines:[
       {code:'project(edge_infer LANGUAGES CXX CUDA)',why:'现代 CMake 直接把 CUDA 当一等语言，无需老旧易错的 FindCUDA.cmake，自动管理 nvcc 与 g++ 链接。'},
-      {code:'CMAKE_CUDA_ARCHITECTURES "86;87;89"',why:'同时为 3060 (86)、Jetson Orin (87) 和 4090/L20 (89) 生成原生 SASS 机器码，避免运行时漫长的 JIT PTX 编译卡顿。'},
-      {code:'struct DeviceBuf { ~DeviceBuf(){ cudaFree(p); } };',why:'用 RAII 管理 cudaMalloc 显存指针并禁用拷贝，无论中途哪一步报错 return 都绝不泄漏显存。'},
+      {code:'-DCMAKE_CUDA_ARCHITECTURES=87',why:'87 是 Jetson Orin 系列的示例值。根据板卡和工具链选择，不要把一个设备的设置直接搬到另一个设备。'},
+      {code:'~DeviceBuf()',why:'缓冲区对象在正常离开作用域时释放设备内存。这里的错误宏直接退出进程，无法指望局部对象析构处理这种退出。'},
       {code:'#define CUDA_CHECK(call) ...',why:'CUDA Runtime API 不会自动抛异常，每次 cudaMalloc/cudaMemcpy/cudaStreamSynchronize 都必须包一层错误宏第一时间暴露具体行号。'}
     ],
     pitfalls:[
       {err:'cmake 找不到 nvcc (CMAKE_CUDA_COMPILER not set)',fix:'在 Linux/Jetson 上把 /usr/local/cuda/bin 加入 PATH，或直接传参 cmake -B build -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc。'},
-      {err:'在 Jetson (sm_87) 编译好的二进制放到 L20 (sm_89) 报 no kernel image',fix:'SM 架构不匹配！在 CMakeLists.txt 里加全目标架构或加 -DCMAKE_CUDA_ARCHITECTURES=native 本机编译。'},
-      {err:'Debug 模式测出来的核函数速度慢了 5–10 倍',fix:'必须用 cmake -B build -DCMAKE_BUILD_TYPE=Release 才会带上 -O3 优化，性能测试严禁在 Debug 下跑！'}
+      {err:'换设备后程序不能执行',fix:'先确认宿主 CPU 架构兼容。Jetson 上的 ARM 可执行文件不能直接在 x86 主机上运行。再核对 GPU 架构、驱动和 CUDA 版本。'},
+      {err:'同一代码测量差异很大',fix:'确认两次构建都使用 Release，固定输入大小、预热、计时边界、功耗模式与后台负载。'}
     ],
     checklist:[
       '能看懂并修改 CMakeLists.txt 中的 CMAKE_CUDA_ARCHITECTURES、target_compile_options 和 Release 开关',
@@ -776,8 +806,8 @@ print(f"OK | P50: {p50:.4f} ms | Achieved_BW: {bw:.1f} GB/s")
       '理解 SASS（真机指令）与 PTX（虚拟汇编 JIT）的编译权衡'
     ],
     interviews:[
-      {q:'CMake 编译 CUDA 工程时，-gencode arch=compute_87,code=sm_87 和 code=compute_87 有什么区别？',a:'sm_87 生成的是当前架构可直接执行的原生机器码 SASS（零启动延迟）；compute_87 保存的是虚拟汇编 PTX，供未来更高架构显卡在首次运行时由驱动 JIT 编译兼容。工业发布常同时保留目标卡 SASS + 最新 PTX。'},
-      {q:'纯 C++ 推理工程相比 Python+PyTorch 最大的工程收益是什么？',a:'彻底消除 Python GIL、框架动态调度开销与数百 MB 运行时内存占用，配合静态内存池 + CUDA Graph 可以把端侧 P99 尾延迟抖动压低一个数量级。'}
+      {q:'SASS 和 PTX 有什么区别？',a:'SASS 是目标 GPU 执行的机器指令，匹配的代码可避免 PTX 即时编译。PTX 是虚拟指令表示，驱动可在兼容平台上即时编译，仍要核对驱动和架构支持。'},
+      {q:'换成 C++ 一定更快吗？',a:'C++ 便于控制接口、缓冲区和同步行为。若耗时主要来自设备计算或网络，更换宿主语言未必改善端到端延迟。用同一输入和统计口径验证。'}
     ],
     files:[
       {
@@ -785,24 +815,20 @@ print(f"OK | P50: {p50:.4f} ms | Achieved_BW: {bw:.1f} GB/s")
         content:`cmake_minimum_required(VERSION 3.18)
 project(edge_infer LANGUAGES CXX CUDA)
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CUDA_STANDARD 17)
-# 86=RTX 3060, 87=Jetson Orin, 89=RTX 4090 / L20
-if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-  set(CMAKE_CUDA_ARCHITECTURES "86;87;89")
-endif()
-
+# Set -DCMAKE_CUDA_ARCHITECTURES=87 only for a compatible target such as Orin.
 add_executable(edge_infer src/main.cu)
-target_compile_options(edge_infer PRIVATE
-  $<$<COMPILE_LANGUAGE:CXX>:-O3 -Wall>
-  $<$<COMPILE_LANGUAGE:CUDA>:-O3 --use_fast_math -lineinfo>
-)
+set_target_properties(edge_infer PROPERTIES
+  CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON
+  CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+target_compile_options(edge_infer PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>)
 `
       },
       {
         path:'cpp_cuda_app/src/main.cu',
         content:`#include <cstdio>
 #include <cstdlib>
+#include <algorithm>
+#include <cmath>
 #include <cuda_runtime.h>
 
 #define CUDA_CHECK(call) do {                                            \\
@@ -833,16 +859,32 @@ int main() {
   cudaStream_t st; CUDA_CHECK(cudaStreamCreate(&st));
   cudaEvent_t t0, t1; CUDA_CHECK(cudaEventCreate(&t0)); CUDA_CHECK(cudaEventCreate(&t1));
   int block = 256, grid = (N + block - 1) / block;
+  CUDA_CHECK(cudaMemsetAsync(d_in.ptr, 0, N * sizeof(float), st));
+  float sample = 2.0f;
+  CUDA_CHECK(cudaMemcpyAsync(d_in.ptr, &sample, sizeof(float), cudaMemcpyHostToDevice, st));
   for (int w = 0; w < 20; ++w) scale_relu<<<grid, block, 0, st>>>(d_in.ptr, d_out.ptr, 1.5f, N);
-  CUDA_CHECK(cudaEventRecord(t0, st));
-  for (int r = 0; r < 200; ++r) scale_relu<<<grid, block, 0, st>>>(d_in.ptr, d_out.ptr, 1.5f, N);
-  CUDA_CHECK(cudaEventRecord(t1, st));
-  CUDA_CHECK(cudaEventSynchronize(t1));
-  float ms = 0.f; CUDA_CHECK(cudaEventElapsedTime(&ms, t0, t1));
-  float p50 = ms / 200.f;
+  CUDA_CHECK(cudaGetLastError());
+  CUDA_CHECK(cudaStreamSynchronize(st));
+  CUDA_CHECK(cudaMemcpy(&sample, d_out.ptr, sizeof(float), cudaMemcpyDeviceToHost));
+  if (sample != 3.0f) return 2;
+  float times[200]{};
+  for (auto& ms : times) {
+    CUDA_CHECK(cudaEventRecord(t0, st));
+    scale_relu<<<grid, block, 0, st>>>(d_in.ptr, d_out.ptr, 1.5f, N);
+    CUDA_CHECK(cudaGetLastError());
+    CUDA_CHECK(cudaEventRecord(t1, st));
+    CUDA_CHECK(cudaEventSynchronize(t1));
+    CUDA_CHECK(cudaEventElapsedTime(&ms, t0, t1));
+  }
+  std::sort(times, times + 200);
+  const double p50 = (times[99] + times[100]) * 0.5;
+  const double p95 = times[189] * 0.95 + times[190] * 0.05;
+  if (p50 <= 0.0) return 3;
   double bw = (2.0 * N * sizeof(float) / (p50 / 1e3)) / 1e9;
-  std::printf("C++17/CUDA OK | P50: %.4f ms | Achieved_BW: %.1f GB/s\\n", p50, bw);
-  cudaEventDestroy(t0); cudaEventDestroy(t1); cudaStreamDestroy(st);
+  std::printf("CUDA events | P50: %.4f ms | P95: %.4f ms | Effective BW: %.1f GB/s\\n", p50, p95, bw);
+  CUDA_CHECK(cudaEventDestroy(t0));
+  CUDA_CHECK(cudaEventDestroy(t1));
+  CUDA_CHECK(cudaStreamDestroy(st));
   return 0;
 }
 `
@@ -852,21 +894,21 @@ int main() {
   },
   {
     id:'triton_fused_op',
-    title:'OpenAI Triton 片上算子融合脚手架（Python 写近手写 CUDA 速度）',
+    title:'Triton 融合 RMSNorm、逐列缩放和 SiLU',
     tag:'Triton Kernel',
-    level:'大厂高频 · 快速实验',
-    desc:'科研与大厂推理团队最青睐的算子融合脚手架：纯 Python 写 Block 级 SPMD 核，自动管共享内存、coalescing 和寄存器分块，几小时验证一个新融合算子想法。',
-    tree:['triton_ops/','└── fused_rmsnorm_gelu.py  # @triton.jit 融合核 + mask 边界保护 + PyTorch 对拍'],
+    level:'进阶 · 算子实验',
+    desc:'每个程序处理一行，让归一化、乘权重和激活共享中间结果。先与 FP32 参考计算对照，再观察不同列宽下的性能。',
+    tree:['triton_ops/','└── fused_rmsnorm_silu.py  # @triton.jit 融合核、边界保护和 PyTorch 对照'],
     whyLines:[
-      {code:'row = tl.program_id(0)',why:'Triton 的编程单位是整个 Block（Program），不是单个线程！这里每个 Program 负责处理矩阵的一整行。'},
-      {code:'cols = tl.arange(0, BLOCK_N); mask = cols < N',why:'Triton 要求分块尺寸 BLOCK_N 必须是 2 的幂（如 next_power_of_2(N)），因此末尾超出实际列宽的位置必须用 mask 屏蔽读写！'},
+      {code:'row = tl.program_id(0)',why:'这个例子采用一维网格。每个程序读入一行，沿列计算平方和。'},
+      {code:'cols = tl.arange(0, BLOCK_N); mask = cols < N',why:'这里的范围以 0 开始，块宽取覆盖 N 的二次幂。末尾可能多出若干位置，用掩码屏蔽越界访问。'},
       {code:'tl.load(..., mask=mask, other=0.0)',why:'给越界掩码位置显式填 other=0.0，避免垃圾值污染平方和归约 tl.sum(x * x)。'},
-      {code:'triton.next_power_of_2(N)',why:'动态适配任意隐藏维度 N（如 48、144、512），同时保证硬件向量化对齐。'}
+      {code:'triton.next_power_of_2(N)',why:'给这次编译选择能覆盖整行的块宽。行太长会增加资源压力，需要考虑分块归约。'}
     ],
     pitfalls:[
       {err:'ValueError: arange range must be power of 2',fix:'tl.arange(0, BLOCK_N) 的 BLOCK_N 必须是编译期常量 (tl.constexpr) 且为 2 的幂，用 triton.next_power_of_2(N) 传入。'},
-      {err:'Windows 本机装不上官方 triton 包',fix:'官方 Triton 主推 Linux + CUDA（实验室 L20 / 4090 / Jetson 均原生支持）；在实验台切远程 SSH 到 Linux 显卡跑即可。'},
-      {err:'忘记热身把首次 JIT 编译时间算进延迟',fix:'Triton 首次调用会做 LLVM→PTX 编译（几百毫秒），测速前必须先跑 10–30 次 warmup！'}
+      {err:'本机找不到合适的 triton 包',fix:'核对对应版本的操作系统、处理器架构、驱动与 GPU 支持范围。可以先在已有的 Linux CUDA 环境做练习。'},
+      {err:'首次运行很慢',fix:'第一次运行可能包括即时编译。冷启动和预热后的稳态延迟分开记录，报告形状、数据类型和预热次数。'}
     ],
     checklist:[
       '理解 Triton 的 Block 级 SPMD 思维与 CUDA Thread 级思维的对应关系',
@@ -875,12 +917,12 @@ int main() {
       '知道 Triton 适合 Memory-Bound 融合，极小微秒级算子仍需配合 CUDA Graph 消发射开销'
     ],
     interviews:[
-      {q:'什么时候用 Triton，什么时候必须手写 CUDA C++？',a:'Memory-Bound 算子融合（RMSNorm/LayerNorm/Softmax/CrossEntropy/RoPE/量化反量化）首选 Triton，开发快 10 倍且能达到 80%–95% 手写性能；但需要精细 Warp 级指令调度、非规则稀疏拓扑、无 Python 环境的嵌入式部署（Jetson C++）或极致 GEMM/Tensor Core 压榨时仍需手写 CUDA C++。'},
-      {q:'Triton 核函数为什么能省显存带宽？',a:'它把原本 PyTorch 拆成 3–5 个独立核的中间张量留在片上寄存器/SRAM 里一次性算完（RMSNorm + 乘权重 + 激活），把 DRAM 往返次数从 6–8 次压到 1 读 1 写。'}
+      {q:'怎样选择 Triton 或 CUDA C++？',a:'用同一组形状和误差约束比较原生库与融合实现。要快速试验按行归约时可以先写 Triton，若目标端需直接链接 C++ 或要精细控制线程协作，再评估 CUDA C++。'},
+      {q:'融合总能省带宽吗？',a:'本例有机会省去中间张量的写回和重读，仍然要读取输入和权重。块宽过大可能发生寄存器溢出，真实读写量和时间都需要测。'}
     ],
     files:[
       {
-        path:'triton_ops/fused_rmsnorm_gelu.py',
+        path:'triton_ops/fused_rmsnorm_silu.py',
         content:`import torch
 import triton
 import triton.language as tl
@@ -898,78 +940,98 @@ def fused_rmsnorm_silu_kernel(X, W, Y, stride, N, eps, BLOCK_N: tl.constexpr):
     tl.store(Y + row * stride + cols, y, mask=mask)
 
 def fused_rmsnorm_silu(x: torch.Tensor, w: torch.Tensor, eps: float = 1e-5):
+    if not (x.is_cuda and w.device == x.device and x.ndim >= 1 and x.numel() and
+            w.shape == (x.shape[-1],) and x.dtype == w.dtype == torch.float16 and 0 < x.shape[-1] <= 4096):
+        raise ValueError("Example expects nonempty CUDA FP16 rows up to width 4096 and matching 1D weights")
+    w = w.contiguous()
     x2 = x.contiguous().view(-1, x.shape[-1])
     y = torch.empty_like(x2)
     N = x2.shape[-1]
     BLOCK_N = triton.next_power_of_2(N)
-    fused_rmsnorm_silu_kernel[(x2.shape[0],)](x2, w, y, x2.stride(0), N, eps, BLOCK_N=BLOCK_N)
+    with torch.cuda.device(x.device):
+        fused_rmsnorm_silu_kernel[(x2.shape[0],)](x2, w, y, x2.stride(0), N, eps, BLOCK_N=BLOCK_N)
     return y.view_as(x)
 
 if __name__ == "__main__":
-    x = torch.randn(64, 512, device="cuda", dtype=torch.float16)
-    w = torch.ones(512, device="cuda", dtype=torch.float16)
-    out = fused_rmsnorm_silu(x, w)
-    ref_rms = x.float() * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-5) * w.float()
-    ref = (ref_rms * torch.sigmoid(ref_rms)).half()
-    print("Max abs err:", (out - ref).abs().max().item())
+    torch.manual_seed(7)
+    for n in (48, 144, 512):
+        x = torch.randn(64, n, device="cuda", dtype=torch.float16)
+        w = torch.randn(n, device="cuda", dtype=torch.float16)
+        out = fused_rmsnorm_silu(x, w)
+        ref_rms = x.float() * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + 1e-5) * w.float()
+        ref = (ref_rms * torch.sigmoid(ref_rms)).half()
+        torch.testing.assert_close(out, ref, atol=2e-3, rtol=2e-3)
+        print("Width", n, "max abs err:", (out - ref).abs().max().item())
 `
       }
     ],
-    cmd:'python triton_ops/fused_rmsnorm_gelu.py'
+    cmd:'python triton_ops/fused_rmsnorm_silu.py'
   },
   {
     id:'trt_pipeline',
-    title:'ONNX 导出 → TensorRT FP16 / INT8 引擎 + CUDA Graph 部署脚手架',
+    title:'从 PyTorch 导出 ONNX，核对输出并测试 TensorRT',
     tag:'TensorRT / ONNX',
     level:'工业部署 · 端侧落地',
-    desc:'端侧与工业部署最标准的落地链路：从 PyTorch 干净导出静态/动态 ONNX，用 trtexec 构建 FP16 引擎、导出逐层 JSON 耗时表并量化 CUDA Graph 加速收益。',
-    tree:['deploy_trt/','├── export_onnx.py         # PyTorch -> ONNX 导出 + onnxruntime 精度对拍','└── export_and_bench.sh    # trtexec 构建 FP16 引擎 + dumpProfile + CUDA Graph 对照'],
+    desc:'从固定形状、浮点输入的模型开始。在 CPU 上检查 ONNX Runtime 输出，再到目标 NVIDIA 设备上构建引擎。用同一引擎比较 CUDA Graph 两种设置。',
+    tree:['deploy_trt/','├── export_onnx.py         # 静态导出与 CPU 输出核对','└── export_and_bench.sh    # trtexec 构建引擎、配对测速、单独采集逐层数据'],
     whyLines:[
-      {code:'model.eval(); torch.onnx.export(..., opset_version=17)',why:'必须先切 eval() 冻结 Dropout/BN；opset 17 广泛兼容 LayerNorm 等现代算子且被 TensorRT 8.6+/10 良好支持。'},
-      {code:'--dumpLayerInfo --dumpProfile --exportProfile=trt_profile.json',why:'把 TensorRT 融合后的每一层真实 GPU 耗时导出为 JSON，直接粘贴进 EdgeLab Tab 1 即可拆解热点算子！'},
-      {code:'--useCudaGraph',why:'打开 TensorRT 内置静态图捕获，端侧 Batch=1 小模型常可再砍掉 30%–65% 的 CPU 发射开销。'},
-      {code:'--warmUp=200 --iterations=500',why:'先热身让 GPU 锁频与缓存稳定，再跑 500 次取稳健中位数与 P95/P99，杜绝单次冷启动假数据。'}
+      {code:'model.eval() / dynamo=True',why:'先设置评估行为。用固定输入样例做导出，按实际支持情况选择 PyTorch、ONNX 和推理后端版本。'},
+      {code:'np.testing.assert_allclose(actual, expected, ...)',why:'先让两种后端接收相同的数组，比较每个输出。教学示例只用一条输入，上线前还需真实验证集和设备端输出。'},
+      {code:'trtexec --help',why:'常见 10.x 用 --useCudaGraph 开启图，11.x 默认开启，用 --noCudaGraph 关闭。11.x 默认不含数据传输。以本机帮助和运行日志为准。'},
+      {code:'--warmUp=200 --iterations=500',why:'预热时长以毫秒计，迭代数是下限，还会受最短计时持续时间影响。比较时记录实际次数、计时范围和图捕获是否成功。'}
     ],
     pitfalls:[
-      {err:'ONNX 导出成功但 TensorRT 解析报 Unsupported ONNX data type / op',fix:'检查是否使用了动态 Python 控制流、复数或 einsum；用 onnxsim (onnx-simplifier) 先折叠常量再喂给 trtexec。'},
-      {err:'开启 --fp16 后输出变成 NaN 或精度明显下降',fix:'某层中间激活超过 FP16 最大值 65504！用 --precisionConstraints=obey --layerPrecisions=LayerName:fp32 将敏感层回退到 FP32。'},
-      {err:'生成的 .engine 文件换一张不同型号显卡无法加载',fix:'TensorRT .engine 严格绑定目标显卡 SM 架构与 TRT 版本！必须在目标部署卡（如 Jetson Orin 本机）上就地 build engine。'}
+      {err:'导出成功，目标端解析失败',fix:'查看 TensorRT 第一个报错节点，核对模型的 opset、类型、形状和目标版本的支持范围。通过 CPU 对照并不代表目标后端也支持。'},
+      {err:'旧教程中的 --fp16 无法使用',fix:'TensorRT 11.x 移除了构建时的精度开关，需在模型中表达精度。先用浮点基线，再评估显式低精度模型的输出误差和延迟。'},
+      {err:'换设备后引擎无法加载',fix:'默认序列化引擎有平台、版本和设备限制。最稳妥的是在目标环境重新构建。需要跨版本或跨设备时单独验证兼容选项和性能。'}
     ],
     checklist:[
-      '知道如何导出带 dynamic_axes 的 ONNX 并用 onnxruntime 核对最大绝对误差 < 1e-4',
-      '会读 trtexec 的 GPU Compute Time vs Host Latency 差值（判断是否存在 Launch Bound）',
-      '能把 trt_profile.json 导出并分析融合后哪些层占用了 Top-3 时间',
-      '理解 TensorRT 引擎为何不能跨 GPU 架构直接拷贝以及 FP16 溢出回退策略'
+      '解释固定输入 [1, 5, 14] 与训练批大小的区别',
+      '先按相同权重核对 CPU 输出，再规划目标端验证集',
+      '确认测速是否含传输、图捕获是否成功，并单独分析逐层开销',
+      '区分硬件相关的引擎文件、通用交换模型和训练权重'
     ],
     interviews:[
-      {q:'trtexec 报告里 Host Latency 明显大于 GPU Compute Time 说明什么？怎么优化？',a:'说明推理是 CPU 发射/调度受限（Launch Bound）或 H2D/D2H 同步拷贝拖累。优先开启 --useCudaGraph 消除逐层发射，并用 --noDataTransfers 排查是不是传输主导。'},
-      {q:'TensorRT 构建引擎时主要做了哪些自动优化？',a:'层与张量融合（Conv+BN+ReLU、残差融合）、精度校准（FP16/INT8）、针对当前 SM 架构的内核自动调优（Tactic Selection）、静态张量显存复用池与多流执行调度。'}
+      {q:'Host Latency 明显大于 GPU Compute Time，先看什么？',a:'在 trtexec 的口径里，Host Latency 包含 H2D、GPU 计算和 D2H。先看传输时间。要分析提交瓶颈，还要比较 Enqueue Time 和 GPU Compute Time，并结合时间线与图捕获对照。'},
+      {q:'为何单独采集逐层数据？',a:'逐层分析可能改变时序。先使用同一引擎、相同形状和传输选项做两次计时，再单独导出 profile 定位热点。融合后的引擎层未必和原模型算子一一对应。'}
     ],
     files:[
       {
         path:'deploy_trt/export_and_bench.sh',
         content:`#!/usr/bin/env bash
 set -euo pipefail
-MODEL_ONNX=\${1:-model.onnx}
-ENGINE_FP16=\${MODEL_ONNX%.onnx}_fp16.engine
-
-echo "[1/3] 构建 FP16 TensorRT 引擎并导出逐层耗时..."
-trtexec --onnx="\$MODEL_ONNX" \\
-        --saveEngine="\$ENGINE_FP16" \\
-        --fp16 --warmUp=200 --iterations=500 \\
-        --dumpLayerInfo --dumpProfile \\
-        --exportProfile=trt_profile.json
-
-echo "[2/3] 对比开启 CUDA Graph 静态图重放..."
-trtexec --loadEngine="\$ENGINE_FP16" \\
-        --useCudaGraph --warmUp=200 --iterations=500
-
-echo "[3/3] 提示：可将 trt_profile.json 粘贴到 EdgeLab「异构加速营 -> Roofline 与 Profiler 破案」解析！"
+MODEL_ONNX=model.onnx
+if (( $# )); then MODEL_ONNX="$1"; fi
+ENGINE=edgelab_baseline.engine
+HELP="$(trtexec --help 2>&1)"
+if [[ ! -f "$MODEL_ONNX" ]]; then echo "Missing model: $MODEL_ONNX" >&2; exit 1; fi
+if [[ "$HELP" == *"--noCudaGraph"* && "$HELP" == *"--includeDataTransfers"* ]]; then
+    # TensorRT 11.x defaults: graph on, transfers off.
+    without=(--noCudaGraph)
+    with=()
+elif [[ "$HELP" == *"--useCudaGraph"* && "$HELP" == *"--noDataTransfers"* ]]; then
+    # TensorRT 10.x: explicitly exclude transfers in both runs.
+    without=(--noDataTransfers)
+    with=(--noDataTransfers --useCudaGraph)
+else
+    echo "Check graph and transfer flags in this build of trtexec." >&2
+    exit 2
+fi
+trtexec --onnx="$MODEL_ONNX" --saveEngine="$ENGINE" --skipInference
+echo "Graph off, no H2D/D2H"
+trtexec --loadEngine="$ENGINE" --warmUp=200 --iterations=500 "\${without[@]}"
+echo "Graph requested, no H2D/D2H. Check the capture log."
+trtexec --loadEngine="$ENGINE" --warmUp=200 --iterations=500 "\${with[@]}"
+echo "Separate layer profiling, graph off"
+trtexec --loadEngine="$ENGINE" "\${without[@]}" --dumpProfile --exportProfile=trt_profile.json
 `
       },
       {
         path:'deploy_trt/export_onnx.py',
-        content:`import numpy as np, torch, torch.nn as nn
+        content:`import numpy as np
+import onnxruntime as ort
+import torch
+from torch import nn
 
 class TinyEdgeNet(nn.Module):
     def __init__(self, d=48):
@@ -978,15 +1040,19 @@ class TinyEdgeNet(nn.Module):
     def forward(self, x):
         return self.net(x)
 
+torch.manual_seed(7)
 model = TinyEdgeNet().eval()
 dummy = torch.randn(1, 5, 14)
 torch.onnx.export(
-    model, (dummy,), "model.onnx",
-    opset_version=17,
+    model, (dummy,), "model.onnx", dynamo=True, external_data=False,
     input_names=["x"], output_names=["y"],
-    dynamic_axes={"x": {0: "batch"}, "y": {0: "batch"}},
 )
-print("Exported model.onnx cleanly! Shape:", tuple(model(dummy).shape))
+with torch.inference_mode():
+    expected = model(dummy).numpy()
+session = ort.InferenceSession("model.onnx", providers=["CPUExecutionProvider"])
+actual = session.run(["y"], {"x": dummy.numpy()})[0]
+np.testing.assert_allclose(actual, expected, atol=1e-5, rtol=1e-4)
+print("PyTorch vs ORT CPU", actual.shape, "max abs err", np.abs(actual - expected).max())
 `
       }
     ],
