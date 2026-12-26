@@ -6,6 +6,7 @@ import {atomic} from './store.mjs'
 import {requireProvider,getSession,mentorStatus} from './mentor-status.mjs'
 import {uuid,createDedicated,deskBinding,deskName} from './mentor-projects.mjs'
 import {askMentor} from './mentor-native.mjs'
+import {confirmPaper} from './paper-xray.mjs'
 import {readProjectMemory,validMemoryKey} from './project-memory.mjs'
 
 const dbPath=join(home,'mentor-library.json')
@@ -177,17 +178,20 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
     must(typeof raw==='string'&&raw.trim()&&raw.length<=3600,'请填写 1 到 3600 字的问题。')
     must(p.material===undefined||typeof p.material==='string'&&p.material.length<=6500,'请缩短所附材料。')
     const material=p.material?.trim()||'',text=raw.trim()
-    const prompt=[material?'【本次材料】\n'+material:'','【我的问题】\n'+text].filter(Boolean).join('\n\n')
     const d=read(),chat=findChat(d,p),project=findProject(d,p,chat.projectId)
-    const memKey=validMemoryKey(p.workspaceKey)?p.workspaceKey:(validMemoryKey(project.workspaceKey)?project.workspaceKey:'')
-    const memory=memKey?readProjectMemory(memKey):''
     must(chat.version===p.version,badVersion)
     must(!busy.has(chat.id),'正在回答这条对话，请勿重复发送。')
     must(typeof p.model==='string'&&typeof (p.effort??'')==='string')
     must(!signal?.aborted,'已停止。')
+    const special=!!chat.scope?.startsWith('xray:')
+    must(special===!!p.xray,'请从这篇论文的精读页预览并发送问题。')
+    const paper=special?confirmPaper(p,chat):null
+    const prompt=paper?.prompt||[material?'【本次材料】\n'+material:'','【我的问题】\n'+text].filter(Boolean).join('\n\n')
+    const memKey=validMemoryKey(p.workspaceKey)?p.workspaceKey:(validMemoryKey(project.workspaceKey)?project.workspaceKey:'')
+    const memory=!special&&memKey?readProjectMemory(memKey):''
     busy.add(chat.id)
     const title=chat.auto?Array.from(text.replace(/\s+/gu,' ')).slice(0,29).join(''):chat.title
-    let started=false,lastWrite=0
+    let started=false,lastWrite=0,previous=''
     try{
       const onStarted=nativeId=>{
         must(!started&&uuid(nativeId)&&(!chat.nativeId||nativeId===chat.nativeId),'无法确认原会话，已中止。')
@@ -200,9 +204,14 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
         started=true
       }
       const result=await talk({project:{...project},chat:cardWithId(chat),model:p.model,effort:p.effort,prompt,memory,
-        title:project.name===deskName?title:project.name+' · '+title},
+        paperReading:special,title:special?'Nature Paper X-Ray · 论文精读':project.name===deskName?title:project.name+' · '+title},
         {signal,onStarted,onText:value=>{
-          if(!signal?.aborted&&now()-lastWrite>=65){emit({text:value});lastWrite=now()}
+          if(signal?.aborted||now()-lastWrite<(special?150:65))return
+          // Long readings can span tens of thousands of characters. Re-sending
+          // each full prefix would make the local stream grow quadratically.
+          if(special&&value.startsWith(previous))emit({append:value.slice(previous.length)})
+          else emit({text:value})
+          previous=value;lastWrite=now()
         }})
       must(!signal?.aborted,'已停止。')
       must(started&&result.reply&&typeof result.reply==='string','本次回答不完整，请查看原会话。')
@@ -210,7 +219,8 @@ export function createMentorStore({file=dbPath,talk=askMentor,bridge=deskBinding
         const row=findChat(db,p)
         must(row.nativeId===result.nativeId&&row.version===p.version+1,badVersion)
         const at=now()
-        row.messages.push({me:true,text,attached:material.length,at},{me:false,text:result.reply,model:p.model,effort:p.effort,at})
+        row.messages.push({me:true,text,attached:paper?.meta?.chars||material.length,at,
+          ...(paper?.meta?{xray:paper.meta}:{})},{me:false,text:result.reply,model:p.model,effort:p.effort,at})
         row.updated=findProject(db,p,row.projectId).updated=at
         row.model=p.model;row.effort=p.effort;row.version++
         delete row.interrupted

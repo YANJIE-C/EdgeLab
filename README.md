@@ -5,6 +5,10 @@ EdgeLab 是一套面向研究生与工程开发者的**本地优先（Local-Firs
 
 ---
 
+## 从一篇论文开始
+
+在 **论文库 → X-Ray 精读** 选取本地 PDF 或 Zotero 附件。先核对文字和页码，预览后分别向 Codex 或 Gemini 提问。读完可以逐节对照推导，跳回原文，写入笔记或转成一道练习。参见 [精读、对读和发送范围](docs/PAPER_XRAY.md) 与 [上游技能许可](plugins/nature-skills/ORIGIN.md)。
+
 ## 没有 VS Code / Zotero / Codex / GPU 也能用吗？
 
 **完全可以！零外置软件也能直接跑起来。** EdgeLab 内置了 **WASM Clang C++17 编译器（`@yowasp/clang`）** 与 **Monaco 代码编辑器**，**只需要 Node.js >= 20** 就能开箱使用全部核心功能；VS Code、Zotero、Codex / Gemini 与远程 SSH 均为**按需解锁的可选增强**：

@@ -48,7 +48,7 @@ export default function Source(){
 
   // Built-in state
   const [i,select]=useState(findStep(sourceRange[0])),[visible,show]=useState(false),[selected,choose]=useState(''),[selInfo,setSelInfo]=useState(null),[selDismissed,setSelDismissed]=useState(false),[full,expand]=useState(false)
-  const [wrap,toggle]=useState(true),[tab,change]=useState('guide'),[small,side]=useState('explain')
+  const [wrap,toggle]=useState(true),[tab,change]=useState(sourceRange[2]==='notes'?'notes':'guide'),[small,side]=useState('explain')
   const [wide,adjust]=useStored('source-split',35),[quickProv,setQuickProv]=useStored('source-quick-provider','chatgpt')
   const [mentorPreset,setMentorPreset]=useState(null),[pinnedSnippet,setPinnedSnippet]=useState(null),[pickedHitIdx,setPickedHitIdx]=useState(0)
   const [quickAddOpen,setQuickAddOpen]=useState(false)

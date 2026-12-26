@@ -5,6 +5,7 @@ import {api,Btn,Busy,cx,Drag,Empty,useStored} from './shared'
 import {Cover} from './PdfView'
 import {LibraryDialog,PluginPanel,ZotIcon,folderPath,scopeLabel,zoteroHref,zoteroPdf} from './LibraryDialogs'
 import PaperReader from './PaperReader'
+import {readingLink} from './features/xray/links'
 
 const fallback={online:false,items:[],collections:[],folders:[],plugins:{},trash:[],rev:0}
 const sortLabels={default:'文库顺序',title:'标题',authors:'作者',date:'年份',added:'添加时间',pdf:'附件数'}
@@ -84,6 +85,7 @@ function Inspector({item,folders,pages,saved,pin,read,opening,show,choose,filter
       <p className="byline">{[item.authors,item.date].filter(Boolean).join(' · ')||'未填写作者与年份'}</p>
       <div className="inspectActions">
         {pdf&&<Btn icon={BookOpen} busy={!!opening} look="primary" onClick={follow}>{page>1?'继续第 '+page+' 页':'开始阅读'}</Btn>}
+        {pdf&&<Btn icon={GraduationCap} data-testid="library-xray" busy={!!opening} look="outline" onClick={()=>read(item,pdf,undefined,true)}>X-Ray 精读</Btn>}
         {first&&<Btn icon={ArrowRight} look="outline" onClick={()=>read(item,pdf,first[1])}>{first[0]}</Btn>}
         {native&&pdf&&<a className="btn outline" href={zoteroPdf(pdf,page)}><ZotIcon size={15}/>Zotero 阅读</a>}
         {!pdf&&attachable&&<Btn icon={Paperclip} look="outline" onClick={()=>show({op:'import',scope:getScope(item),record:item})}>添加 PDF</Btn>}
@@ -225,13 +227,30 @@ export default function Library({Guide,Coach,firstSteps={},localGuide,defaultPro
     }catch(e){tell(e.message,'warn')}
     finally{launchSet(false)}
   }
-  async function read(item,pdf,start){
+  // A local link opens only an attachment already in this library. It never sends a prompt.
+  const seenXray=useRef('')
+  useEffect(()=>{
+    function fromLink(){
+      const request=readingLink(location.hash)
+      if(!request){seenXray.current='';return}
+      if(loading||view!=='papers'||seenXray.current===location.hash)return
+      const item=all.find(i=>i.pdfs.some(p=>p.key===request.key))
+      if(!item)return
+      seenXray.current=location.hash
+      choose('all',item.key)
+      read(item,item.pdfs.find(p=>p.key===request.key),request.page,request)
+    }
+    fromLink()
+    window.addEventListener('hashchange',fromLink)
+    return ()=>window.removeEventListener('hashchange',fromLink)
+  },[all,loading,view])
+  async function read(item,pdf,start,xray=false){
     if(!pdf)return
     const seq=++reader.current
     showGuide(false);problem('');wait(pdf.key)
     try{
       const opened=await api('paper',{key:pdf.key})
-      if(seq===reader.current)readBook({item,pdf,opened,start,token:seq})
+      if(seq===reader.current)readBook({item,pdf,opened,start,token:seq,xray})
     }catch(e){if(seq===reader.current){problem(e.message);tell(e.message,'warn')}}
     finally{if(seq===reader.current)wait('')}
   }
@@ -333,7 +352,7 @@ export default function Library({Guide,Coach,firstSteps={},localGuide,defaultPro
   const dialogs=modal?.op==='plugins'?<PluginPanel library={library} refresh={refresh} launch={launch} close={close} busy={loading||openingZ}/>:
     modal?<LibraryDialog dialog={modal} folders={folders} library={library} close={close} done={done}/>:null
   if(book)return <>
-    <PaperReader key={book.pdf.key+(book.token||'')} book={book} back={()=>readBook(null)} library={library} showPlugins={showPlugins}
+    <PaperReader key={book.pdf.key+(book.token||'')} book={book} back={()=>{readBook(null);seenXray.current='';if(location.hash.startsWith('#papers/xray/'))history.replaceState(null,'','#papers')}} library={library} showPlugins={showPlugins}
       fullDoc={()=>show({op:'pdf2zh',record:book.pdf,scope:'zotero'})} refresh={async()=>{if(await refresh())tell('附件列表已刷新，返回论文库可查看。')}}
       Coach={Coach} localGuide={localGuide} defaultPrompt={defaultPrompt}/>
     {dialogs}

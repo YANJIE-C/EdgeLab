@@ -5,6 +5,7 @@ import {api,Btn,Busy,callText,CopyButton,cx,dateLabel,display,saveDownload} from
 import {Account,AccountDetails,ModelPicker} from './features/mentor/Account'
 import Conversations from './features/mentor/Conversations'
 import {useLibrary} from './features/mentor/useLibrary'
+import {readingHref} from './features/xray/links'
 import {clearRun,draft,getPref,promptWith,setPref,startRun,stopRun,sync,titles,useAccount,usePreference} from './features/mentor/session'
 import {useRoleConfig} from './aiRoles'
 import {buildProjectMemoryMarkdown,isBuiltinProject,useProjects} from './projectsStore'
@@ -125,7 +126,8 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
   const messages=legacy?before:chat?.messages||[]
   const edit=text=>{write(text);draft(key,text)}
   const material=include&&context?context.trim().slice(0,6500):''
-  const canAsk=ready&&!legacy&&!!project&&!busy&&!changing&&!!details?.available&&index.connected&&!!selected&&!!input.trim()
+  const reading=readingHref(chat,provider)
+  const canAsk=!reading&&ready&&!legacy&&!!project&&!busy&&!changing&&!!details?.available&&index.connected&&!!selected&&!!input.trim()
   const submit=async()=>{
     if(!canAsk||sending.current)return
     sending.current=true
@@ -200,7 +202,7 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
           <div className="suggestions">{prompts.map(p=><button type="button" key={p} onClick={()=>{edit(p);box.current?.focus()}}>{p}</button>)}</div>
         </div>:null}
       {!legacy&&!!before.length&&<button className="archiveButton" onClick={()=>history(true)}><History size={13}/>查看本主题旧版记录</button>}
-      {!legacy&&chat?.scope&&chat.scope!==scope&&<div className="archiveNote">这条对话来自其他页面。附件取自你现在打开的页面。</div>}
+      {!legacy&&!reading&&chat?.scope&&chat.scope!==scope&&<div className="archiveNote">这条对话来自其他页面。附件取自你现在打开的页面。</div>}
       {messages.map((m,i)=><Message key={i} m={m} provider={provider} onRemember={onRemember} onCaptureSyntax={onCaptureSyntax} selectedCode={context?.match(/```[\w+-]*\n([\s\S]*?)```/)?.[1]?.trim()||''}/>)}
       {!legacy&&busy&&<>
         <Message m={{me:true,text:run.question}} provider={provider}/>
@@ -217,7 +219,10 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
         <small>{chat?.session?'将在该导师的原对话里继续，原有上下文仍会生效。':'将开启独立对话。'}{include&&context?.length>6500?'附件仅取前 6500 字。':''}</small>
       </div>}
     </div>
-    <div className="compose">
+    {reading?<div className="compose"><div className="archiveNote">
+      <span>本条精读只在原论文范围内继续，避免附带其他材料。</span>
+      <a className="btn outline" data-testid="reopen-xray" href={reading} target="_blank" rel="noreferrer">回到精读</a>
+    </div></div>:<div className="compose">
       <div className="attachLine">
         {context&&<button className={cx('attach',include&&'active')} aria-pressed={include} disabled={busy}
           title="只附上当前页面准备的代码或文字，可在预览里核对" onClick={()=>attach(!include)}>
@@ -236,7 +241,7 @@ function Chat({book,provider,scope,lead,context,prompts,initial,defaultAttach,pr
         </div>
       </div>
       <small>{include?'已附 '+material.length+' 字，发送前请预览。':'本次不附材料。'}发送将使用 {titles[provider]} 额度。</small>
-    </div>
+    </div>}
   </section>
 }
 

@@ -80,7 +80,7 @@ export async function readReply(body,signal,onText){
   if(!r.ok)throw Error((await r.json()).error||'未能连接本机服务。')
   if(!r.body)throw Error('浏览器不支持流式显示，请更新后重试。')
   const reader=r.body.getReader(),decoder=new TextDecoder()
-  let tail=''
+  let tail='',reply=''
   for(;;){
     const {value,done}=await reader.read()
     tail+=decoder.decode(value,{stream:!done})
@@ -91,7 +91,8 @@ export async function readReply(body,signal,onText){
       const item=JSON.parse(line)
       if(item.error)throw Error(item.error)
       if(item.done)return item.done
-      if(item.text)onText(item.text)
+      if(typeof item.text==='string')onText(reply=item.text)
+      else if(typeof item.append==='string')onText(reply+=item.append)
     }
     if(done)break
   }

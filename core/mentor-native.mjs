@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process'
+import {paperRole} from './paper-xray.mjs'
 import {createInterface} from 'node:readline'
 import {relative} from 'node:path'
 import {chatConfig,mentorEnv,mentorIssue,withCodex} from './codex-pipe.mjs'
@@ -42,7 +43,7 @@ const baseParams=(cwd,model,instructions=mentorRole)=>({
   cwd,runtimeWorkspaceRoots:[cwd],model,modelProvider:'openai',approvalPolicy:'never',
   sandbox:'read-only',useSearchMcp:false,baseInstructions:instructions,config:chatConfig
 })
-export async function codexChat({exe,target,nativeId,model,effort,prompt,title,instructions=mentorRole,memory=''},{signal,onText=()=>{},onStarted=()=>{},connect=withCodex}={}){
+export async function codexChat({exe,target,nativeId,model,effort,prompt,title,instructions=mentorRole,memory='',timeoutMs=timeout},{signal,onText=()=>{},onStarted=()=>{},connect=withCodex}={}){
   const {cwd,id:projectId}=target
   let threadId,turnId,activeItem='',answer='',final='',delta='',resolve,reject
   const done=new Promise((r,j)=>{resolve=r;reject=j})
@@ -83,9 +84,9 @@ export async function codexChat({exe,target,nativeId,model,effort,prompt,title,i
     // Naming is cosmetic. A failure here must not cause the question to be sent twice.
     if(!nativeId&&title)await send('thread/name/set',{threadId,name:title.slice(0,100)}).catch(()=>{})
     return {nativeId:threadId,reply}
-  },{cwd,signal,timeout,event})
+  },{cwd,signal,timeout:timeoutMs,event})
 }
-export function geminiChat({exe,target,nativeId,model,prompt,memory=''},{signal,onText=()=>{},onStarted=()=>{},launch=spawn}={}){
+export function geminiChat({exe,target,nativeId,model,prompt,instructions=mentorRole,memory='',timeoutMs=timeout},{signal,onText=()=>{},onStarted=()=>{},launch=spawn}={}){
   if(!uuid(target.id)||nativeId&&!uuid(nativeId))throw Error('无法识别 Gemini 项目或会话。')
   if(signal?.aborted)throw Error('已停止。')
   const args=['--no-server','--settings',JSON.stringify(geminiPolicy),'--disable-slash-commands',
@@ -110,7 +111,7 @@ export function geminiChat({exe,target,nativeId,model,prompt,memory=''},{signal,
       }
     }
     const stop=()=>end(Error('已停止。'))
-    const timer=setTimeout(()=>end(Error('Gemini 响应超时，未自动重发。')),timeout)
+    const timer=setTimeout(()=>end(Error('Gemini 响应超时，未自动重发。')),timeoutMs)
     signal?.addEventListener('abort',stop,{once:true})
     p.stdin.on('error',()=>end(Error('无法向本机 agy 发送内容。')))
     p.on('error',()=>end(Error('无法启动本机 agy。')))
@@ -129,7 +130,7 @@ export function geminiChat({exe,target,nativeId,model,prompt,memory=''},{signal,
           sent=true
           onStarted(known)
           // stream-json treats each line as a turn. Encode exactly one user event even for multiline code.
-          const content=composeInstructions(mentorRole,memory)+'\n\n'+prompt
+          const content=composeInstructions(instructions,memory)+'\n\n'+prompt
           p.stdin.end(JSON.stringify({event:'user',message:{content}})+'\n')
         }else if(v.event==='step_update'&&sent){
           const step=v.step_update
@@ -147,13 +148,13 @@ export function geminiChat({exe,target,nativeId,model,prompt,memory=''},{signal,
     })
   })
 }
-export async function askMentor({project,chat,model,effort,prompt,title,memory=''},handlers){
+export async function askMentor({project,chat,model,effort,prompt,title,memory='',paperReading=false},handlers){
   const provider=project.provider
   const target=targetOf(project)
   const session=await getSession(provider,model,effort)
   const talk=(provider==='codex'||provider==='chatgpt')?codexChat:geminiChat
-  const instructions=provider==='chatgpt'?chatModeRole:mentorRole
+  const instructions=paperReading?paperRole:provider==='chatgpt'?chatModeRole:mentorRole
   try{
-    return await talk({...session,target,nativeId:chat.nativeId,prompt,title,instructions,memory},handlers)
+    return await talk({...session,target,nativeId:chat.nativeId,prompt,title,instructions,memory,timeoutMs:paperReading?540000:timeout},handlers)
   }finally{invalidateMentor(provider)}
 }

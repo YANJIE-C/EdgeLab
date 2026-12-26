@@ -152,13 +152,14 @@ function paintMarks(target,marks,spot,scroll) {
   }
   return ()=>layer.remove()
 }
-export default function PdfView({opened,page,jump,onSelect,count,onCount,annotations,spot}){
+export default function PdfView({opened,page,jump,onSelect,count,onCount,annotations,spot,onDocument}){
   const [filter,setFilter]=usePreference(useJournalState(),'pdfFilter','none','pdf-filter')
   const night=filter==='night'
   const {doc,lib,loading,error}=usePdf(opened)
   const [zoom,change]=useState(1),[num,edit]=useState(String(page)),[width,update]=useState(0)
   const [rendering,setBusy]=useState(true),[problem,problemSet]=useState(''),[find,show]=useState(false)
   const mount=useRef(null),outer=useRef(null)
+  useEffect(()=>{onDocument?.(doc||null,error||'')},[doc,error,onDocument])
   const current=doc?clamp(page,1,doc.numPages):page
   const [realSize,setSize]=useState(null),[target,paint]=useState(null)
   useLayoutEffect(()=>{if(target?.page===current)return paintMarks(target,annotations,spot,outer.current)},[current,target,annotations,spot])

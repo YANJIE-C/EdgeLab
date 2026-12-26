@@ -38,6 +38,7 @@ import './styles/bench.css'
 import './styles/typography.css'
 import './styles/guide.css'
 import './styles/mastery.css'
+import './styles/xray.css'
 import {applyTypography,loadTypography} from './typography'
 
 const Top=memo(Header)

@@ -1,5 +1,5 @@
 import {useNavigation,useJournalState} from './contexts'
-import {useEffect,useRef,useState} from 'react'
+import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react'
 import {ArrowDownToLine,ArrowLeft,ArrowUpRight,Bookmark,BookmarkCheck,Check,Code2,GripVertical,Languages,Link2,LoaderCircle,NotebookPen,PanelRightClose,PanelRightOpen,Plus,Quote,Sparkles,Trash2,X,Zap} from 'lucide-react'
 import {Btn,clamp,CopyButton,cx,Drag,Label,Note,saveDownload,two,useStored} from './shared'
 import PdfView from './PdfView'
@@ -8,13 +8,18 @@ import Translation from './Translation'
 import {ZotIcon,zoteroPdf} from './LibraryDialogs'
 import {useProjects} from './projectsStore'
 
+const Xray=lazy(()=>import('./features/xray/Xray'))
+
 export default function PaperReader({book,back,library,showPlugins,fullDoc,refresh,localGuide={},Coach,defaultPrompt}){
   const {item,pdf,opened,start}=book
   const {view,addFrom,go,goLesson,goSource,tell}=useNavigation()
   const {saved,pin,notes,saveNote,pages,rememberPage,settings,changeSettings}=useJournalState()
   const {active:proj,updateActive}=useProjects()
   const [page,goPage]=useState(start||pages[pdf.key]||1),[count,setCount]=useState(null)
-  const [selection,select]=useState(''),[tab,setTab]=useState('notes'),[full,focus]=useState(false)
+  const [selection,select]=useState(''),[tab,setTab]=useState(book.xray?'xray':'notes'),[full,focus]=useState(false)
+  const [documentState,setDocument]=useState({})
+  const bindDocument=useCallback((doc,error)=>setDocument({doc,error}),[])
+  const [visitedXray,visitXray]=useState(!!book.xray)
   const [anchorOpen,setAnchorOpen]=useState(false)
   const [anchorForm,setAnchorForm]=useState({sourceId:'__builtin__',startLine:1,endLine:12,note:''})
   const projSources=proj?.sources||[]
@@ -124,6 +129,15 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
     select('');window.getSelection()?.removeAllRanges()
     return true
   }
+  function addReading(text){
+    const old=notes[current]||''
+    if(old.includes(text)){tell('本页已有这段精读笔记。');return true}
+    const next=[old,text].filter(Boolean).join('\n\n')
+    if(next.length>23000){tell('本页笔记容量不足，请先导出精读报告。','warn');return false}
+    saveNote(current,next,{title:item.title})
+    tell('已写入'+(isText?'索引笔记':'第 '+page+' 页的本地笔记')+'。')
+    return true
+  }
   function locateMark(a){
     jump(a.page);marks.locate(a)
   }
@@ -150,7 +164,7 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
       {!item.local&&<a className="btn outline zotLink" href={zoteroPdf(pdf,page)}><ZotIcon size={17}/>Zotero 打开</a>}
       <Btn icon={full?PanelRightOpen:PanelRightClose} title={full?'展开阅读笔记':'收起阅读笔记'} onClick={()=>focus(!full)}/>
     </header>
-    <section className={cx('readingSpace',full&&'readingFull')} ref={host} style={{'--paperRail':(settings.paperWidth||32)+'%'}}>
+    <section className={cx('readingSpace',full&&'readingFull',tab==='xray'&&!full&&'withXray')} ref={host} style={{'--paperRail':(settings.paperWidth||(tab==='xray'?40:32))+'%'}}>
       <div className="readerCanvas" ref={canvasRef}>
         {isText?<div className="textView">
           <div className="pdfToolbar"><Label color="gold">全文索引</Label><span>已索引 {opened.indexedPages||'—'} / {opened.totalPages||'—'} 页</span>
@@ -161,7 +175,7 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
               {opened.text}
             </article>
           </div>
-        </div>:<PdfView opened={opened} annotations={marks.visible?marks.data:null} spot={marks.spot} page={page} jump={jump} onSelect={select} count={count} onCount={setCount}/>}
+        </div>:<PdfView opened={opened} onDocument={bindDocument} annotations={marks.visible?marks.data:null} spot={marks.spot} page={page} jump={jump} onSelect={select} count={count} onCount={setCount}/>}
         {selection&&floatOpen&&autoTrans&&<div ref={floatRef} className={cx('floatTrans',floatPos&&'dragged')} style={floatPos?{left:floatPos.x,top:floatPos.y}:undefined} data-testid="float-translation">
           <div className="row floatTransHead" data-testid="float-translation-handle" title="按住拖动位置，双击恢复右下角" onPointerDown={dragFloat} onDoubleClick={()=>setFloatPos(null)}>
             <GripVertical size={13} className="floatGrip"/><Languages size={14}/><b>{liveTrans?.local?'本机译文':'Zotero 译文'}</b>
@@ -190,12 +204,18 @@ export default function PaperReader({book,back,library,showPlugins,fullDoc,refre
       {!full&&<>
         <Drag onMove={x=>{const r=host.current.getBoundingClientRect();changeSettings({paperWidth:clamp(Math.round(100*(r.right-x)/r.width),25,50)})}} reset={()=>changeSettings({paperWidth:32})}/>
         <aside className={cx('readingAside',parallel&&'parallelReading')} data-testid="reading-aside">
-          <div data-testid="tab-strip" className={cx('tabRow',canReadMarks&&'annotationTabs')}>
+          <div data-testid="tab-strip" className={cx('tabRow','readerTabs',canReadMarks&&'annotationTabs')}>
             <button className={cx(tab==='notes'&&'active')} onClick={()=>setTab('notes')}><NotebookPen size={15}/>阅读笔记</button>
             <button className={cx(tab==='translation'&&'active')} onClick={()=>setTab('translation')}><Languages size={15}/>翻译</button>
             {canReadMarks&&<button aria-label="Zotero 批注" title="读取此附件的 Zotero 批注" className={cx(tab==='annotations'&&'active')} onClick={()=>setTab('annotations')}><ZotIcon size={14}/>批注</button>}
+            <button data-testid="paper-xray" aria-label="X-Ray 精读" title="Nature Paper X-Ray · 读方法、手算、看证据" className={cx(tab==='xray'&&'active')} onClick={()=>{visitXray(true);setTab('xray')}}>精读</button>
             {Coach&&<button className={cx(tab==='coach'&&'active')} onClick={()=>setTab('coach')}><Sparkles size={15}/>导师共读</button>}
           </div>
+          {visitedXray&&<div className="xrayHost" hidden={tab!=='xray'}>
+            <Suspense fallback={<div className="busy">正在打开精读…</div>}>
+              <Xray request={book.xray||{}} {...{item,pdf,opened,page,jump,selection,addFrom,documentState}} active={tab==='xray'&&view==='papers'} onNote={addReading}/>
+            </Suspense>
+          </div>}
           {wide&&tab==='translation'&&<button className="paperSplit" aria-pressed={split} data-testid="parallel-reading" onClick={()=>allowSplit(!split)}>{split?'收起下方笔记':'同时显示笔记'}</button>}
           <div className="readNotes scroll" data-testid="reading-notes" hidden={tab!=='notes'&&!parallel}>
             <div className="row"><Label>{isText?'索引文本':'第 '+page+' 页'}</Label><Btn size={12} className="mini" icon={Link2} onClick={openAnchorForm}>锚定源码</Btn><span className="push"/>{!!others.length&&<Btn icon={ArrowDownToLine} title="导出本篇笔记" onClick={()=>saveDownload('EdgeLab-'+pdf.key+'-notes.md',card())}>导出</Btn>}</div>

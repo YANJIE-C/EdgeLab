@@ -28,6 +28,7 @@ import {openApp} from './core/child.mjs'
 import {reply} from './core/coach.mjs'
 import {mentorStatus} from './core/mentor-status.mjs'
 import {mentorStore} from './core/mentor-store.mjs'
+import {paperXray} from './core/paper-xray.mjs'
 import {draft,accept} from './core/author.mjs'
 import {createDesktopShortcut} from './core/shortcut.mjs'
 import {handleProjectMemory} from './core/project-memory.mjs'
@@ -79,6 +80,7 @@ async function api(action,p,signal,emit) {
     case 'mentor-status':return mentorStatus(p)
     case 'mentor-library':return mentorStore.library(p,signal)
     case 'mentor-send':return mentorStore.send(p,signal,emit)
+    case 'paper-xray':return paperXray(p)
     case 'project-memory':return handleProjectMemory(p)
     case 'create-shortcut':return createDesktopShortcut()
     case 'shutdown':{
